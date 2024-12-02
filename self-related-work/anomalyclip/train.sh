@@ -1,6 +1,6 @@
 #!/bin/bash
 
-device=1
+device=0
 
 # 定义循环所需的数组
 depth=(9)
