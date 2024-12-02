@@ -68,8 +68,8 @@ class metaSolver(object):
 
 if __name__ == '__main__':
     
-    runner = metaSolver(root="/root/autodl-tmp/Visa", meta_path="./dataset/mvisa/data/meta_visa.json", datasets= "visa")  #new_anomaly_set
+    runner = metaSolver(root="/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/dataset/new_visa", meta_path="./dataset/mvisa/data/meta_visa.json", datasets= "visa")  #new_anomaly_set
     runner.run()
 
-    runner = metaSolver(root="/root/autodl-tmp/Mvtec", meta_path="./dataset/mvisa/data/meta_mvtec.json", datasets= "mvtec")  #new_anomaly_set
-    runner.run()
+    # runner = metaSolver(root="/root/autodl-tmp/Mvtec", meta_path="./dataset/mvisa/data/meta_mvtec.json", datasets= "mvtec")  #new_anomaly_set
+    # runner.run()
