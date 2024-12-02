@@ -154,20 +154,27 @@ def test(args):
         table_ls.append(['mean', 
                         str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
                         str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
-        results = tabulate(table_ls, headers=['objects', 'image_auroc', 'image_ap'], tablefmt="pipe")
+        headers = ['objects', 'image_auroc', 'image_ap']
+        # results = tabulate(table_ls, headers=['objects', 'image_auroc', 'image_ap'], tablefmt="pipe")
     elif args.metrics == 'pixel-level':
         # logger
         table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
                         str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1))
                        ])
-        results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro'], tablefmt="pipe")
+        headers = ['objects', 'pixel_auroc', 'pixel_aupro']
+        # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro'], tablefmt="pipe")
     elif args.metrics == 'image-pixel-level':
         # logger
         table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
                         str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1)), 
                         str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
                         str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
-        results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'], tablefmt="pipe")
+        headers = ['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap']
+        # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'], tablefmt="pipe")
+    results = '| ' + ' | '.join(headers) + ' |\n'
+    results += '| ' + ' | '.join(['-' * len(header) for header in headers]) + ' |\n'
+    for row in table_ls:
+        results += '| ' + ' | '.join(row) + ' |\n'
     logger.info("\n%s", results)
 
 
