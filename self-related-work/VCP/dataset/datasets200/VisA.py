@@ -78,8 +78,8 @@ class Visa_dataset():
                         assert not is_abnormal
                         img_path =  os.path.join(self.path_root,data[3])
                         img_name_id = os.path.basename(data[3]).split(".")[0]
-                        save_img_path = os.path.join(des_path_root,cls_name,"train","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp") 
-                        #save_img_path = os.path.join(des_path_root,cls_name,"train","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png") 
+                        # save_img_path = os.path.join(des_path_root,cls_name,"train","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp") 
+                        save_img_path = os.path.join(des_path_root,cls_name,"train","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png") 
 
                         mask_path = None
                         save_mask_path = None
@@ -89,26 +89,26 @@ class Visa_dataset():
                             img_path =  os.path.join(self.path_root,data[3])
                             mask_path = os.path.join(self.path_root,data[4])
                             img_name_id = os.path.basename(data[3]).split(".")[0]
-                            save_img_path  = os.path.join(des_path_root,cls_name,"test","anomaly","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp")
-                            #save_img_path  = os.path.join(des_path_root,cls_name,"test","anomaly","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png")
+                            # save_img_path  = os.path.join(des_path_root,cls_name,"test","anomaly","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp")
+                            save_img_path  = os.path.join(des_path_root,cls_name,"test","anomaly","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png")
                             save_mask_path = os.path.join(des_path_root,cls_name,"ground_truth","anomaly","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png")
                         
                         else:
                             img_path =  os.path.join(self.path_root,data[3])
                             img_name_id = os.path.basename(data[3]).split(".")[0]
-                            save_img_path  = os.path.join(des_path_root,cls_name,"test","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp")
-                            #save_img_path  = os.path.join(des_path_root,cls_name,"test","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png")
+                            # save_img_path  = os.path.join(des_path_root,cls_name,"test","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".bmp")
+                            save_img_path  = os.path.join(des_path_root,cls_name,"test","good","visa_"+str(img_name_id)+"_"+str(id).zfill(6)+".png")
                             mask_path = None
                             save_mask_path = None
                     raw_img = cv2.imread(img_path,cv2.IMREAD_COLOR)
-                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 3])
+                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 5])
                     if mask_path is not None:
                         raw_mask = cv2.imread(mask_path,cv2.IMREAD_GRAYSCALE)
                         raw_mask = self.Binary(raw_mask.copy(),mask_path)
                         if to_255: 
                             raw_mask =  raw_mask * 255
-                        #cv2.imwrite(save_mask_path,raw_mask,[int(cv2.IMWRITE_PNG_COMPRESSION),0])
-                        cv2.imwrite(save_mask_path,raw_mask)
+                        cv2.imwrite(save_mask_path,raw_mask,[int(cv2.IMWRITE_PNG_COMPRESSION),0])
+                        # cv2.imwrite(save_mask_path,raw_mask)
                     id = id + 1
         print("VisAs finished")
         return id
