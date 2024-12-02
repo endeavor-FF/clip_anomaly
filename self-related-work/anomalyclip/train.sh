@@ -3,9 +3,9 @@ device=1
 
 LOG=${save_dir}"res.log"
 echo ${LOG}
-depth=(9)
-n_ctx=(12)
-t_n_ctx=(4)
+depth=9
+n_ctx=12
+t_n_ctx=4
 for i in "${!depth[@]}";do
     for j in "${!n_ctx[@]}";do
     ## train on the VisA dataset
