@@ -103,7 +103,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser("AnomalyCLIP", add_help=True)
     # paths
     parser.add_argument("--image_path", type=str, default="/root/autodl-tmp/Mvtec", help="path to test dataset")
-    parser.add_argument("--checkpoint_path", type=str, default='./checkpoint/', help='path to checkpoint')
+    parser.add_argument("--checkpoint_path", type=str, default='./checkpoints/', help='path to checkpoint')
     # model
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")
     parser.add_argument("--image_size", type=int, default=518, help="image size")
