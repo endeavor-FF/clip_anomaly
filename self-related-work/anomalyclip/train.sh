@@ -25,7 +25,7 @@ for i in "${!depth[@]}"; do
             --save_path ${save_dir} \
             --features_list 6 12 18 24 \
             --image_size 518 \
-            --batch_size 8 \
+            --batch_size 20 \
             --print_freq 1 \
             --epoch 15 \
             --save_freq 1 \
