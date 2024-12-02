@@ -101,7 +101,7 @@ class Visa_dataset():
                             mask_path = None
                             save_mask_path = None
                     raw_img = cv2.imread(img_path,cv2.IMREAD_COLOR)
-                    cv2.imwrite(save_img_path,raw_img)
+                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 3])
                     if mask_path is not None:
                         raw_mask = cv2.imread(mask_path,cv2.IMREAD_GRAYSCALE)
                         raw_mask = self.Binary(raw_mask.copy(),mask_path)
