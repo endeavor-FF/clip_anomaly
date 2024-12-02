@@ -64,9 +64,11 @@ class Mvtec_dataset():
                         raw_img = cv2.imread(data_list[i],cv2.IMREAD_COLOR)
                         #raw_mask = cv2.imread(raw_mask_path,cv2.IMREAD_GRAYSCALE)
                         new_class_name = data_name
-                        save_img_path = os.path.join(des_path_root,new_class_name,"train","good","mvtec_"+str(id).zfill(6)+".bmp") 
-                        #save_img_path = os.path.join(des_path_root,new_class_name,"train","good","mvtec_"+str(id).zfill(6)+".png") 
-                        cv2.imwrite(save_img_path,raw_img)
+                        # save_img_path = os.path.join(des_path_root,new_class_name,"train","good","mvtec_"+str(id).zfill(6)+".bmp") 
+                        save_img_path = os.path.join(des_path_root,new_class_name,"train","good","mvtec_"+str(id).zfill(6)+".png") 
+                        # cv2.imwrite(save_img_path,raw_img)
+                        cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 3])
+
                         id = id + 1
                 else:
                     if len(defect_classes) > 1 and mode == "test":
@@ -80,8 +82,8 @@ class Mvtec_dataset():
                                     raw_img = cv2.imread(data_list[i],cv2.IMREAD_COLOR)
                                     #raw_mask = cv2.imread(raw_mask_path,cv2.IMREAD_GRAYSCALE)
                                     new_class_name = data_name
-                                    save_img_path = os.path.join(des_path_root,new_class_name,"test","good","mvtec_"+"good_"+str(id).zfill(6)+".bmp") 
-                                    #save_img_path = os.path.join(des_path_root,new_class_name,"test","good","mvtec_"+"good_"+str(id).zfill(6)+".png") 
+                                    # save_img_path = os.path.join(des_path_root,new_class_name,"test","good","mvtec_"+"good_"+str(id).zfill(6)+".bmp") 
+                                    save_img_path = os.path.join(des_path_root,new_class_name,"test","good","mvtec_"+"good_"+str(id).zfill(6)+".png") 
                                     cv2.imwrite(save_img_path,raw_img)
                                     id = id + 1
                             else:
@@ -95,11 +97,12 @@ class Mvtec_dataset():
                                         if to_255:  
                                             raw_mask =  raw_mask * 255
                                     new_class_name = data_name
-                                    save_img_path = os.path.join(des_path_root,new_class_name,"test","anomaly",f"mvtec_{classes}_"+str(id).zfill(6)+".bmp")
-                                    #save_img_path = os.path.join(des_path_root,new_class_name,"test","anomaly",f"mvtec_{classes}_"+str(id).zfill(6)+".png")
+                                    # save_img_path = os.path.join(des_path_root,new_class_name,"test","anomaly",f"mvtec_{classes}_"+str(id).zfill(6)+".bmp")
+                                    save_img_path = os.path.join(des_path_root,new_class_name,"test","anomaly",f"mvtec_{classes}_"+str(id).zfill(6)+".png")
                                     save_mask_path = os.path.join(des_path_root,new_class_name,"ground_truth","anomaly",f"mvtec_{classes}_"+str(id).zfill(6)+".png")
+                                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 3])
 
-                                    cv2.imwrite(save_img_path,raw_img)
+                                    # cv2.imwrite(save_img_path,raw_img)
                                     #cv2.imwrite(save_mask_path,raw_mask, [int(cv2.IMWRITE_PNG_COMPRESSION),0])
                                     cv2.imwrite(save_mask_path,raw_mask)
                                     id = id + 1

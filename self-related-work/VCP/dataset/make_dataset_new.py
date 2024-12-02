@@ -37,13 +37,13 @@ if __name__ == "__main__":
     
 
     
-    # des_root = "/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/dataset/new_visa"   # generated unified dataset path
-    # move(des_root)
-    # id = 0
+    des_root = "/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/dataset/new_mvtec"   # generated unified dataset path
+    move(des_root)
+    id = 0
 
-    # Mvtec_Dataset = Mvtec_dataset("/root/autodl-tmp/Mvtec")  #original dataset path
-    # id = Mvtec_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id)
-    # print(id)
+    Mvtec_Dataset = Mvtec_dataset("/root/autodl-tmp/Mvtec")  #original dataset path
+    id = Mvtec_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id)
+    print(id)
     
 
     

@@ -101,14 +101,14 @@ class Visa_dataset():
                             mask_path = None
                             save_mask_path = None
                     raw_img = cv2.imread(img_path,cv2.IMREAD_COLOR)
-                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 5])
+                    cv2.imwrite(save_img_path,raw_img,[int(cv2.IMWRITE_PNG_COMPRESSION), 3])
                     if mask_path is not None:
                         raw_mask = cv2.imread(mask_path,cv2.IMREAD_GRAYSCALE)
                         raw_mask = self.Binary(raw_mask.copy(),mask_path)
                         if to_255: 
                             raw_mask =  raw_mask * 255
-                        cv2.imwrite(save_mask_path,raw_mask,[int(cv2.IMWRITE_PNG_COMPRESSION),0])
-                        # cv2.imwrite(save_mask_path,raw_mask)
+                        # cv2.imwrite(save_mask_path,raw_mask,[int(cv2.IMWRITE_PNG_COMPRESSION),0])
+                        cv2.imwrite(save_mask_path,raw_mask)
                     id = id + 1
         print("VisAs finished")
         return id
