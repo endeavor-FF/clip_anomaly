@@ -24,26 +24,26 @@ def move(path):
 
 if __name__ == "__main__":
     
-    # des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_visa"   # generated unified dataset path
-    # move(des_root)
-    # id = 0
+    des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_visa"   # generated unified dataset path
+    move(des_root)
+    id = 0
 
-    # Visa_Dataset = Visa_dataset("/gemini/code/Visa")   # original dataset path
-    # id = Visa_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id) 
-    # print(id)
+    Visa_Dataset = Visa_dataset("/gemini/code/Visa")   # original dataset path
+    id = Visa_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id) 
+    print(id)
 
 
     #-------------------------------------------------------------------------------
     
 
     
-    des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_mvtec"   # generated unified dataset path
-    move(des_root)
-    id = 0
+    # des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_mvtec"   # generated unified dataset path
+    # move(des_root)
+    # id = 0
 
-    Mvtec_Dataset = Mvtec_dataset("/gemini/code/Mvtec")  #original dataset path
-    id = Mvtec_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id)
-    print(id)
+    # Mvtec_Dataset = Mvtec_dataset("/gemini/code/Mvtec")  #original dataset path
+    # id = Mvtec_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id)
+    # print(id)
     
 
     
