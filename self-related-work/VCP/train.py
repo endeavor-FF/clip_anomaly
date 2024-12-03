@@ -215,7 +215,8 @@ def train(args):
                         print(f'image:{image.shape}')
                         print(f'features_list:{features_list}')
                         image_features, patch_tokens = model.encode_image(image, features_list) # 6 12 18 24
-                        print(f'patch_tokens:{patch_tokens.shape}')
+                        print(f'patch_tokens_len:{len(patch_tokens)}')
+                        print(f'patch_tokens_0:{patch_tokens[0].shape}')
                         print(f'image_features:{image_features.shape}')
                     class_token = New_Lan_Embed.before_extract_feat(patch_tokens, image_features,
                                                                     use_global=args.use_global)
