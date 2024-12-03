@@ -40,8 +40,8 @@ class Zero_Parameter(nn.Module):
                 module.weight.data.fill_(1.0)
     
     def forward(self, F_t, F_s):
-        B1, N1, C1 = F_t.shape
-        B2, N2, C2 = F_s.shape
+        B1, N1, C1 = F_t.shape # 文本
+        B2, N2, C2 = F_s.shape # 多层视觉中其中一层
         assert B1 == B2
         q_t = self.q_proj_pre(F_t.permute(0, 2, 1)).permute(0, 2, 1).reshape(B1, N1, self.num_heads, self.head_dim)  #1
         k_s = self.k_proj_pre_1(F_s.permute(0, 2, 1)).permute(0, 2, 1).reshape(B2, N2, self.num_heads, self.head_dim)  #1

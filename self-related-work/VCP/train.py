@@ -221,15 +221,17 @@ def train(args):
                                                                     use_global=args.use_global)
                     print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')
                     text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
-
+                    print(f'加上本来的特征:{text_embeddings.shape}')
                     text_embeddings = text_embeddings.permute(0, 2, 1)
 
                     anomaly_maps_new = []
                     for layer in range(len(patch_tokens)):
-                        dense_feature = patch_tokens[layer][:, 1:, :].clone()
+
+                        dense_feature = patch_tokens[layer][:, 1:, :].clone() # 
+                        print(f'dense_feature:{dense_feature.shape}')
                         dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                         F_s_a, F_t_a = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
-                        anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2, 1))
+                        anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2, 1)) # 文本查询视觉，返回视觉
                         B, L, C = anomaly_map_new.shape
                         H = int(np.sqrt(L))
                         anomaly_map_new = F.interpolate(anomaly_map_new.permute(0, 2, 1).view(B, 2, H, H),
