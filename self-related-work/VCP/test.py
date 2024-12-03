@@ -196,7 +196,7 @@ def test(args):
 
             path = items['img_path']
             results['path'].extend(path)
-
+    print('calcuate_metric调用')
     calcuate_metric(results, obj_list, logger ,alpha = 0.2, args = args)
 
 def calcuate_metric(results, obj_list, logger, alpha = 0.2, args = None):
@@ -311,7 +311,7 @@ def calcuate_metric(results, obj_list, logger, alpha = 0.2, args = None):
         ap_px_ls.append(ap_px)
         iou_list_ls.append(iou)
         table_best_the.append(best_threshold)
-
+    print('开始汇总指标')
     # logger
     table_ls.append(['mean', str(np.round(np.mean(auroc_px_ls) * 100, decimals=2)),
                      str(np.round(np.mean(aupro_px_ls) * 100, decimals=2)),
@@ -324,6 +324,7 @@ def calcuate_metric(results, obj_list, logger, alpha = 0.2, args = None):
                       str(np.round(np.mean(f1_sp_ls) * 100, decimals=2)),
                       str(np.round(np.mean(table_best_the), decimals=3))])
     # results = tabulate(table_ls, headers=['objects', 'auroc_px', 'aupro_px', 'ap_px', 'f1_px', 'iou',"auroc_sp","aupro_sp","ap_sp", "f1_sp", "threshold"], tablefmt="pipe")
+    print('开始计算指标')
     headers = ['objects', 'auroc_px', 'aupro_px', 'ap_px', 'f1_px', 'iou', "auroc_sp", "aupro_sp", "ap_sp", "f1_sp", "threshold"]
     results = '| ' + ' | '.join(headers) + ' |\n' 
     results += '| ' + ' | '.join(['-' * len(header) for header in headers]) + ' |\n'
