@@ -16,8 +16,7 @@ def move(path):
         os.makedirs(path)
     else:
         os.makedirs(path)
-# 'candle', 'capsules', 'cashew', 'chewinggum', 'fryum',
-#         'macaroni1', 'macaroni2', 
+
 
 class Visa_dataset():
     def __init__(self,path_root):
@@ -25,7 +24,8 @@ class Visa_dataset():
         self.is_255 = False  
         self.path_root = path_root
         self.dataset_name =  [
-        'pcb1', 'pcb2', 'pcb3',
+        'candle', 'capsules', 'cashew', 'chewinggum', 'fryum',
+        'macaroni1', 'macaroni2', 'pcb1', 'pcb2', 'pcb3',
         'pcb4', 'pipe_fryum',
         ]
         self.phases = ['train', 'test']
