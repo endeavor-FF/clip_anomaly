@@ -122,6 +122,7 @@ def create_model(
         scales: tuple=(2, 3, 15)
 ):
     has_hf_hub_prefix = model_name.startswith(HF_HUB_PREFIX)
+    print(f'has_hf_hub_prefix:{has_hf_hub_prefix}')
     if has_hf_hub_prefix:
         model_id = model_name[len(HF_HUB_PREFIX):]
         checkpoint_path = download_pretrained_from_hf(model_id, cache_dir=cache_dir)
@@ -142,6 +143,8 @@ def create_model(
 
     if pretrained and pretrained.lower() == 'openai':
         logging.info(f'Loading pretrained {model_name} from OpenAI.')
+        print(f'load_openai_model')
+
         model = load_openai_model(
             model_name,
             precision=precision,
