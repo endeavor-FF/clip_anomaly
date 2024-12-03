@@ -30,8 +30,10 @@ class Context_Prompting(nn.Module):
     def __init__(self, model_config, cla_len):
         super().__init__()
         assert model_config['text_cfg']['width'] == model_config['embed_dim']
+        # 🉑学习的文本特征
         self.prompt_query = nn.Parameter(torch.randn(1, cla_len, model_config['text_cfg']['width']))
         self.cla_len = cla_len
+        #  线性层prompt_linear1   视觉特征到 文本特征
         self.prompt_linear1 = Linear1(model_config['text_cfg']['width'], model_config['text_cfg']['width'] + 256, model_config['text_cfg']['width'], k = cla_len)
         self.prompt_temp = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
         nn.init.trunc_normal_(self.prompt_query)
@@ -53,6 +55,7 @@ class Context_Prompting(nn.Module):
 
     def before_extract_feat(self, x, img_feature, use_global = True):
         B, C = img_feature.shape
+
         global_feat = img_feature
         global_feat_new = self.prompt_linear1(global_feat.reshape(B, 1, C))
         prompt_query = self.prompt_query + torch.zeros((B, self.prompt_query.shape[-2], self.prompt_query.shape[-1]), dtype=self.prompt_query.dtype, device=self.prompt_query.device)
