@@ -103,9 +103,11 @@ def main(args):
     kwargs['out_size_w'] = kwargs['resolution']
 
     # get the model
+    # 
+    print('加载模型')
     model = WinClipAD(**kwargs)
     model = model.to(device)
-
+    print('加载完模型')
     # as the pro metric calculation is costly, we only calculate it in the last evaluation
     metrics = test(model, test_dataloader, device, is_vis=True, img_dir=img_dir,
                    class_name=kwargs['class_name'], cal_pro=kwargs['cal_pro'], train_data=train_dataloader,
