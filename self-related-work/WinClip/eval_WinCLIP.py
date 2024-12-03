@@ -126,7 +126,7 @@ def str2bool(v):
 
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection')
-    parser.add_argxument('--dataset', type=str, default='visa', choices=['mvtec', 'visa'])
+    parser.add_argument('--dataset', type=str, default='visa', choices=['mvtec', 'visa'])
     parser.add_argument('--class-name', type=str, default='candle')
 
     parser.add_argument('--img-resize', type=int, default=240)
