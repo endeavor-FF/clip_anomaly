@@ -20,8 +20,8 @@ def plot_sample_cv2(names, imgs, scores_: dict, gts, save_folder=None):
     total_number = len(imgs)
 
     scores = scores_.copy()
-    print(f'scores:{type(scores.keys())}')
-    print(f'scores:{scores['WinClip'].shape}')
+    print(f'scores:{scores.keys()}')
+    # print(f'scores:{scores['WinClip'].shape}')
 
     # print(f'scores:{type(imgs)}')
     # print(f'scores:{imgs}')
