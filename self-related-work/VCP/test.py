@@ -190,7 +190,7 @@ def test(args):
                 print(f'B:{B}\n')
                 if B == 1:
                     name = f'{idx}层{cls_name}_id{id}'
-                    anomaly_map_raw_ = anomaly_map_raw.copy()
+                    anomaly_map_raw_ = anomaly_map_raw.detach().clone()
                     anomaly_map_raw_ = anomaly_map_raw_.squeeze(0)
                     anomaly_map_raw_ = anomaly_map_raw_.cpu().numpy()
                     min_val = np.min(anomaly_map_raw_)
@@ -198,7 +198,7 @@ def test(args):
                     normalized_vector = (anomaly_map_raw_ - min_val) / (max_val - min_val) * 255
                     normalized_vector = normalized_vector.astype(np.uint8)
                     heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
-                    image_ = image.copy()
+                    image_ = image.detach().clone()
                     image_ = image_.squeeze(0).cpu().numpy()
                     visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
