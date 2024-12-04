@@ -204,6 +204,7 @@ def test(args):
                     
 
                     img_path = items['img_path']
+                    print(img_path)
                     vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
                     vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
                     vis_img_1 = np.asarray(vis_img, dtype=float)
