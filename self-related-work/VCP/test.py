@@ -200,6 +200,8 @@ def test(args):
                     heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
                     image_ = image.detach().clone()
                     image_ = image_.squeeze(0).cpu().numpy()
+                    print(f'heatmap:{heatmap.shape}')
+                    print(f'image_:{image_.shape}')
                     visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
                     cv2.imwrite(png_path,visz_map)
