@@ -213,12 +213,16 @@ def test(args):
                     visz_map = cv2.cvtColor(visz_map , cv2.COLOR_BGR2RGB)
                     png_path = os.path.join(save_path, f'{name}.png')
                     png_path_raw = os.path.join(save_path, f'{name}_raw.png')
+                    png_path_gt = os.path.join(save_path, f'{name}_gt.png')
+
                     # gt_mask = gt_mask.detach().clone()
                     # gt_mask = gt_mask.squeeze(0).cpu().numpy()
-                    print(f'gt_mask:{gt_mask.shape}')
+                    # print(f'gt_mask:{gt_mask.shape}')
+                    vector_2d = np.squeeze(gt_mask)
+                    binary_image = (vector_2d * 255).astype(np.uint8)
                     cv2.imwrite(png_path,visz_map)
                     cv2.imwrite(png_path_raw,vis_img)
-
+                    cv2.imwrite(png_path_gt,binary_image)
                     print(f'保存位置:{png_path}\n')
 
                 
