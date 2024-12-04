@@ -218,7 +218,7 @@ def test(args):
                     # gt_mask = gt_mask.detach().clone()
                     # gt_mask = gt_mask.squeeze(0).cpu().numpy()
                     # print(f'gt_mask:{gt_mask.shape}')
-                    vector_2d = np.squeeze(gt_mask)
+                    vector_2d = gt_mask.squeeze(0).cpu().numpy()
                     binary_image = (vector_2d * 255).astype(np.uint8)
                     cv2.imwrite(png_path,visz_map)
                     cv2.imwrite(png_path_raw,vis_img)
