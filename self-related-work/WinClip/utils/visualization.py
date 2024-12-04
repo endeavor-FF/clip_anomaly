@@ -20,10 +20,10 @@ def plot_sample_cv2(names, imgs, scores_: dict, gts, save_folder=None):
     total_number = len(imgs)
 
     scores = scores_.copy()
-    print(f'scores:{scores}')
-    print(f'scores:{type(scores)}')
-    print(f'scores:{type(imgs)}')
-    print(f'scores:{imgs}')
+    print(f'scores:{scores['WinClip'].shape}')
+    print(f'scores:{type(scores.keys())}')
+    # print(f'scores:{type(imgs)}')
+    # print(f'scores:{imgs}')
 
     # normarlisze anomalies
     for k, v in scores.items():
