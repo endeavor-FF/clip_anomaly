@@ -203,7 +203,7 @@ def test(args):
                     image_ = image_.squeeze(0).cpu().numpy()
                     
                     image_ = np.transpose(image_, (1, 2, 0))  # 变换维度
-                    image_ = image_.astype(np.uint8) 
+                    image_ = cv2.cvtColor(image_ , cv2.COLOR_BGR2RGB)
                     # heatmap = heatmap.astype(np.uint8)
                     try:
                         print(f'heatmap:{heatmap.shape}')
@@ -212,8 +212,9 @@ def test(args):
                         print(f'heatmap:{heatmap.size()}')
                         print(f'image_:{image_.size()}')
                     
-                    image_ = cv2.cvtColor(image_ , cv2.COLOR_BGR2RGB)
-                    visz_map = cv2.addWeighted(heatmap, 0.3, image_, 0.7, 0)
+                    image_ = np.asarray(image_, dtype=float)
+                    visz_map = (0.5 * image_ + (1 - 0.5) * heatmap).astype(np.uint8)
+                    visz_map = cv2.cvtColor(visz_map , cv2.COLOR_BGR2RGB)
                     png_path = os.path.join(save_path, f'{name}.png')
                     png_path_raw = os.path.join(save_path, f'{name}_raw.png')
                     gt_mask = gt_mask.detach().clone()
