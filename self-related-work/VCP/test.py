@@ -215,6 +215,7 @@ def test(args):
                     png_path_raw = os.path.join(save_path, f'{name}_raw.png')
                     # gt_mask = gt_mask.detach().clone()
                     # gt_mask = gt_mask.squeeze(0).cpu().numpy()
+                    print(f'gt_mask:{gt_mask.shape}')
                     cv2.imwrite(png_path,visz_map)
                     cv2.imwrite(png_path_raw,vis_img)
 
