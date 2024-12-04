@@ -124,7 +124,7 @@ def test(args):
     else:
         test_data = OtherDataset(root=dataset_dir, transform=preprocess_test, target_transform=transform, mode='test', train_mode="zero", dataset=dataset_name)
 
-    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=1, shuffle=False)
+    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=32, shuffle=False)
     obj_list = test_data.get_cls_names()
 
 
