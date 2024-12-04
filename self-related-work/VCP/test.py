@@ -203,7 +203,7 @@ def test(args):
                     # heatmap = heatmap.astype(np.uint8)
                     
 
-                    img_path = items['img_path']
+                    img_path = items['img_path'][0]
                     print(img_path)
                     vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
                     vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
