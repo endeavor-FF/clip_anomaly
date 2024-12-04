@@ -206,8 +206,7 @@ def test(args):
                     except:
                         print(f'heatmap:{heatmap.size()}')
                         print(f'image_:{image_.size()}')
-                        
-
+                    image_ = np.transpose(image_, (1, 2, 0))  # 变换维度
                     visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
                     cv2.imwrite(png_path,visz_map)
