@@ -210,9 +210,14 @@ def test(args):
                         print(f'image_:{image_.size()}')
                     image_ = image_.astype(np.uint8) 
                     heatmap = heatmap.astype(np.uint8)
-                    visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
+                    visz_map = cv2.addWeighted(heatmap, 0.3, image_, 0.7, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
+                    png_path_raw = os.path.join(save_path, f'{name}_raw.png')
+                    gt_mask = gt_mask.detach().clone()
+                    gt_mask = gt_mask.squeeze(0).cpu().numpy()
                     cv2.imwrite(png_path,visz_map)
+                    cv2.imwrite(png_path_raw,image_)
+
                     print(f'保存位置:{png_path}\n')
 
                 
