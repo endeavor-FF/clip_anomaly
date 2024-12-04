@@ -45,7 +45,7 @@ def test(args):
 
     preprocess, target_transform = get_transform(args)
     test_data = Dataset(root=args.data_path, transform=preprocess, target_transform=target_transform, dataset_name = args.dataset)
-    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=1, shuffle=False)
+    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=32, shuffle=False)
     obj_list = test_data.obj_list
 
 
