@@ -124,7 +124,7 @@ def test(args):
     else:
         test_data = OtherDataset(root=dataset_dir, transform=preprocess_test, target_transform=transform, mode='test', train_mode="zero", dataset=dataset_name)
 
-    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=32, shuffle=False)
+    test_dataloader = torch.utils.data.DataLoader(test_data, batch_size=1, shuffle=False)
     obj_list = test_data.get_cls_names()
 
 
@@ -190,11 +190,18 @@ def test(args):
                 if B == 1:
                     name = f'{idx}层{cls_name}_id{id}'
                     anomaly_map_raw_ = anomaly_map_raw.copy()
-                    for k,v in anomaly_map_raw_.items():
-                        max_value = np.max(v)
-                        min_value = np.min(v)
-                        anomaly_map_raw_[k] = (anomaly_map_raw_[k] - min_value) / max_value * 255
-                        anomaly_map_raw_[k] = anomaly_map_raw_[k].astype(np.uint8)
+                    anomaly_map_raw_ = anomaly_map_raw_.squeeze(0)
+                    anomaly_map_raw_ = anomaly_map_raw_.cpu().numpy()
+                    min_val = np.min(anomaly_map_raw_)
+                    max_val = np.max(anomaly_map_raw_)
+                    normalized_vector = (anomaly_map_raw_ - min_val) / (max_val - min_val) * 255
+                    normalized_vector = normalized_vector.astype(np.uint8)
+                    heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
+                    image_ = image.copy()
+                    image_ = image_.squeeze(0).cpu().numpy()
+                    visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
+                    png_path = os.path.join(save_path, f'{name}.png')
+                    cv2.imwrite(png_path,visz_map)
                 
                 anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
 
