@@ -185,6 +185,7 @@ def test(args):
                                             size = img_size, mode = 'bilinear', align_corners=True)
 
                 anomaly_map_raw = torch.softmax(anomaly_map_raw, dim =1)[:, 1, :, :]
+                print(f'anomaly_map_raw:{anomaly_map_raw.shape}')
                 anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
 
             anomaly_map_raw = np.mean(anomaly_maps_raw, axis=0)
