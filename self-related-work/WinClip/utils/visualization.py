@@ -20,6 +20,11 @@ def plot_sample_cv2(names, imgs, scores_: dict, gts, save_folder=None):
     total_number = len(imgs)
 
     scores = scores_.copy()
+    print(f'scores:{scores.shape}')
+    print(f'scores:{type(scores)}')
+    print(f'scores:{type(imgs)}')
+    print(f'scores:{imgs.shape}')
+
     # normarlisze anomalies
     for k, v in scores.items():
         max_value = np.max(v)

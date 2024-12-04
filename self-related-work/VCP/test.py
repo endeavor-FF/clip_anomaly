@@ -175,7 +175,7 @@ def test(args):
 
             patch_tokens_linear = linearlayer(patch_tokens)
             anomaly_maps_raw = []
-            for layer in range(len(patch_tokens_linear)):
+            for idx,layer in enumerate(range(len(patch_tokens_linear))):
                 dense_feature = patch_tokens_linear[layer].clone()
                 dense_feature = dense_feature /  dense_feature.norm(dim=-1, keepdim = True)
                 anomaly_map_raw = (New_Lan_Embed.prompt_temp.exp() * dense_feature @ text_embeddings)
@@ -183,9 +183,19 @@ def test(args):
                 H = int(np.sqrt(L))
                 anomaly_map_raw = F.interpolate(anomaly_map_raw.permute(0, 2, 1).view(B,2,H,H),
                                             size = img_size, mode = 'bilinear', align_corners=True)
+                
 
                 anomaly_map_raw = torch.softmax(anomaly_map_raw, dim =1)[:, 1, :, :]
-                print(f'anomaly_map_raw:{anomaly_map_raw.shape}')
+                print(f'anomaly_map_raw:{anomaly_map_raw.shape}')#[32, 518, 518]
+                if B == 1:
+                    name = f'{idx}层{cls_name}_id{id}'
+                    anomaly_map_raw_ = anomaly_map_raw.copy()
+                    for k,v in anomaly_map_raw_.items():
+                        max_value = np.max(v)
+                        min_value = np.min(v)
+                        anomaly_map_raw_[k] = (anomaly_map_raw_[k] - min_value) / max_value * 255
+                        anomaly_map_raw_[k] = anomaly_map_raw_[k].astype(np.uint8)
+                
                 anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
 
             anomaly_map_raw = np.mean(anomaly_maps_raw, axis=0)
