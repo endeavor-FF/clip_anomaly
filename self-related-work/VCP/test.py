@@ -199,28 +199,23 @@ def test(args):
                     normalized_vector = normalized_vector.astype(np.uint8)
                     heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
                     heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-                    image_ = image.detach().clone()
-                    image_ = image_.squeeze(0).cpu().numpy()
-                    
-                    image_ = np.transpose(image_, (1, 2, 0))  # 变换维度
-                    image_ = cv2.cvtColor(image_ , cv2.COLOR_BGR2RGB)
+                
                     # heatmap = heatmap.astype(np.uint8)
-                    try:
-                        print(f'heatmap:{heatmap.shape}')
-                        print(f'image_:{image_.shape}')
-                    except:
-                        print(f'heatmap:{heatmap.size()}')
-                        print(f'image_:{image_.size()}')
                     
-                    image_ = np.asarray(image_, dtype=float)
-                    visz_map = (0.5 * image_ + (1 - 0.5) * heatmap).astype(np.uint8)
+
+                    img_path = items['img_path']
+                    vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
+                    vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
+                    vis_img_1 = np.asarray(vis_img, dtype=float)
+                    visz_map = (0.7 * vis_img_1 + (1 - 0.7) * heatmap).astype(np.uint8)
+
                     visz_map = cv2.cvtColor(visz_map , cv2.COLOR_BGR2RGB)
                     png_path = os.path.join(save_path, f'{name}.png')
                     png_path_raw = os.path.join(save_path, f'{name}_raw.png')
-                    gt_mask = gt_mask.detach().clone()
-                    gt_mask = gt_mask.squeeze(0).cpu().numpy()
+                    # gt_mask = gt_mask.detach().clone()
+                    # gt_mask = gt_mask.squeeze(0).cpu().numpy()
                     cv2.imwrite(png_path,visz_map)
-                    cv2.imwrite(png_path_raw,image_)
+                    cv2.imwrite(png_path_raw,vis_img)
 
                     print(f'保存位置:{png_path}\n')
 
