@@ -187,6 +187,7 @@ def test(args):
 
                 anomaly_map_raw = torch.softmax(anomaly_map_raw, dim =1)[:, 1, :, :]
                 print(f'anomaly_map_raw:{anomaly_map_raw.shape}')#[32, 518, 518]
+                print(f'B:{B}\n')
                 if B == 1:
                     name = f'{idx}层{cls_name}_id{id}'
                     anomaly_map_raw_ = anomaly_map_raw.copy()
@@ -202,6 +203,8 @@ def test(args):
                     visz_map = cv2.addWeighted(heatmap, 0.5, image_, 0.5, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
                     cv2.imwrite(png_path,visz_map)
+                    print(f'保存位置:{png_path}\n')
+
                 
                 anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
 
