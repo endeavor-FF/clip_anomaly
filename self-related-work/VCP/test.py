@@ -208,7 +208,7 @@ def test(args):
                     vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
                     vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
                     vis_img_1 = np.asarray(vis_img, dtype=float)
-                    visz_map = (0.7 * vis_img_1 + (1 - 0.7) * heatmap).astype(np.uint8)
+                    visz_map = (0.4 * vis_img_1 + (1 - 0.4) * heatmap).astype(np.uint8)
 
                     visz_map = cv2.cvtColor(visz_map , cv2.COLOR_BGR2RGB)
                     png_path = os.path.join(save_path, f'{name}.png')
