@@ -198,18 +198,21 @@ def test(args):
                     normalized_vector = (anomaly_map_raw_ - min_val) / (max_val - min_val) * 255
                     normalized_vector = normalized_vector.astype(np.uint8)
                     heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
+                    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
                     image_ = image.detach().clone()
                     image_ = image_.squeeze(0).cpu().numpy()
                     
                     image_ = np.transpose(image_, (1, 2, 0))  # 变换维度
+                    image_ = image_.astype(np.uint8) 
+                    # heatmap = heatmap.astype(np.uint8)
                     try:
                         print(f'heatmap:{heatmap.shape}')
                         print(f'image_:{image_.shape}')
                     except:
                         print(f'heatmap:{heatmap.size()}')
                         print(f'image_:{image_.size()}')
-                    image_ = image_.astype(np.uint8) 
-                    heatmap = heatmap.astype(np.uint8)
+                    
+                    image_ = cv2.cvtColor(image_ , cv2.COLOR_BGR2RGB)
                     visz_map = cv2.addWeighted(heatmap, 0.3, image_, 0.7, 0)
                     png_path = os.path.join(save_path, f'{name}.png')
                     png_path_raw = os.path.join(save_path, f'{name}_raw.png')
