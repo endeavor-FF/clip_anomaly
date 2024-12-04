@@ -64,6 +64,7 @@ def test(model,
     result_dict = metric_cal(np.array(scores), gt_list, gt_mask_list, cal_pro=cal_pro)
 
     if True:
+        print('绘图')
         plot_sample_cv2(names, test_imgs, {'WinClip': scores}, gt_mask_list, save_folder=img_dir)
 
     return result_dict
