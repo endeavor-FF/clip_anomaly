@@ -18,10 +18,10 @@ import matplotlib.ticker as mtick
 def plot_sample_cv2(names, imgs, scores_: dict, gts, save_folder=None):
     # get subplot number
     total_number = len(imgs)
-
+    print(f'total_number:{total_number}')
     scores = scores_.copy()
     print(f'scores:{scores.keys()}')
-    # print(f'scores:{scores['WinClip'].shape}')
+    print(f'scores:{scores['WinClip'].size()}')
 
     # print(f'scores:{type(imgs)}')
     # print(f'scores:{imgs}')
