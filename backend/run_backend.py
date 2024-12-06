@@ -10,6 +10,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 @app.route('/upload', methods=['POST'])
 def upload_image():
+    print('请求来到')
     data = request.json.get('image')
     
     if not data:
