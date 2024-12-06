@@ -23,7 +23,7 @@ class ImageProcessingThread(QThread):
             response = requests.post(
                 'http://45.126.120.50:80/upload',  # 替换为实际的服务器地址
                 files={'image': ('uploaded_image.jpg', self.image_data)},
-                timeout=300  # 设置超时时间
+                timeout=20000  # 设置超时时间
             )
             print(self.image_data)
             response.raise_for_status()  # 如果请求失败，抛出异常

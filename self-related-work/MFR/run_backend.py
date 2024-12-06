@@ -32,6 +32,7 @@ def upload_image():
     file_path = os.path.join(UPLOAD_FOLDER, file.filename)
     file.save(file_path)
     start_time = time.time()
+    logger.info('开始调用')
     img = single_image_test(file_path)
     end_time = time.time()
     
