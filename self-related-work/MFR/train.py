@@ -16,8 +16,8 @@ from utils.dataset import Makedataset, Split_Product
 from utils.loss import FocalLoss, BinaryDiceLoss
 from models.prompt_ensemble import Prompt_Ensemble
 from tqdm import tqdm
-from models.pre_vcp import Context_Prompting
-from models.post_vcp import Zero_Parameter
+from models.pre import Context_Prompting
+from models.post import Zero_Parameter
 from utils.evaluate import evaluate_pre, evaluate_post
 import copy
 

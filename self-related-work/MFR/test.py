@@ -13,8 +13,8 @@ from sklearn.metrics import roc_auc_score, average_precision_score, precision_re
 from utils.dataset import VisaDataset, MVTecDataset, OtherDataset
 from models.prompt_ensemble import Prompt_Ensemble
 from tqdm import tqdm
-from models.pre_vcp import Context_Prompting
-from models.post_vcp import Zero_Parameter
+from models.pre import Context_Prompting
+from models.post import Zero_Parameter
 from models.model_CLIP import Load_CLIP, tokenize
 from tqdm import tqdm
 from torch import nn
