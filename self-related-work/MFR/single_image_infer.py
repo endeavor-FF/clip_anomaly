@@ -52,6 +52,8 @@ def single_image_test(img_path):
     img_size = 518
     features_list = [6,12,18,24]
     prompt_len = 2
+    depp_prompt_len = 1
+    total_d_layer_len = 11
     use_global = True
     save_path = './test_single/'
     checkpoint_path = '/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/my_exps/my_eps/train_visa_123/epoch_14_group_id_2.pth'
@@ -66,7 +68,7 @@ def single_image_test(img_path):
     device = torch.device("cuda:{}".format(0) if torch.cuda.is_available() else "cpu")
 
     # clip
-    model , preprocess_train , preprocess_test = Load_CLIP(img_size, pretrained_path, device=device, deep_prompt_len = prompt_len, total_d_layer_len = 1)
+    model , preprocess_train , preprocess_test = Load_CLIP(img_size, pretrained_path, device=device, deep_prompt_len = depp_prompt_len, total_d_layer_len = total_d_layer_len)
     model.to(device)
     model.eval()
 
