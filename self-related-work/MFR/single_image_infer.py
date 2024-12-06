@@ -19,7 +19,7 @@ from models.model_CLIP import Load_CLIP, tokenize
 from tqdm import tqdm
 from torch import nn
 from scipy.ndimage import gaussian_filter
-from utils.tools import cal_iou, normalize, visualization, cal_pro_score, auc
+from utils.tools import cal_iou, normalize, visualization, cal_pro_score, auc,he_cheng
 from PIL import Image
 import torchvision.transforms as transforms
 class LinearLayer(nn.Module):
@@ -129,7 +129,13 @@ def single_image_test(img_path):
             anomaly_map_new = torch.softmax(anomaly_map_new, dim =1)[:, 1, :, :]
             anomaly_maps_new.append(anomaly_map_new.cpu().numpy())
         patch_tokens_linear = linearlayer(patch_tokens)
-        anomaly_maps_raw = []
+        
+        print(img_path)
+        vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
+        vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
+        anomaly_maps_raw = [vis_img]
+        name = 'test_'
+        png_path = os.path.join(save_path, f'{name}.png')
         for idx,layer in enumerate(range(len(patch_tokens_linear))):
             dense_feature = patch_tokens_linear[layer].clone()
             dense_feature = dense_feature /  dense_feature.norm(dim=-1, keepdim = True)
@@ -152,22 +158,15 @@ def single_image_test(img_path):
                 normalized_vector = normalized_vector.astype(np.uint8)
                 heatmap = cv2.applyColorMap(normalized_vector, cv2.COLORMAP_JET) 
                 heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-                name = 'test'
-                print(img_path)
-                vis_img = cv2.resize(cv2.imread(img_path), (518, 518))
-                vis_img = cv2.cvtColor(vis_img , cv2.COLOR_BGR2RGB)
+                
+                
                 vis_img_1 = np.asarray(vis_img, dtype=float)
                 visz_map = (0.4 * vis_img_1 + (1 - 0.4) * heatmap).astype(np.uint8)
                 visz_map = cv2.cvtColor(visz_map , cv2.COLOR_BGR2RGB)
-                png_path = os.path.join(save_path, f'{name}.png')
-                png_path_raw = os.path.join(save_path, f'{name}_raw.png')
-                png_path_gt = os.path.join(save_path, f'{name}_gt.png')
-                # gt_mask = gt_mask.detach().clone()
-                # gt_mask = gt_mask.squeeze(0).cpu().numpy()
-                # print(f'gt_mask:{gt_mask.shape}')
-                cv2.imwrite(png_path,visz_map)
-                cv2.imwrite(png_path_raw,vis_img)
-                print(f'保存位置:{png_path}\n')
+                anomaly_maps_raw.append(visz_map)
+        final_img = he_cheng(anomaly_maps_raw)
+        cv2.imwrite(png_path,final_img)
+        print(f'保存位置:{png_path}\n')
             
         #     anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
         # anomaly_map_raw = np.mean(anomaly_maps_raw, axis=0)
@@ -177,7 +176,7 @@ def single_image_test(img_path):
         # path = items['img_path']
         # results['path'].extend(path)
     print('calcuate_metric调用')
-    # calcuate_metric(results, obj_list, logger ,alpha = 0.2, args = args)
+    calcuate_metric(results, obj_list, logger ,alpha = 0.2, args = args)
 
 def calcuate_metric(results, obj_list, logger, alpha = 0.2, args = None):
 
