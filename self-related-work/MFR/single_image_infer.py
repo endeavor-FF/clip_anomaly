@@ -97,6 +97,7 @@ def single_image_test(img_path):
     New_Lan_Embed.load_state_dict(checkpoint["New_Lan_Embed"])
     Zero_try.load_state_dict(checkpoint["Zero_try"], strict=False)
     _load_stages(model, checkpoint, "prompt")
+    print('模型加载完成')
 
     # dataset
     transform = transforms.Compose([
@@ -106,7 +107,7 @@ def single_image_test(img_path):
     ])
     image = Image.open(img_path)
     image = preprocess_test(image)
-    print(f'image{image.shape}')
+    print(f'加载image{image.shape}')
 
     with torch.no_grad(), torch.cuda.amp.autocast():
         image_features, patch_tokens = model.encode_image(image, features_list)
