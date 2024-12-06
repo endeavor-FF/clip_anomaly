@@ -2,7 +2,6 @@ from flask import Flask, request, jsonify
 import logging
 import base64
 import os
-
 app = Flask(__name__)
 
 # 设置日志记录

@@ -29,7 +29,7 @@ class ImageProcessingThread(QThread):
             response.raise_for_status()  # 如果请求失败，抛出异常
 
             # 获取处理后的图像数据
-            processed_image_data = response.json().get('processed_image')
+            processed_image_data = response.json().get('image')
 
             if processed_image_data:
                 self.image_processed.emit(processed_image_data)
