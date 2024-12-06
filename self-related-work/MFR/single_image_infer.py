@@ -167,6 +167,7 @@ def single_image_test(img_path):
         final_img = he_cheng(anomaly_maps_raw)
         cv2.imwrite(png_path,final_img)
         print(f'保存位置:{png_path}\n')
+    return final_img
             
         #     anomaly_maps_raw.append(anomaly_map_raw.cpu().numpy())
         # anomaly_map_raw = np.mean(anomaly_maps_raw, axis=0)
@@ -175,8 +176,7 @@ def single_image_test(img_path):
         # results['anomaly_map_new'].append(anomaly_map_new)
         # path = items['img_path']
         # results['path'].extend(path)
-    print('calcuate_metric调用')
-    calcuate_metric(results, obj_list, logger ,alpha = 0.2, args = args)
+    # calcuate_metric(results, obj_list, logger ,alpha = 0.2, args = args)
 
 def calcuate_metric(results, obj_list, logger, alpha = 0.2, args = None):
 
