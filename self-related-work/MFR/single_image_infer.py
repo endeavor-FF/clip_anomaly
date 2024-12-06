@@ -56,9 +56,9 @@ def single_image_test(img_path):
     total_d_layer_len = 11
     use_global = True
     save_path = './test_single/'
-    checkpoint_path = '/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/my_exps/train_visa_123/epoch_14_group_id_2.pth'
-    config_path = '/root/autodl-tmp/mm/clip_anomaly/self-related-work/MFR/models/model_configs/ViT-L-14-336.json'
-    pretrained_path = '/root/autodl-tmp/mm/pretrain/ViT-L-14-336px.pt'
+    checkpoint_path = '/root/clip_anomaly/self-related-work/MFR/ckp/epoch_14_group_id_2.pth'
+    config_path = '/root/clip_anomaly/self-related-work/MFR/models/model_configs/ViT-L-14-336.json'
+    pretrained_path = '/root/clip_anomaly/self-related-work/MFR/ckp/ViT-L-14-336px.pt'
     mode_model = 'ViT-L-14-336'
 
 

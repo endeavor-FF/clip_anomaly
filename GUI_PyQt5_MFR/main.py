@@ -21,10 +21,11 @@ class ImageProcessingThread(QThread):
         try:
             # 发送图像数据到远程服务器
             response = requests.post(
-                'http://direct.virtaicloud.com:24893/upload',  # 替换为实际的服务器地址
+                'http://45.126.120.50:80/upload',  # 替换为实际的服务器地址
                 json={'image': self.image_data},
-                timeout=30  # 设置超时时间
+                timeout=300  # 设置超时时间
             )
+            print(self.image_data)
             response.raise_for_status()  # 如果请求失败，抛出异常
 
             # 获取处理后的图像数据

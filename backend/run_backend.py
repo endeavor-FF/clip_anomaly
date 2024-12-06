@@ -22,6 +22,11 @@ def upload_image():
         logger.warning("No image data provided")  # 如果没有数据，记录警告
         return jsonify({'error': 'No image data provided'}), 400
 
+    # 检查数据格式
+    if ',' not in data:
+        logger.error("Invalid image data format")
+        return jsonify({'error': 'Invalid image data format'}), 400
+
     # 解码 Base64 图片
     try:
         header, encoded = data.split(',', 1)
