@@ -16,31 +16,21 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 @app.route('/upload', methods=['POST'])
 def upload_image():
     logger.info("Received request to /upload")  # 日志记录请求到达
-    data = request.json.get('image')
+    # 检查请求是否包含文件
+    if 'image' not in request.files:
+        return jsonify({'error': 'No image file provided'}), 400
 
-    if not data:
-        logger.warning("No image data provided")  # 如果没有数据，记录警告
-        return jsonify({'error': 'No image data provided'}), 400
+    # 获取文件
+    file = request.files['image']
 
-    # 检查数据格式
-    if ',' not in data:
-        logger.error("Invalid image data format")
-        return jsonify({'error': 'Invalid image data format'}), 400
+    # 确保文件是有效的
+    if file.filename == '':
+        return jsonify({'error': 'No selected file'}), 400
 
-    # 解码 Base64 图片
-    try:
-        header, encoded = data.split(',', 1)
-        img_data = base64.b64decode(encoded)
-    except Exception as e:
-        logger.error(f"Error decoding image: {e}")  # 记录错误
-        return jsonify({'error': str(e)}), 400
+    # 保存文件
+    file_path = os.path.join(UPLOAD_FOLDER, file.filename)
+    file.save(file_path)
 
-    # 保存图片
-    file_path = os.path.join(UPLOAD_FOLDER, 'uploaded_image.png')
-    with open(file_path, 'wb') as f:
-        f.write(img_data)
-
-    logger.info(f"Image saved successfully at {file_path}")  # 记录成功保存消息
     return jsonify({'message': 'Image saved successfully', 'path': file_path}), 200
 
 if __name__ == '__main__':

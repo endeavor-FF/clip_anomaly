@@ -5,7 +5,7 @@ from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLa
     QMessageBox
 from PyQt5.QtGui import QPixmap, QPainter, QColor, QBrush
 from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer
-
+import cv2
 LOCAL_IMAGE = './architecture.png'
 
 
@@ -22,7 +22,7 @@ class ImageProcessingThread(QThread):
             # 发送图像数据到远程服务器
             response = requests.post(
                 'http://45.126.120.50:80/upload',  # 替换为实际的服务器地址
-                json={'image': self.image_data},
+                files={'image': ('uploaded_image.jpg', self.image_data)},
                 timeout=300  # 设置超时时间
             )
             print(self.image_data)
@@ -158,7 +158,7 @@ class NEUDefectDetection(QWidget):
 
         # 设置主布局
         self.setLayout(main_layout)
-
+# import cv2
     def upload_image(self):
         file_name, _ = QFileDialog.getOpenFileName(self, "选择图像", "", "图像文件 (*.png *.jpg *.bmp)")
         if file_name:
@@ -168,10 +168,13 @@ class NEUDefectDetection(QWidget):
                 pixmap.scaled(self.upload_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
             with open(file_name, "rb") as image_file:
-                image_data = base64.b64encode(image_file.read()).decode('utf-8')
+                # image_data = base64.b64encode(image_file.read()).decode('utf-8')
+                image = cv2.imread(file_name)
+                _, encoded_image = cv2.imencode('.jpg', image)
+                image_bytes = encoded_image.tobytes()
 
             # 创建并启动图像处理线程
-            self.processing_thread = ImageProcessingThread(image_data)
+            self.processing_thread = ImageProcessingThread(image_bytes)
             self.processing_thread.image_processed.connect(self.display_processed_image)
             self.processing_thread.error_occurred.connect(self.show_error_message)
             self.processing_thread.start()
