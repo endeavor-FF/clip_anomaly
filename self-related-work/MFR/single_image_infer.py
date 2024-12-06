@@ -325,5 +325,5 @@ setup_seed(333)
 if __name__ == '__main__':
     
     
-    img_path = '/root/autodl-tmp/mm/clip_anomaly/self-related-work/VCP/dataset/mvisa/data/new_mvtec/bottle/test/anomaly/mvtec_contamination_000252.png'
+    img_path = '/root/clip_anomaly/self-related-work/MFR/mvtec_bent_001678.png'
     single_image_test(img_path)
