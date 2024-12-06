@@ -107,6 +107,7 @@ def single_image_test(img_path):
     ])
     image = Image.open(img_path)
     image = preprocess_test(image)
+    image = image.squeeze(0)
     print(f'加载image{image.shape}')
 
     with torch.no_grad(), torch.cuda.amp.autocast():
