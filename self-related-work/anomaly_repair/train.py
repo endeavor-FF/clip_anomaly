@@ -151,7 +151,7 @@ def train(args):
     val_cls_obj = val_data.get_cls_names()
     # dataloader
     train_dataloader = torch.utils.data.DataLoader(train_data, batch_size=args.batch_size, shuffle=True)
-    val_dataloader = torch.utils.data.DataLoader(val_data, batch_size=1)
+    val_dataloader = torch.utils.data.DataLoader(val_data, batch_size=32)
 
     trainable_layer = LinearLayer(model_configs['vision_cfg']['width'], model_configs['embed_dim'],
                                   len(args.features_list), args.model).to(device)
