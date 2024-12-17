@@ -34,6 +34,8 @@ def image_level_metrics(results, obj, metric):
     pr = results[obj]['pr_sp']
     gt = np.array(gt)
     pr = np.array(pr)
+    print(f'gt.shape:{gt.shape}')
+    print(f'pr.shape:{pr.shape}')
     if metric == 'image-auroc':
         performance = roc_auc_score(gt, pr)
     elif metric == 'image-ap':
