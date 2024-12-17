@@ -140,10 +140,10 @@ def train(args):
     model_optim = _freeze_stages(model, "prompt")
 
     # prepare train datasets and validate datasets
-    train_data = Dataset(root='/Users/fengfeng/Desktop/实例数据/VisA_20220922', transform=preprocess_trans,
-                         target_transform=target_trans, dataset_name='visa', mode='train')
-    val_data = Dataset(root='/Users/fengfeng/Desktop/实例数据/VisA_20220922', transform=preprocess_trans,
-                       target_transform=target_trans, dataset_name='visa', mode='test')
+    train_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
+                         target_transform=target_trans, dataset_name=args.dataset, mode='train')
+    val_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
+                       target_transform=target_trans, dataset_name=args.dataset, mode='test')
 
     # train_cls_obj = train_data.get_cls_names()
     val_cls_obj = val_data.get_cls_names()
@@ -314,17 +314,17 @@ def train(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("VCP_CLIP", add_help=True)
     # path
-    parser.add_argument("--train_data_path", type=str, default="./dataset/mvisa/data", help="train dataset path")
-    parser.add_argument("--val_data_path", type=str, default="./dataset/mvisa/data", help="val dataset path")
+    parser.add_argument("--train_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="train dataset path")
+    parser.add_argument("--val_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="val dataset path")
     parser.add_argument("--save_path", type=str, default='./my_exps/train_visa', help='path to save results')
-    parser.add_argument("--config_path", type=str, default='./models/model_configs/ViT-L-14-336.json',
+    parser.add_argument("--config_path", type=str, default='./model/model_configs/ViT-L-14-336.json',
                         help="model configs")
-    parser.add_argument("--pretrained_path", type=str, default="./pretrained_weight/ViT-L-14-336px.pt",
+    parser.add_argument("--pretrained_path", type=str, default="/root/autodl-tmp/mm/pretrain/ViT-L-14-336px.pt",
                         help="weight path of CLIP model")
     parser.add_argument("--resume_checkpoint_path", type=str, default=None, help="resume_checkpoint_path")
 
     # model
-    parser.add_argument("--dataset", type=str, default='visa', help="train dataset name, mvtec, visa, or other")
+    parser.add_argument("--dataset", type=str, default='mvtec', help="train dataset name, mvtec, visa, or other")
     parser.add_argument("--model", type=str, default="ViT-L-14-336", help="model used")
     parser.add_argument("--pretrained", type=str, default="openai", help="pretrained weight used")
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")
@@ -333,14 +333,14 @@ if __name__ == '__main__':
     parser.add_argument("--epoch", type=int, default=10, help="epochs")
     parser.add_argument("--learning_rate", type=float, default=0.00004, help="learning rate")
     parser.add_argument("--image_size", type=int, default=518, help="image size")
-    parser.add_argument("--aug_rate", type=float, default=0.2, help="augmentation rate")
+    # parser.add_argument("--aug_rate", type=float, default=0.2, help="augmentation rate")
     parser.add_argument("--print_freq", type=int, default=1, help="print frequency")
     parser.add_argument("--save_freq", type=int, default=1, help="save frequency")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size")
     parser.add_argument("--device_id", type=int, default=1, help="GPU id: >=0")
     parser.add_argument("--seed", type=int, default=333, help="random seed")
-    parser.add_argument("--group_id_list", type=int, nargs="+", default=[2],
-                        help="default use all products on the mvtec or visa datasets")
+    # parser.add_argument("--group_id_list", type=int, nargs="+", default=[2],
+    #                     help="default use all products on the mvtec or visa datasets")
 
     # hyper-parameter
     parser.add_argument("--prompt_len", type=int, default=2, help="the length of the learnable category vectors r")
