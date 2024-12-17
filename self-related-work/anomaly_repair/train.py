@@ -351,7 +351,7 @@ if __name__ == '__main__':
                         help="number of layers for the text encoder with learnable text embeddings")
 
     args = parser.parse_args()
-    torch.cuda.set_device(args.device_id)
+    # torch.cuda.set_device(args.device_id)
 
     setup_seed(args.seed)
     train(args)
