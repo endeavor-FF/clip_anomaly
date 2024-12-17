@@ -144,8 +144,8 @@ def train(args):
                          target_transform=target_trans, dataset_name=args.dataset, mode='train')
     val_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
                        target_transform=target_trans, dataset_name=args.dataset, mode='test')
-    print(f'train_data_len:{len(train_data)}')
-    print(f'val_data_len:{len(val_data)}')
+    print(f'train_data_len:{len(train_data)}')  # 8659
+    print(f'val_data_len:{len(val_data)}')  # 2162
 
     # train_cls_obj = train_data.get_cls_names()
     val_cls_obj = val_data.get_cls_names()
@@ -281,10 +281,13 @@ def train(args):
             torch.cuda.empty_cache()
 
         # -------------------------------Start Evaluation ------------------------------------#
-        ap_base = evaluate_pre(val_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
-                               val_cls_obj)
-        ap_new = evaluate_post(val_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
-                               device, args, val_cls_obj)
+        ap_base, ap_base_max, ap_new, ap_new_max = 0, 0, 0, 0
+        if epoch % 3 == 0:
+            ap_base = evaluate_pre(val_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
+                                   val_cls_obj)
+            ap_new = evaluate_post(val_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
+                                   device, args, val_cls_obj)
+
         if ap_new > ap_new_max:
             logger.info(
                 'epoch [{}/{}], ap_new_max update:{:.4f}, ap_base_max:{:.4f}'.format(epoch + 1, epochs,
