@@ -21,6 +21,9 @@ def evaluate_pre(test_dataloader, model, linearlayer, New_Lan_Embed, prompt_cesh
     results['imgs_masks'] = []
     results['anomaly_maps'] = []
     id = 0
+    print('evaluate_pre开始调用')
+    test_dataloader = tqdm(test_dataloader)
+    test_dataloader.set_description("test_dataloader")
     for items in test_dataloader:
         id = id + 1
         image = items['img'].to(device)
@@ -56,6 +59,8 @@ def evaluate_pre(test_dataloader, model, linearlayer, New_Lan_Embed, prompt_cesh
             results['anomaly_maps'].append(anomaly_map)
     # metrics
     ap_px_ls = []
+    obj_list = tqdm(obj_list)
+    obj_list.set_description("obj_list")
     for obj in obj_list:
         table = []
         gt_px = []
@@ -75,6 +80,7 @@ def evaluate_pre(test_dataloader, model, linearlayer, New_Lan_Embed, prompt_cesh
     linearlayer.train()
     New_Lan_Embed.train()
     del results, gt_px, pr_px
+    print('evaluate_pre调用完成')
     return ap_mean
 
 
@@ -88,6 +94,9 @@ def evaluate_post(test_dataloader, model, linearlayer, New_Lan_Embed, Zero_try, 
     results['imgs_masks'] = []
     results['anomaly_maps'] = []
     id = 0
+    print('evaluate_post调用完成')
+    test_dataloader = tqdm(test_dataloader)
+    test_dataloader.set_description("test_dataloader")
     for items in test_dataloader:
         id = id + 1
         image = items['img'].to(device)
@@ -124,6 +133,8 @@ def evaluate_post(test_dataloader, model, linearlayer, New_Lan_Embed, Zero_try, 
             results['anomaly_maps'].append(anomaly_map)
     # metrics
     ap_px_ls = []
+    obj_list = tqdm(obj_list)
+    obj_list.set_description("obj_list")
     for obj in obj_list:
         table = []
         gt_px = []
@@ -144,6 +155,7 @@ def evaluate_post(test_dataloader, model, linearlayer, New_Lan_Embed, Zero_try, 
     New_Lan_Embed.train()
     Zero_try.train()
     del results, gt_px, pr_px
+    print('evaluate_post调用完成')
     return ap_mean
 
 

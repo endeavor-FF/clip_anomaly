@@ -4,7 +4,7 @@
 (
 nohup python -u train.py --dataset visa --train_data_path /root/autodl-tmp/Visa \
 --val_data_path /root/autodl-tmp/Visa \
---save_path ./my_exps/train_visa_1217 --pretrained_path /root/autodl-tmp/mm/pretrain/ViT-L-14-336px.pt \
+--save_path ./my_exps/train_visa_12171 --pretrained_path /root/autodl-tmp/mm/pretrain/ViT-L-14-336px.pt \
 --prompt_len 2 --deep_prompt_len 1 --device_id 0 --learning_rate 0.00004 --features_list 6 12 18 24 --pretrained openai --image_size 518 \
 --batch_size 32 --epoch 15  --seed 333 --config_path ./model/model_configs/ViT-L-14-336.json --model ViT-L-14-336
 ) > ./log_train_visa.out 2>&1 &

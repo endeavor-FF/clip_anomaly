@@ -144,6 +144,8 @@ def train(args):
                          target_transform=target_trans, dataset_name=args.dataset, mode='train')
     val_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
                        target_transform=target_trans, dataset_name=args.dataset, mode='test')
+    print(f'train_data_len:{len(train_data)}')
+    print(f'val_data_len:{len(val_data)}')
 
     # train_cls_obj = train_data.get_cls_names()
     val_cls_obj = val_data.get_cls_names()
