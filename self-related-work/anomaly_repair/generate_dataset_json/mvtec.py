@@ -47,5 +47,5 @@ class MVTecSolver(object):
             f.write(json.dumps(info, indent=4) + "\n")
         print('normal_samples', normal_samples, 'anomaly_samples', anomaly_samples)
 if __name__ == '__main__':
-    runner = MVTecSolver(root='/Users/fengfeng/Desktop/mvtec')
+    runner = MVTecSolver(root='/root/autodl-tmp/Mvtec')
     runner.run()
