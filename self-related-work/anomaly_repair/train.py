@@ -25,18 +25,18 @@ OPENAI_DATASET_MEAN = (0.48145466, 0.4578275, 0.40821073)
 OPENAI_DATASET_STD = (0.26862954, 0.26130258, 0.27577711)
 
 
-def get_transform(args):
-    img_size = args.img_size
-    preprocess = image_transform(img_size, is_train=False, mean=OPENAI_DATASET_MEAN, std=OPENAI_DATASET_STD)
+def get_transform(image_size):
+    img_size = image_size
+    preprocess = image_transform(image_size, is_train=False, mean=OPENAI_DATASET_MEAN, std=OPENAI_DATASET_STD)
     target_transform = transforms.Compose([
-        transforms.Resize((img_size, img_size)),
-        transforms.CenterCrop(img_size),
+        transforms.Resize((image_size, image_size)),
+        transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    preprocess.transforms[0] = transforms.Resize(size=(img_size, img_size),
+    preprocess.transforms[0] = transforms.Resize(size=(image_size, image_size),
                                                  interpolation=transforms.InterpolationMode.BICUBIC,
                                                  max_size=None, antialias=None)
-    preprocess.transforms[1] = transforms.CenterCrop(size=(img_size, img_size))
+    preprocess.transforms[1] = transforms.CenterCrop(size=(image_size, image_size))
     return preprocess, target_transform
 
 
@@ -131,7 +131,7 @@ def train(args):
     # ---------------- end writing logs ----------------------#
 
     # transformer functional
-    preprocess_trans, target_trans = get_transform(args)
+    preprocess_trans, target_trans = get_transform(image_size)
 
     # loading Clip
     model, _, _ = Load_CLIP(image_size, args.pretrained_path, device=device, deep_prompt_len=args.deep_prompt_len,
