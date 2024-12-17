@@ -124,8 +124,7 @@ def train(args):
     Make_dataset_val = Makedataset(train_data_path=args.val_data_path, preprocess_test=preprocess_test, mode="test",
                                    train_mode="zero", image_size=args.image_size, aug=-1)
 
-    Product_groups = Split_Product(
-        args.dataset)  # Our code supports using only a subset of products for auxiliary training or validating model performance
+    Product_groups = Split_Product(args.dataset)  # Our code supports using only a subset of products for auxiliary training or validating model performance
 
     trainable_layer = LinearLayer(model_configs['vision_cfg']['width'], model_configs['embed_dim'],
                                   len(args.features_list), args.model).to(device)
@@ -214,25 +213,25 @@ def train(args):
                     with torch.no_grad():
                         print(f'image:{image.shape}')
                         print(f'features_list:{features_list}')
-                        image_features, patch_tokens = model.encode_image(image, features_list) # 6 12 18 24
-                        print(f'patch_tokens_len:{len(patch_tokens)}')
-                        print(f'patch_tokens_0:{patch_tokens[0].shape}')
-                        print(f'image_features:{image_features.shape}')
+                        image_features, patch_tokens = model.encode_image(image, features_list)  # 6 12 18 24
+                        print(f'patch_tokens_len:{len(patch_tokens)}')  # 4
+                        print(f'patch_tokens_0:{patch_tokens[0].shape}')  # torch.Size([32, 1370, 1024])
+                        print(f'image_features:{image_features.shape}')  # torch.Size([32, 768])
                     class_token = New_Lan_Embed.before_extract_feat(patch_tokens, image_features,
                                                                     use_global=args.use_global)
-                    print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')
+                    print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')  # torch.Size([32, 2, 768])
                     text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
-                    print(f'加上本来的特征:{text_embeddings.shape}')
+                    print(f'加上本来的特征:{text_embeddings.shape}')  # torch.Size([32, 2, 768])
                     text_embeddings = text_embeddings.permute(0, 2, 1)
 
                     anomaly_maps_new = []
                     for layer in range(len(patch_tokens)):
-
-                        dense_feature = patch_tokens[layer][:, 1:, :].clone() # 
-                        print(f'dense_feature:{dense_feature.shape}')
+                        dense_feature = patch_tokens[layer][:, 1:, :].clone()  #
+                        print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
                         dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                         F_s_a, F_t_a = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
-                        anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2, 1)) # 文本查询视觉，返回视觉
+                        anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2,
+                                                                                                         1))  # 文本查询视觉，返回视觉
                         B, L, C = anomaly_map_new.shape
                         H = int(np.sqrt(L))
                         anomaly_map_new = F.interpolate(anomaly_map_new.permute(0, 2, 1).view(B, 2, H, H),

@@ -7,6 +7,7 @@ import torch.nn.functional as F
 from torch import nn
 from .transformer import VisionTransformer, Transformer, LayerNorm, MultiheadAttention
 
+
 class CLIP(nn.Module):
     def __init__(self,
                  embed_dim: int,
@@ -28,8 +29,7 @@ class CLIP(nn.Module):
 
         self.context_length = context_length
 
-
-        vision_heads = vision_width // 64  
+        vision_heads = vision_width // 64
         self.visual = VisionTransformer(
             input_resolution=image_resolution,
             patch_size=vision_patch_size,
@@ -55,14 +55,13 @@ class CLIP(nn.Module):
 
         self.prompt_text_projection = nn.Parameter(torch.empty(transformer_width, embed_dim))
 
-
         self.logit_scale = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
 
         self.initialize_parameters()
 
         ## Add the prompt parameters # exclude_key=prompt:
-        self.num_layers = transformer_layers    # 5 
-        #self.total_d_layer = transformer_layers - 1
+        self.num_layers = transformer_layers  # 5
+        # self.total_d_layer = transformer_layers - 1
         self.total_d_layer = total_d_layer_len
         if self.total_d_layer != 0:
             assert self.total_d_layer == transformer_layers - 1
@@ -71,10 +70,10 @@ class CLIP(nn.Module):
 
         self._init_prompt(self.num_tokens, self.prompt_dim, self.total_d_layer)
 
-
     def _init_prompt(self, num_tokens, prompt_dim, total_d_layer):
         val = 1
         if total_d_layer >= 0:
+            # 1,77,768
             self.prompt_embeddings = nn.Parameter(torch.zeros(1, num_tokens, prompt_dim))
             # xavier_uniform initialization
             nn.init.uniform_(self.prompt_embeddings.data, -val, val)
@@ -85,19 +84,17 @@ class CLIP(nn.Module):
                 nn.init.uniform_(self.deep_prompt_embeddings.data, -val, val)
 
             self.prompt_proj = nn.Linear(prompt_dim, prompt_dim)
-            nn.init.kaiming_normal_(self.prompt_proj.weight, a=0, mode='fan_out') 
+            nn.init.kaiming_normal_(self.prompt_proj.weight, a=0, mode='fan_out')
             self.prompt_norm = LayerNorm(prompt_dim, eps=1e-6)
             self.prompt_dropout = nn.Dropout(0.1)
 
-        else: # total_d_layer < 0
+        else:  # total_d_layer < 0
             self.deep_prompt_embeddings = nn.Parameter(torch.zeros(abs(total_d_layer), num_tokens, prompt_dim))
             nn.init.uniform_(self.deep_prompt_embeddings.data, -val, val)
             self.prompt_proj = nn.Linear(prompt_dim, prompt_dim)
-            nn.init.kaiming_normal_(self.prompt_proj.weight, a=0, mode='fan_out') 
+            nn.init.kaiming_normal_(self.prompt_proj.weight, a=0, mode='fan_out')
             self.prompt_norm = LayerNorm(prompt_dim, eps=1e-6)
             self.prompt_dropout = nn.Dropout(0.1)
-
-
 
     def initialize_parameters(self):
         nn.init.normal_(self.token_embedding.weight, std=0.02)
@@ -116,7 +113,6 @@ class CLIP(nn.Module):
             nn.init.normal_(self.text_projection, std=self.transformer.width ** -0.5)
             nn.init.normal_(self.prompt_text_projection, std=self.transformer.width ** -0.5)
 
-
     def build_attention_mask(self):
         # lazily create causal attention mask, with full attention between the vision tokens
         # pytorch uses additive attention mask; fill with -inf
@@ -129,102 +125,109 @@ class CLIP(nn.Module):
     def dtype(self):
         return self.visual.conv1.weight.dtype
 
-    def encode_image(self, image, out_layers):  
-        #return self.visual(image.type(self.dtype), out_layers)
+    def encode_image(self, image, out_layers):
+        # return self.visual(image.type(self.dtype), out_layers)
         return self.visual(image, out_layers)
 
-    def encode_text(self, text, visual_feature, out_layers = [2,5,8,12]):  
+    def encode_text(self, text, visual_feature, out_layers=[2, 5, 8, 12]):
 
         pos_x, pos_y = torch.where(text == 49408)
-
-        x = self.token_embedding(text).type(self.dtype)  
+        print(f"pos_x:{pos_x}")
+        x = self.token_embedding(text).type(self.dtype)
         N, L, D = x.shape
+        print(f"x.shape:{x.shape}")
 
         text_feature_list = []
         for i in range(visual_feature.shape[0]):
             x_new = torch.zeros_like(x).to(x.device)
             for j in range(x.shape[0]):
-                x_new[j, :, :] = torch.cat([x[j, 0:pos_y[j], :], visual_feature[i,:,:], x[j, (pos_y[j]+1):(self.context_length - visual_feature.shape[1] + 1)]], dim = 0).unsqueeze(0)
+                x_new[j, :, :] = torch.cat([x[j, 0:pos_y[j], :], visual_feature[i, :, :],
+                                            x[j, (pos_y[j] + 1):(self.context_length - visual_feature.shape[1] + 1)]],
+                                           dim=0).unsqueeze(0)
 
             x_new = x_new + self.positional_embedding.type(self.dtype)
-
+            if i == 0:
+                print(f'x_new:{x_new.shape}')
             if self.total_d_layer > 0:
                 # concat prompt
                 x_new = torch.cat((
                     x_new[:, :1, :],
-                        self.prompt_dropout(self.prompt_proj(self.prompt_embeddings).expand(N, -1, -1)), 
-                        x_new[:, 1:-self.num_tokens, :]
-                    ), dim=1)
+                    self.prompt_dropout(self.prompt_proj(self.prompt_embeddings).expand(N, -1, -1)),
+                    x_new[:, 1:-self.num_tokens, :]
+                ), dim=1)
 
-            x_new = x_new.permute(1,0,2)
+            x_new = x_new.permute(1, 0, 2)
 
             features = []
             attns = []
-            if self.total_d_layer == 0: #shallow
+            if self.total_d_layer == 0:  # shallow
                 x_new, attns, tokens = self.transformer(x_new)
-            elif self.total_d_layer > 0: # deep
-               x_new, features, attns = self.forward_deep_prompt(x_new, features,attns,out_layers)   
+            elif self.total_d_layer > 0:  # deep
+                x_new, features, attns = self.forward_deep_prompt(x_new, features, attns, out_layers)
             else:
                 AttributeError('Input correct total_d_layer')
 
             x_new = x_new.permute(1, 0, 2)  # LND -> NLD
             x_new = self.ln_final(x_new).type(self.dtype)
 
-            x_new = x_new[torch.arange(x_new.shape[0]), torch.where(text == 49407)[1] + visual_feature.shape[1] - 1] @ self.text_projection  
-            #x_new = x_new[torch.arange(x_new.shape[0]), torch.where(text == 49407)[1] + visual_feature.shape[1] - 1] @ self.prompt_text_projection  
+            x_new = x_new[torch.arange(x_new.shape[0]), torch.where(text == 49407)[1] + visual_feature.shape[
+                1] - 1] @ self.text_projection
+            # x_new = x_new[torch.arange(x_new.shape[0]), torch.where(text == 49407)[1] + visual_feature.shape[1] - 1] @ self.prompt_text_projection
             x_new = x_new / x_new.norm(dim=-1, keepdim=True)
-            x_new = x_new.mean(dim = 0, keepdim = True)
+            x_new = x_new.mean(dim=0, keepdim=True)
             x_new = x_new / x_new.norm(dim=-1, keepdim=True)
             text_feature_list.append(x_new)
-            
-        result = torch.stack(text_feature_list, dim = 0)
-        #return result, attns[-1][0][:torch.where(text == 49407)[1] + visual_feature.shape[1]+self.num_tokens,:torch.where(text == 49407)[1] + visual_feature.shape[1]+self.num_tokens]
+
+        result = torch.stack(text_feature_list, dim=0)
+        # return result, attns[-1][0][:torch.where(text == 49407)[1] + visual_feature.shape[1]+self.num_tokens,:torch.where(text == 49407)[1] + visual_feature.shape[1]+self.num_tokens]
         return result
 
-    def forward_deep_prompt(self, embedding_output, features,attns, out_layers,out_last=False):   
-        N,B = embedding_output.shape[0], embedding_output.shape[1]
+    def forward_deep_prompt(self, embedding_output, features, attns, out_layers, out_last=False):
+        N, B = embedding_output.shape[0], embedding_output.shape[1]
 
         for i in range(self.num_layers):
             if i == 0:
                 hidden_states, attn = self.transformer.resblocks[i](embedding_output)
             elif i <= self.deep_prompt_embeddings.shape[0]:
-                deep_prompt_emb = self.prompt_dropout(self.prompt_proj(self.deep_prompt_embeddings[i-1]).expand(B, -1, -1)).permute(1, 0, 2)
+                deep_prompt_emb = self.prompt_dropout(
+                    self.prompt_proj(self.deep_prompt_embeddings[i - 1]).expand(B, -1, -1)).permute(1, 0, 2)
                 hidden_states = torch.cat((
                     hidden_states[:1, :, :],
                     deep_prompt_emb,
-                    hidden_states[(1+self.num_tokens):, :, :]
-                ), dim=0) 
+                    hidden_states[(1 + self.num_tokens):, :, :]
+                ), dim=0)
 
-                hidden_states, attn = self.transformer.resblocks[i](hidden_states)  
+                hidden_states, attn = self.transformer.resblocks[i](hidden_states)
             else:
                 hidden_states = torch.cat((
                     hidden_states[:1, :, :],
-                    hidden_states[(1+self.num_tokens):, :, :]
+                    hidden_states[(1 + self.num_tokens):, :, :]
                 ), dim=0)
-                hidden_states, attn= self.transformer.resblocks[i](hidden_states)
+                hidden_states, attn = self.transformer.resblocks[i](hidden_states)
             if len(out_layers) > 1:
                 if (i + 1) in out_layers:
                     attns.append(attn)
-                if (i+1) in out_layers:
+                if (i + 1) in out_layers:
                     xp = hidden_states.permute(1, 0, 2)
-                    xp = torch.cat([xp[:,:1,:], xp[:, (1+self.num_tokens):, :]], dim = 1)
+                    xp = torch.cat([xp[:, :1, :], xp[:, (1 + self.num_tokens):, :]], dim=1)
                     features.append(xp.contiguous())
-            
-            if i == (self.num_layers-2): 
+
+            if i == (self.num_layers - 2):
                 before_last_feats = self.prompt_norm(hidden_states)
 
         hidden_states_new = hidden_states.permute(1, 0, 2)
-        hidden_states_new = torch.cat([hidden_states_new[:,:1,:], hidden_states_new[:, (1+self.num_tokens):, :]], dim = 1)
+        hidden_states_new = torch.cat([hidden_states_new[:, :1, :], hidden_states_new[:, (1 + self.num_tokens):, :]],
+                                      dim=1)
         hidden_states = hidden_states_new.permute(1, 0, 2)
         encoded = self.prompt_norm(hidden_states)
         if out_last:
             return before_last_feats
         else:
-            return encoded, features , attns
-    
+            return encoded, features, attns
+
     def forward(self, image, text):
         image_features = self.encode_image(image)
-        text_features = self.encode_text(text)   
+        text_features = self.encode_text(text)
 
         # normalized features
         image_features = image_features / image_features.norm(dim=1, keepdim=True)
@@ -263,17 +266,19 @@ def convert_weights(model: nn.Module):
     model.apply(_convert_weights_to_fp16)
 
 
-def build_model(state_dict: dict, deep_prompt_len  = 1, total_d_layer_len = 0):
+def build_model(state_dict: dict, deep_prompt_len=1, total_d_layer_len=0):
     vit = "visual.proj" in state_dict
 
     if vit:
         vision_width = state_dict["visual.conv1.weight"].shape[0]
-        vision_layers = len([k for k in state_dict.keys() if k.startswith("visual.") and k.endswith(".attn.in_proj_weight")])
+        vision_layers = len(
+            [k for k in state_dict.keys() if k.startswith("visual.") and k.endswith(".attn.in_proj_weight")])
         vision_patch_size = state_dict["visual.conv1.weight"].shape[-1]
         grid_size = round((state_dict["visual.positional_embedding"].shape[0] - 1) ** 0.5)
         image_resolution = vision_patch_size * grid_size
     else:
-        counts: list = [len(set(k.split(".")[2] for k in state_dict if k.startswith(f"visual.layer{b}"))) for b in [1, 2, 3, 4]]
+        counts: list = [len(set(k.split(".")[2] for k in state_dict if k.startswith(f"visual.layer{b}"))) for b in
+                        [1, 2, 3, 4]]
         vision_layers = tuple(counts)
         vision_width = state_dict["visual.layer1.0.conv1.weight"].shape[0]
         output_width = round((state_dict["visual.attnpool.positional_embedding"].shape[0] - 1) ** 0.5)
@@ -288,8 +293,9 @@ def build_model(state_dict: dict, deep_prompt_len  = 1, total_d_layer_len = 0):
     transformer_heads = transformer_width // 64
     transformer_layers = len(set(k.split(".")[2] for k in state_dict if k.startswith("transformer.resblocks")))
 
-    canshu = [embed_dim,image_resolution, vision_layers, vision_width, vision_patch_size,
-            context_length, vocab_size, transformer_width, transformer_heads, transformer_layers, deep_prompt_len, total_d_layer_len]
+    canshu = [embed_dim, image_resolution, vision_layers, vision_width, vision_patch_size,
+              context_length, vocab_size, transformer_width, transformer_heads, transformer_layers, deep_prompt_len,
+              total_d_layer_len]
     model = CLIP(*canshu)
 
     for key in ["input_resolution", "context_length", "vocab_size"]:
@@ -301,55 +307,63 @@ def build_model(state_dict: dict, deep_prompt_len  = 1, total_d_layer_len = 0):
     return model.eval(), canshu
 
 
-
 from torchvision.transforms import Compose, Resize, CenterCrop, ToTensor, Normalize, RandomResizedCrop
 from PIL import Image
+
+
 def _convert_image_to_rgb(image):
     return image.convert("RGB")
+
+
 try:
     from torchvision.transforms import InterpolationMode
+
     BICUBIC = InterpolationMode.BICUBIC
 except ImportError:
     BICUBIC = Image.BICUBIC
+
+
 def _transform_test(n_px):
     return Compose([
-        Resize((n_px,n_px), interpolation=BICUBIC),
-        CenterCrop((n_px,n_px)),
+        Resize((n_px, n_px), interpolation=BICUBIC),
+        CenterCrop((n_px, n_px)),
         _convert_image_to_rgb,
         ToTensor(),
         Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
     ])
 
+
 def _transform_train(n_px):
     return Compose([
-                RandomResizedCrop(
-                    n_px,
-                    interpolation=BICUBIC,
-                ),
-                _convert_image_to_rgb,
-                ToTensor(),
-                Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
-            ])
+        RandomResizedCrop(
+            n_px,
+            interpolation=BICUBIC,
+        ),
+        _convert_image_to_rgb,
+        ToTensor(),
+        Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
+    ])
 
-def Load_CLIP(image_size:int , name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_available() else "cpu", jit: bool = False, download_root: str = None, deep_prompt_len = 1, total_d_layer_len = 0):
 
+def Load_CLIP(image_size: int, name: str,
+              device: Union[str, torch.device] = "cuda" if torch.cuda.is_available() else "cpu", jit: bool = False,
+              download_root: str = None, deep_prompt_len=1, total_d_layer_len=0):
     model_path = name
-    with open(model_path, 'rb') as opened_file:         
+    with open(model_path, 'rb') as opened_file:
         model = torch.jit.load(opened_file, map_location=device if jit else "cpu").eval()
         state_dict = None
-    model,canshu = build_model(model.state_dict(), deep_prompt_len  = deep_prompt_len, total_d_layer_len = total_d_layer_len)
+    model, canshu = build_model(model.state_dict(), deep_prompt_len=deep_prompt_len,
+                                total_d_layer_len=total_d_layer_len)
     model = model.to("cpu")
 
     model.float()
 
-    
     state_dict = model.state_dict()
     canshu[1] = image_size
     canshu[6] = canshu[6] + 1  # 
-    model_new = CLIP(*canshu) 
+    model_new = CLIP(*canshu)
     if image_size != model.visual.input_resolution:
         resize_pos_embed(state_dict, model_new)
-
 
     add_embedding = True
     if add_embedding:
@@ -359,21 +373,25 @@ def Load_CLIP(image_size:int , name: str, device: Union[str, torch.device] = "cu
     model_new.to(device=device)
     del model
     torch.cuda.empty_cache()
-    return model_new,  _transform_train(image_size),  _transform_test(image_size)
+    return model_new, _transform_train(image_size), _transform_test(image_size)
+
+
 from .utils import to_2tuple
 import math
 import logging
 
-def add_word_embedding(state_dict, model, len_anotoken = 1):
+
+def add_word_embedding(state_dict, model, len_anotoken=1):
     old_word_embedding = state_dict.get('token_embedding.weight', None)
     assert old_word_embedding is not None, f"No token embedding"
 
     token_size = model.vocab_size
-    assert (old_word_embedding.shape[0]+1)  == token_size
+    assert (old_word_embedding.shape[0] + 1) == token_size
 
-    new_word_embedding = torch.cat([old_word_embedding, torch.zeros((len_anotoken, old_word_embedding.shape[1])).type(old_word_embedding.dtype)], dim = 0)
-    state_dict['token_embedding.weight'] =  new_word_embedding
-
+    new_word_embedding = torch.cat(
+        [old_word_embedding, torch.zeros((len_anotoken, old_word_embedding.shape[1])).type(old_word_embedding.dtype)],
+        dim=0)
+    state_dict['token_embedding.weight'] = new_word_embedding
 
 
 def resize_pos_embed(state_dict, model, interpolation: str = 'bicubic', antialias: bool = True):
@@ -416,13 +434,16 @@ def resize_pos_embed(state_dict, model, interpolation: str = 'bicubic', antialia
     else:
         state_dict['visual.attnpool.positional_embedding'] = new_pos_embed
 
+
 from typing import Any, Union, List
 from .simple_tokenizer import SimpleTokenizer as _Tokenizer
 from pkg_resources import packaging
+
 _tokenizer = _Tokenizer()
 
 
-def tokenize(texts: Union[str, List[str]], context_length: int = 77, truncate: bool = False) -> Union[torch.IntTensor, torch.LongTensor]:
+def tokenize(texts: Union[str, List[str]], context_length: int = 77, truncate: bool = False) -> Union[
+    torch.IntTensor, torch.LongTensor]:
     """
     Returns the tokenized representation of given input string(s)
 
@@ -464,11 +485,12 @@ def tokenize(texts: Union[str, List[str]], context_length: int = 77, truncate: b
 
     return result
 
+
 if __name__ == '__main__':
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, preprocess = Load_CLIP("./weight/ViT-L-14-336px.pt", device=device)
 
-    image1 = torch.rand((1,3,140,140),dtype = torch.float32).to(device)   # torch.Size([1, 3, 336, 336])
+    image1 = torch.rand((1, 3, 140, 140), dtype=torch.float32).to(device)  # torch.Size([1, 3, 336, 336])
     image2 = preprocess(Image.open("Dog.jpeg")).unsqueeze(0).to(device)
     print(image2.size())
     image3 = preprocess(Image.open("Cat.jpg")).unsqueeze(0).to(device)
@@ -477,6 +499,3 @@ if __name__ == '__main__':
         logits_per_image, logits_per_text = model(image3, text)
         probs = logits_per_image.softmax(dim=-1).cpu().numpy()
         print(probs)
-        
-    
-

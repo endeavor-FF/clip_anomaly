@@ -176,6 +176,7 @@ def test(args):
     for row in table_ls:
         results += '| ' + ' | '.join(row) + ' |\n'
     logger.info("\n%s", results)
+    print('打印完成')
 
 
 if __name__ == '__main__':
