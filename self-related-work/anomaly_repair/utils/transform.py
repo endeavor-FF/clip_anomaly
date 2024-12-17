@@ -9,8 +9,6 @@ import torchvision.transforms.functional as F
 from torchvision.transforms import Normalize, Compose, RandomResizedCrop, InterpolationMode, ToTensor, Resize, \
     CenterCrop
 
-from .constants import OPENAI_DATASET_MEAN, OPENAI_DATASET_STD
-
 
 @dataclass
 class AugmentationCfg:
