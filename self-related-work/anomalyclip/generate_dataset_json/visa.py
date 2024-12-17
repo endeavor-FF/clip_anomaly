@@ -50,5 +50,5 @@ class VisASolver(object):
 
 
 if __name__ == '__main__':
-    runner = VisASolver(root='/root/autodl-tmp/Visa')
+    runner = VisASolver(root='/Users/fengfeng/Desktop/实例数据/VisA_20220922')
     runner.run()
