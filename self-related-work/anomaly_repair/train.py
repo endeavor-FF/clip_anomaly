@@ -322,7 +322,7 @@ def train(args):
 
         # -------------------------------Start Evaluation ------------------------------------#
         ap_base, ap_base_max, ap_new, ap_new_max = 0, 0, 0, 0
-        if epoch % 3 == 0:
+        if epoch % 2 == 0:
             ap_base = evaluate_pre(val_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
                                    val_cls_obj)
             ap_new = evaluate_post(val_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
