@@ -20,9 +20,48 @@ from model.post import Zero_Parameter
 from utils.evaluate import evaluate_pre, evaluate_post
 from utils.transform import image_transform
 from dataset import Dataset
+from torchvision.transforms import Compose, Resize, CenterCrop, ToTensor, Normalize, RandomResizedCrop
+from PIL import Image
 
 OPENAI_DATASET_MEAN = (0.48145466, 0.4578275, 0.40821073)
 OPENAI_DATASET_STD = (0.26862954, 0.26130258, 0.27577711)
+
+
+# def get_transform(image_size):
+#     img_size = image_size
+#     preprocess = image_transform(image_size, is_train=False, mean=OPENAI_DATASET_MEAN, std=OPENAI_DATASET_STD)
+#     target_transform = transforms.Compose([
+#         transforms.Resize((image_size, image_size)),
+#         transforms.CenterCrop(image_size),
+#         transforms.ToTensor()
+#     ])
+#     preprocess.transforms[0] = transforms.Resize(size=(image_size, image_size),
+#                                                  interpolation=transforms.InterpolationMode.BICUBIC,
+#                                                  max_size=None, antialias=None)
+#     preprocess.transforms[1] = transforms.CenterCrop(size=(image_size, image_size))
+#     return preprocess, target_transform
+
+
+def _convert_image_to_rgb(image):
+    return image.convert("RGB")
+
+
+try:
+    from torchvision.transforms import InterpolationMode
+
+    BICUBIC = InterpolationMode.BICUBIC
+except ImportError:
+    BICUBIC = Image.BICUBIC
+
+
+def _transform_test(n_px):
+    return Compose([
+        Resize((n_px, n_px), interpolation=BICUBIC),
+        CenterCrop((n_px, n_px)),
+        _convert_image_to_rgb,
+        ToTensor(),
+        Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
+    ])
 
 
 def get_transform(image_size):
@@ -37,7 +76,7 @@ def get_transform(image_size):
                                                  interpolation=transforms.InterpolationMode.BICUBIC,
                                                  max_size=None, antialias=None)
     preprocess.transforms[1] = transforms.CenterCrop(size=(image_size, image_size))
-    return preprocess, target_transform
+    return preprocess, target_transform, _transform_test(img_size)
 
 
 def _load_stages(model, params, exclude_key=None):  # Load the weights of learnable prompts.
@@ -131,7 +170,7 @@ def train(args):
     # ---------------- end writing logs ----------------------#
 
     # transformer functional
-    preprocess_trans, target_trans = get_transform(image_size)
+    _, target_trans, preprocess_trans = get_transform(image_size)
 
     # loading Clip
     model, _, _ = Load_CLIP(image_size, args.pretrained_path, device=device, deep_prompt_len=args.deep_prompt_len,
@@ -141,9 +180,10 @@ def train(args):
 
     # prepare train datasets and validate datasets
     train_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
-                         target_transform=target_trans, dataset_name=args.dataset, mode='train')
-    val_data = Dataset(root=args.train_data_path, transform=preprocess_trans,
-                       target_transform=target_trans, dataset_name=args.dataset, mode='test')
+                         target_transform=target_trans, dataset_name=args.dataset, train_mode='train')
+    val_data = Dataset(root=args.val_data_path, transform=preprocess_trans,
+                       target_transform=target_trans, dataset_name='mvtec' if args.dataset == 'visa' else 'visa',
+                       train_mode='test')
     print(f'train_data_len:{len(train_data)}')  # 8659
     print(f'val_data_len:{len(val_data)}')  # 2162
 
@@ -217,20 +257,20 @@ def train(args):
             with torch.cuda.amp.autocast():
                 with torch.no_grad():
                     image_features, patch_tokens = model.encode_image(image, features_list)  # 6 12 18 24
-                    print(f'patch_tokens_len:{len(patch_tokens)}')  # 4
-                    print(f'patch_tokens_0:{patch_tokens[0].shape}')  # torch.Size([32, 1370, 1024])
-                    print(f'image_features:{image_features.shape}')  # torch.Size([32, 768])
+                    # print(f'patch_tokens_len:{len(patch_tokens)}')  # 4
+                    # print(f'patch_tokens_0:{patch_tokens[0].shape}')  # torch.Size([32, 1370, 1024])
+                    # print(f'image_features:{image_features.shape}')  # torch.Size([32, 768])
                 class_token = New_Lan_Embed.before_extract_feat(patch_tokens, image_features,
                                                                 use_global=args.use_global)
-                print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')  # torch.Size([32, 2, 768])
+                # print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')  # torch.Size([32, 2, 768])
                 text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
-                print(f'加上本来的特征:{text_embeddings.shape}')  # torch.Size([32, 2, 768])
+                # print(f'加上本来的特征:{text_embeddings.shape}')  # torch.Size([32, 2, 768])
                 text_embeddings = text_embeddings.permute(0, 2, 1)
 
                 anomaly_maps_new = []
                 for layer in range(len(patch_tokens)):
                     dense_feature = patch_tokens[layer][:, 1:, :].clone()  #
-                    print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
+                    # print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
                     dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                     F_s_a, F_t_a = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
                     anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2,
@@ -276,7 +316,7 @@ def train(args):
             loss_list.append(loss.item())
             loss_raw_list.append(loss_base.item())
             loss_new_list.append(loss_new.item())
-            print(loss.item(), loss_base.item(), loss_new.item())
+            print(f'epoch:{epoch}_idx:{idx}_{loss.item()}_{loss_base.item()}_{loss_new.item()}')
             del patch_tokens_linear, patch_tokens, dense_feature, anomaly_map_raw, anomaly_map_new, loss, loss_new, loss_base
             torch.cuda.empty_cache()
 
@@ -360,3 +400,5 @@ if __name__ == '__main__':
 
     setup_seed(args.seed)
     train(args)
+    # epoch = 0
+    # print(epoch % 3 == 0)

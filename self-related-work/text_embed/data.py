@@ -10,6 +10,7 @@ import albumentations as A
 import torchvision.transforms as transforms
 from utils import CutPaste
 import matplotlib.pyplot as plt
+
 cutpaste = CutPaste(transform=False)
 
 
@@ -271,7 +272,7 @@ class MVTecDataset(data.Dataset):
         img_path, mask_path, cls_name, specie_name, anomaly = data['img_path'], data['mask_path'], data['cls_name'], \
             data['specie_name'], data['anomaly']
         random_number = random.random()
-        if random_number < self.aug_rate and self.mode == "train":
+        if random_number < self.aug_rate and self.mode == "train" and False:
             img, img_mask = self.combine_img(cls_name)
         else:
             img = Image.open(os.path.join(self.root, img_path))
@@ -304,9 +305,11 @@ class MVTecDataset(data.Dataset):
 
         img = self.transform(img) if self.transform is not None else img
         aug_img = self.transform(aug_img) if self.transform is not None else aug_img
-        img_mask = self.target_transform(img_mask) if self.target_transform is not None and img_mask is not None else img_mask
+        img_mask = self.target_transform(
+            img_mask) if self.target_transform is not None and img_mask is not None else img_mask
         img_mask = [] if img_mask is None else img_mask
-        aug_mask = self.target_transform(aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
+        aug_mask = self.target_transform(
+            aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
         aug_mask = [] if aug_mask is None else aug_mask
 
         return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
@@ -330,6 +333,16 @@ if __name__ == '__main__':
         return image.convert("RGB")
 
 
+    def _transform_test(n_px):
+        return Compose([
+            Resize((n_px, n_px), interpolation=BICUBIC),
+            CenterCrop((n_px, n_px)),
+            _convert_image_to_rgb,
+            ToTensor(),
+            Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
+        ])
+
+
     def _transform_train(n_px):
         return Compose([
             RandomResizedCrop(
@@ -344,10 +357,10 @@ if __name__ == '__main__':
 
     target_trans = transforms.Compose(
         [transforms.Resize((image_size, image_size)), transforms.CenterCrop(image_size), transforms.ToTensor()])
-    instance_dataset = MVTecDataset(root=train_data_path, transform=_transform_train(image_size),
-                                    target_transform=target_trans,
-                                    aug_rate=0.2, mode='train', train_mode='zero',
-                                    product_list=None, dataset="mvtec")
+    instance_dataset = MVTecDataset(root=train_data_path, transform=_transform_test(image_size),
+                                   target_transform=target_trans,
+                                   aug_rate=0.2, mode='train', train_mode='zero',
+                                   product_list=None, dataset="mvtec")
     for i in instance_dataset:
         print(1)
         aug_img = i['aug_img'].permute(1, 2, 0).detach().cpu().numpy()
