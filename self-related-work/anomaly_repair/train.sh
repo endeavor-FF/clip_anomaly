@@ -8,7 +8,8 @@ nohup python -u train.py --dataset visa --train_data_path /root/autodl-tmp/Visa 
 --prompt_len 2 --deep_prompt_len 1 --device_id 0 --learning_rate 0.00004 --features_list 6 12 18 24 --pretrained openai --image_size 518 \
 --batch_size 32 --epoch 15  --seed 333 --config_path ./model/model_configs/ViT-L-14-336.json --model ViT-L-14-336
 ) > ./1230log_train_visa_night.out 2>&1 &
-
+#train_data_len:2162
+#val_data_len:1725
 # # train on the MVTec-AD dataset
 # (
 # nohup python -u train.py --dataset mvtec --train_data_path ./dataset/mvisa/data \

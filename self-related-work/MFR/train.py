@@ -278,9 +278,10 @@ def train(args):
                 torch.cuda.empty_cache()
 
             # -------------------------------Start Evaluation ------------------------------------#
-            ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
+            if epoch % 2 == 0:
+                ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
                                    val_obj_list_post)
-            ap_new = evaluate_post(val_post_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
+                ap_new = evaluate_post(val_post_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
                                    device, args, val_obj_list_post)
             if ap_new > ap_new_max:
                 logger.info(
