@@ -19,8 +19,11 @@ def get_loss_ap_list(log_file_path):
             # 查找特定格式的行
             if 'INFO:train:epoch' in line:
                 # 使用正则表达式提取数字
+                # matches = re.findall(
+                #     r'epoch \[(\d+)/(\d+)\] loss:\s*([\d.]+)\s*loss_base:\s*([\d.]+)\s*loss_new:\s*([\d.]+)\s*ap_new:\s*([\d.]+)\s*ap_base:\s*([\d.]+)',
+                #     line)
                 matches = re.findall(
-                    r'epoch \[(\d+)/(\d+)\] loss:\s*([\d.]+)\s*loss_base:\s*([\d.]+)\s*loss_new:\s*([\d.]+)\s*ap_new:\s*([\d.]+)\s*ap_base:\s*([\d.]+)',
+                    r'epoch \[(\d+)/(\d+)\], group_id: 2 loss:\s*([\d.]+)\s*loss_base:\s*([\d.]+)\s*loss_new:\s*([\d.]+)\s*ap_new:\s*([\d.]+)\s*ap_base:\s*([\d.]+)',
                     line)
                 if matches:
                     results = {}
@@ -33,7 +36,7 @@ def get_loss_ap_list(log_file_path):
 # 打印提取的数字
 
 if __name__ == "__main__":
-    log_file_path = '/Users/fengfeng/Desktop/1230log_train_visa_night.out'
+    log_file_path = '/Users/fengfeng/Desktop/1231log_train_visa.out'
     data = get_loss_ap_list(log_file_path)
     epochs = [int(item['epoch_current']) for item in data]
     loss_base = [float(item['loss_base']) for item in data]
@@ -61,7 +64,6 @@ if __name__ == "__main__":
     axs[0].set_ylabel('Loss')
     axs[0].grid()
     axs[0].legend()
-
 
     axs[1].plot(filtered_epochs, filtered_ap_new, marker='o', label='AP New', color='green')
     axs[1].plot(filtered_epochs, filtered_ap_base, marker='o', label='AP Base', color='red')
