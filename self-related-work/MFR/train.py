@@ -15,6 +15,7 @@ from sklearn.metrics import auc, roc_auc_score, average_precision_score, f1_scor
 from utils.dataset import Makedataset, Split_Product
 from utils.loss import FocalLoss, BinaryDiceLoss
 from models.prompt_ensemble import Prompt_Ensemble
+from models.repair import Repair
 from tqdm import tqdm
 from models.pre import Context_Prompting
 from models.post import Zero_Parameter
@@ -124,11 +125,13 @@ def train(args):
     Make_dataset_val = Makedataset(train_data_path=args.val_data_path, preprocess_test=preprocess_test, mode="test",
                                    train_mode="zero", image_size=args.image_size, aug=-1)
 
-    Product_groups = Split_Product(args.dataset)  # Our code supports using only a subset of products for auxiliary training or validating model performance
-
+    Product_groups = Split_Product(
+        args.dataset)  # Our code supports using only a subset of products for auxiliary training or validating model performance
+    repiar_instance = Repair(embed_dim=1024)
     trainable_layer = LinearLayer(model_configs['vision_cfg']['width'], model_configs['embed_dim'],
                                   len(args.features_list), args.model).to(device)
     trainable_layer.train()
+    repiar_instance.train()
 
     New_Lan_Embed = Context_Prompting(model_configs, cla_len=args.prompt_len).to(
         device)  # Generate global visual context in pre-VCP module
@@ -154,6 +157,9 @@ def train(args):
         else:
             group2.append(m)
             print(n)
+    group3 = []
+    for n, m in repiar_instance.named_parameters():
+        group3.append(m)
 
     parameter_model_prompt_list = [value for key, value in model_optim.items()]
 
@@ -161,7 +167,8 @@ def train(args):
     lr_group2 = [New_Lan_Embed.prompt_temp]
 
     optimizer = torch.optim.Adam(
-        [{'params': group1 + lr_group1, 'lr': args.learning_rate}, {'params': group2 + lr_group2, 'lr': 0.01}],
+        [{'params': group1 + lr_group1, 'lr': args.learning_rate}, {'params': group2 + lr_group2, 'lr': 0.01},
+         {'params': group3, 'lr': 0.001}],
         lr=learning_rate, betas=(0.5, 0.999))
     loss_focal = FocalLoss()
     loss_dice = BinaryDiceLoss()
@@ -203,6 +210,7 @@ def train(args):
             loss_list = []
             loss_raw_list = []
             loss_new_list = []
+            loss_repair_list = []
             idx = 0
             post_dataloader = tqdm(post_dataloader)
             for items in post_dataloader:
@@ -211,23 +219,38 @@ def train(args):
                 cls_name = items['cls_name']
                 with torch.cuda.amp.autocast():
                     with torch.no_grad():
-                        print(f'image:{image.shape}')
-                        print(f'features_list:{features_list}')
+                        # print(f'image:{image.shape}')
+                        # print(f'features_list:{features_list}')
                         image_features, patch_tokens = model.encode_image(image, features_list)  # 6 12 18 24
-                        print(f'patch_tokens_len:{len(patch_tokens)}')  # 4
-                        print(f'patch_tokens_0:{patch_tokens[0].shape}')  # torch.Size([32, 1370, 1024])
-                        print(f'image_features:{image_features.shape}')  # torch.Size([32, 768])
+                        # print(f'patch_tokens_len:{len(patch_tokens)}')  # 4
+                        # print(f'patch_tokens_0:{patch_tokens[0].shape}')  # torch.Size([32, 1370, 1024])
+                        # print(f'image_features:{image_features.shape}')  # torch.Size([32, 768])
                     class_token = New_Lan_Embed.before_extract_feat(patch_tokens, image_features,
                                                                     use_global=args.use_global)
-                    print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')  # torch.Size([32, 2, 768])
+                    # print(f'聚合视觉特征+可学习的文本特征的：{class_token.shape}')  # torch.Size([32, 2, 768])
                     text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
-                    print(f'加上本来的特征:{text_embeddings.shape}')  # torch.Size([32, 2, 768])
+                    # print(f'加上本来的特征:{text_embeddings.shape}')  # torch.Size([32, 2, 768])
                     text_embeddings = text_embeddings.permute(0, 2, 1)
 
                     anomaly_maps_new = []
+                    anomaly_maps_new_repair = []
                     for layer in range(len(patch_tokens)):
                         dense_feature = patch_tokens[layer][:, 1:, :].clone()  #
-                        print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
+                        # print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
+                        # -----
+                        repair_dense_feature = repiar_instance(dense_feature)
+                        repair_dense_feature = repair_dense_feature / repair_dense_feature.norm(dim=-1, keepdim=True)
+                        F_s_a_r, F_t_a_r = Zero_try(text_embeddings.permute(0, 2, 1), repair_dense_feature)
+                        anomaly_map_new_repair = (
+                                Zero_try.prompt_temp_l1.exp() * repair_dense_feature @ F_t_a_r.permute(0, 2, 1))
+                        B, L, C = anomaly_map_new_repair.shape
+
+                        H = int(np.sqrt(L))
+                        anomaly_map_new_repair = F.interpolate(anomaly_map_new_repair.permute(0, 2, 1).view(B, 2, H, H),
+                                                               size=image_size, mode='bilinear', align_corners=True)
+                        anomaly_map_new_repair = torch.softmax(anomaly_map_new_repair, dim=1)
+                        anomaly_maps_new_repair.append(anomaly_map_new_repair)
+                        # -----
                         dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                         F_s_a, F_t_a = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
                         anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2,
@@ -242,6 +265,7 @@ def train(args):
 
                     patch_tokens_linear = trainable_layer(patch_tokens)
                     anomaly_maps_raw = []
+
                     for layer in range(len(patch_tokens_linear)):
                         dense_feature = patch_tokens_linear[layer].clone()
                         dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
@@ -257,32 +281,41 @@ def train(args):
                 gt = items['img_mask'].squeeze().to(device)
                 gt[gt > 0.5], gt[gt < 0.5] = 1, 0
                 loss_new = 0
+                loss_repair = 0
+                gt_repair = torch.zeros_like(gt).to(device)
+
                 for num in range(len(anomaly_maps_new)):
                     loss_new += loss_focal(anomaly_maps_new[num], gt)
                     loss_new += loss_dice(anomaly_maps_new[num][:, 1, :, :], gt)
+
+                for num in range(len(anomaly_maps_new_repair)):
+                    loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
+                    loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt)
 
                 loss_base = 0
                 for num in range(len(anomaly_maps_raw)):
                     loss_base += loss_focal(anomaly_maps_raw[num], gt)
                     loss_base += loss_dice(anomaly_maps_raw[num][:, 1, :, :], gt)
 
-                loss = loss_new + loss_base
+                loss = loss_new + loss_base + loss_repair
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
                 loss_list.append(loss.item())
                 loss_raw_list.append(loss_base.item())
                 loss_new_list.append(loss_new.item())
-                print(loss.item(), loss_base.item(), loss_new.item())
+                loss_repair_list.append(loss_repair.item())
+                print(loss.item(), loss_base.item(), loss_new.item(), loss_repair.item())
                 del patch_tokens_linear, patch_tokens, dense_feature, anomaly_map_raw, anomaly_map_new, loss, loss_new, loss_base
                 torch.cuda.empty_cache()
 
             # -------------------------------Start Evaluation ------------------------------------#
             if epoch % 2 == 0:
-                ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device, args,
-                                   val_obj_list_post)
+                ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device,
+                                       args,
+                                       val_obj_list_post)
                 ap_new = evaluate_post(val_post_dataloader, model, trainable_layer, New_Lan_Embed, Zero_try, prompt_pre,
-                                   device, args, val_obj_list_post)
+                                       device, args, val_obj_list_post)
             if ap_new > ap_new_max:
                 logger.info(
                     'epoch [{}/{}], group_id: {} ap_new_max update:{:.4f}, ap_base_max:{:.4f}'.format(epoch + 1, epochs,
@@ -304,9 +337,11 @@ def train(args):
             # ---------------------------- End evaluation ----------------------------------------#
             # save model
             if (epoch + 1) % args.save_freq == 0:
-                ckp_path = os.path.join(save_path, 'epoch_' + str(epoch + 1) + '_group_id_' + str(group_id) + '.pth')
+                ckp_path = os.path.join(save_path,
+                                        'repair_epoch_' + str(epoch + 1) + '_group_id_' + str(group_id) + '.pth')
                 save_dict = {'trainable_linearlayer': trainable_layer.state_dict(),
-                             'New_Lan_Embed': New_Lan_Embed.state_dict(), "Zero_try": Zero_try.state_dict()}
+                             'New_Lan_Embed': New_Lan_Embed.state_dict(), "Zero_try": Zero_try.state_dict(),
+                             "repair_module": repiar_instance.state_dict()}
                 save_dict.update(model_optim)
                 torch.save(save_dict, ckp_path)
 
