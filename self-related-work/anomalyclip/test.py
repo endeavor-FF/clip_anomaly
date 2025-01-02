@@ -92,7 +92,7 @@ def test(args):
 
         with torch.no_grad():
             image_features, patch_features = model.encode_image(image, features_list, DPAM_layer=20)
-            print(f'patch_features:{patch_features.shape}')
+            print(f'patch_features:{len(patch_features)},shape:{patch_features[0].shape}')
             image_features = image_features / image_features.norm(dim=-1, keepdim=True)
 
             text_probs = image_features @ text_features.permute(0, 2, 1)
