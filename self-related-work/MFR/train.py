@@ -127,7 +127,7 @@ def train(args):
 
     Product_groups = Split_Product(
         args.dataset)  # Our code supports using only a subset of products for auxiliary training or validating model performance
-    repiar_instance = Repair(embed_dim=1024).to(
+    repiar_instance = Repair(embed_dim=1024, depth=4).to(
         device)
     trainable_layer = LinearLayer(model_configs['vision_cfg']['width'], model_configs['embed_dim'],
                                   len(args.features_list), args.model).to(device)
