@@ -6,6 +6,8 @@
 @Date   : 2024/12/31 14:44
 @Desc   : 
 """
+import torch
+import torch.nn as nn
 
 '''
 reward_model
@@ -43,6 +45,12 @@ def quick_select(k, lst):
 
 
 if __name__ == "__main__":
-    lst = [0, 1, 3, 5, 2, 8]
-    k = 3
-    print(f'list中第{k}大的数字为：{quick_select(k, lst)}')
+    # lst = [0, 1, 3, 5, 2, 8]
+    # k = 3
+    # print(f'list中第{k}大的数字为：{quick_select(k, lst)}')
+    ve = nn.Parameter(torch.randn(1, 2, 768))
+    ve1 = torch.zeros((32, ve.shape[-2], ve.shape[-1]),
+                      dtype=ve.dtype, device=ve.device)
+    new1 = ve + ve1
+    new2 = ve.expand(32, 2, 768)
+    print(new1 == new2)

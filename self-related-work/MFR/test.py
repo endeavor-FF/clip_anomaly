@@ -273,8 +273,8 @@ def calcuate_metric(results, obj_list, logger, alpha=0.2, args=None):
         img_path_list = imgs_path[object_index]
         pr_px_1 = anomaly_maps_raw[object_index, :, :].copy()
         pr_px_2 = anomaly_maps_new[object_index, :, :].copy()
-        gt_sp = gts_img[object_index].copy()
-        gt_px = gts_pixel[object_index, :, :].copy()
+        gt_sp = gts_img[object_index].copy()  # 图像级
+        gt_px = gts_pixel[object_index, :, :].copy()  # 像素级
         pr_px = normalize(gaussian_filter(alpha * pr_px_1 + (1 - alpha) * pr_px_2, sigma=8, axes=(1, 2)))
         pr_sp_1 = np.partition(pr_px_1.reshape(pr_px_1.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_2 = np.partition(pr_px_2.reshape(pr_px_2.shape[0], -1), kth=can_k)[:, can_k:]
@@ -283,8 +283,10 @@ def calcuate_metric(results, obj_list, logger, alpha=0.2, args=None):
         # pr_sp_tmp = np.max(pr_px, axis=(1,2))
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         pr_sp = pr_sp_tmp
+
         auroc_px = roc_auc_score(gt_px.ravel(), pr_px.ravel())  # pixel-level AUROC
         auroc_sp = roc_auc_score(gt_sp, pr_sp)  # image-level AUROC
+
         ap_sp = average_precision_score(gt_sp, pr_sp)  # image-level AP
         ap_px = average_precision_score(gt_px.ravel(), pr_px.ravel())  # pixel-level AP
 
