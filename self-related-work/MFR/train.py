@@ -311,7 +311,7 @@ def train(args):
                 torch.cuda.empty_cache()
 
             # -------------------------------Start Evaluation ------------------------------------#
-            if epoch % 2 == 0:
+            if epoch % 15 == 0 and epoch != 0:
                 ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device,
                                        args,
                                        val_obj_list_post)
