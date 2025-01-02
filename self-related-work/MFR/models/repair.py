@@ -122,6 +122,7 @@ class RepairModule(nn.Module):
 
 class Repair(nn.Module):
     def __init__(self, embed_dim=768, depth=8):
+        super().__init__()
         dpr = [x.item() for x in torch.linspace(0, 0, depth)]
         self.pos_drop = nn.Dropout()
         self.depth = depth
