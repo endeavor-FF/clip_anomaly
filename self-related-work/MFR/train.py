@@ -309,7 +309,7 @@ def train(args):
                 print(loss.item(), loss_base.item(), loss_new.item(), loss_repair.item())
                 del patch_tokens_linear, patch_tokens, dense_feature, anomaly_map_raw, anomaly_map_new, loss, loss_new, loss_base
                 torch.cuda.empty_cache()
-            ap_base, ap_base, ap_new_max, ap_base_max = 0, 0, 0, 0
+            ap_base, ap_new, ap_new_max, ap_base_max = 0, 0, 0, 0
             # -------------------------------Start Evaluation ------------------------------------#
             if epoch % 15 == 0 and epoch != 0:
                 ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device,
