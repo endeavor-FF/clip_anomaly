@@ -309,7 +309,7 @@ def train(args):
                 print(loss.item(), loss_base.item(), loss_new.item(), loss_repair.item())
                 del patch_tokens_linear, patch_tokens, dense_feature, anomaly_map_raw, anomaly_map_new, loss, loss_new, loss_base
                 torch.cuda.empty_cache()
-
+            ap_base, ap_base, ap_new_max, ap_base_max = 0, 0
             # -------------------------------Start Evaluation ------------------------------------#
             if epoch % 15 == 0 and epoch != 0:
                 ap_base = evaluate_pre(val_post_dataloader, model, trainable_layer, New_Lan_Embed, prompt_pre, device,
@@ -332,8 +332,9 @@ def train(args):
 
             if (epoch + 1) % args.print_freq == 0:
                 logger.info(
-                    'epoch [{}/{}], group_id: {} loss:{:.4f}  loss_base:{:.4f}   loss_new:{:.4f}  ap_new:{:.4f}  ap_base:{:.4f}'.format(
+                    'epoch [{}/{}], group_id: {} loss:{:.4f}  loss_base:{:.4f}   loss_new:{:.4f} loss_repair:{:.4f} ap_new:{:.4f}  ap_base:{:.4f}'.format(
                         epoch + 1, epochs, group_id, np.mean(loss_list), np.mean(loss_raw_list), np.mean(loss_new_list),
+                        np.mean(loss_repair_list),
                         ap_new, ap_base))
             # ---------------------------- End evaluation ----------------------------------------#
             # save model
