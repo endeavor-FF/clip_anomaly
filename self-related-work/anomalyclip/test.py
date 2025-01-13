@@ -93,23 +93,29 @@ def test(args):
         with torch.no_grad():
             image_features, patch_features = model.encode_image(image, features_list, DPAM_layer=20)
             print(f'patch_features:{len(patch_features)},shape:{patch_features[0].shape}')
+            # patch_features:4,shape:torch.Size([1, 1370, 768])
             image_features = image_features / image_features.norm(dim=-1, keepdim=True)
 
             text_probs = image_features @ text_features.permute(0, 2, 1)
             print(f'image_features:{image_features.shape}')
+            # image_features:torch.Size([1, 768])
             print(f'text_features:{text_features.shape}')
+            # text_features:torch.Size([1, 2, 768])
 
             text_probs = (text_probs / 0.07).softmax(-1)
             print(f'text_probs:{text_probs.shape}')
+            # text_probs:torch.Size([1, 1, 2])
             text_probs = text_probs[:, 0, 1]
             anomaly_map_list = []
             for idx, patch_feature in enumerate(patch_features):
                 if idx >= args.feature_map_layer[0]:
                     patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
                     similarity, _ = AnomalyCLIP_lib.compute_similarity(patch_feature, text_features[0])
+                    # similarity (B,1370,2)
                     similarity_map = AnomalyCLIP_lib.get_similarity_map(similarity[:, 1:, :], args.image_size)
                     print(f'similarity_map[..., 1]:{similarity_map[..., 1].shape}')
-                    anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
+                    # similarity_map[..., 1]:torch.Size([1, 518, 518])
+                    anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0  # 其实是只考虑了异常
                     anomaly_map_list.append(anomaly_map)
 
             anomaly_map = torch.stack(anomaly_map_list)

@@ -233,6 +233,7 @@ if __name__ == '__main__':
     model, preprocess_train, preprocess_test = Load_CLIP(image_size=336,
                                                          name="/Users/fengfeng/Downloads/ViT-L-14-336px.pt",
                                                          device=device)
+    attn = model.visual.transformer.resblocks[0].attn
     class_token = torch.randn(32, 2, 768)
     dense_feature = torch.randn(32, 1369, 1024)
     # text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)

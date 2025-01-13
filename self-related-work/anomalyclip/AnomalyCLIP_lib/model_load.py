@@ -18,9 +18,8 @@ from torchvision.transforms import InterpolationMode
 if packaging.version.parse(torch.__version__) < packaging.version.parse("1.7.1"):
     warnings.warn("PyTorch version 1.7.1 or higher is recommended")
 
-
-__all__ = ["available_models", "load", 
-           "get_similarity_map",  "compute_similarity"]
+__all__ = ["available_models", "load",
+           "get_similarity_map", "compute_similarity"]
 _tokenizer = _Tokenizer()
 
 _MODELS = {
@@ -32,7 +31,6 @@ def _download(
         url: str,
         cache_dir: Union[str, None] = None,
 ):
-
     if not cache_dir:
         # cache_dir = os.path.expanduser("~/.cache/clip")
         cache_dir = os.path.expanduser("/remote-home/iot_zhouqihang/root/.cache/clip")
@@ -56,7 +54,8 @@ def _download(
             if hashlib.sha256(open(download_target, "rb").read()).hexdigest().startswith(expected_sha256):
                 return download_target
             else:
-                warnings.warn(f"{download_target} exists, but the SHA256 checksum does not match; re-downloading the file")
+                warnings.warn(
+                    f"{download_target} exists, but the SHA256 checksum does not match; re-downloading the file")
         else:
             return download_target
 
@@ -70,7 +69,8 @@ def _download(
                 output.write(buffer)
                 loop.update(len(buffer))
 
-    if expected_sha256 and not hashlib.sha256(open(download_target, "rb").read()).hexdigest().startswith(expected_sha256):
+    if expected_sha256 and not hashlib.sha256(open(download_target, "rb").read()).hexdigest().startswith(
+            expected_sha256):
         raise RuntimeError(f"Model has been downloaded but the SHA256 checksum does not not match")
 
     return download_target
@@ -83,7 +83,7 @@ def _convert_image_to_rgb(image):
 def _transform(n_px):
     return Compose([
         Resize((n_px, n_px), interpolation=InterpolationMode.BICUBIC),
-        #CenterCrop(n_px), # rm center crop to explain whole image
+        # CenterCrop(n_px), # rm center crop to explain whole image
         _convert_image_to_rgb,
         ToTensor(),
         Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
@@ -105,6 +105,7 @@ def load_state_dict(checkpoint_path: str, map_location='cpu'):
         state_dict = {k[7:]: v for k, v in state_dict.items()}
     return state_dict
 
+
 def load_checkpoint(model, checkpoint_path, strict=True):
     state_dict = load_state_dict(checkpoint_path)
     # detect old format and make compatible with new format
@@ -114,7 +115,9 @@ def load_checkpoint(model, checkpoint_path, strict=True):
     incompatible_keys = model.load_state_dict(state_dict, strict=strict)
     return incompatible_keys
 
-def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_available() else "cpu", design_details = None, jit: bool = False, download_root: str = None):
+
+def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_available() else "cpu",
+         design_details=None, jit: bool = False, download_root: str = None):
     """Load a CLIP model
 
     Parameters
@@ -142,7 +145,8 @@ def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_a
     print("name", name)
     if name in _MODELS:
         # model_path = _download(_MODELS[name], download_root or os.path.expanduser("~/.cache/clip"))
-        model_path = _download(_MODELS[name], download_root or os.path.expanduser("/remote-home/iot_zhouqihang/root/.cache/clip"))
+        model_path = _download(_MODELS[name],
+                               download_root or os.path.expanduser("/remote-home/iot_zhouqihang/root/.cache/clip"))
     elif os.path.isfile(name):
         model_path = name
     else:
@@ -220,16 +224,21 @@ def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_a
 
 
 def get_similarity_map(sm, shape):
-    side = int(sm.shape[1] ** 0.5)
-    sm = sm.reshape(sm.shape[0], side, side, -1).permute(0, 3, 1, 2)
-    sm = torch.nn.functional.interpolate(sm, shape, mode='bilinear')
+    # sm (B,1369,2)  shape 518
+    side = int(sm.shape[1] ** 0.5)  # 37
+    sm = sm.reshape(sm.shape[0], side, side, -1).permute(0, 3, 1, 2)  # reshape (B,37,37,2) premute (B,2,37,37)
+    sm = torch.nn.functional.interpolate(sm, shape, mode='bilinear')  # (B,2,518,518)
     sm = sm.permute(0, 2, 3, 1)
-    return sm
+    return sm  # (B,518,518,2)
 
 
 def compute_similarity(image_features, text_features, t=2):
-    prob_1 = image_features[:, :1, :] @ text_features.t()
+    prob_1 = image_features[:, :1, :] @ text_features.t()  # (B,1,768) @ (2,768)
+    # image_features (B , 1370 ,768)
+    #  prob1 (B , 1, 2)
     b, n_t, n_i, c = image_features.shape[0], text_features.shape[0], image_features.shape[1], image_features.shape[2]
-    feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(1, 1, n_t, c)
-    similarity = feats.sum(-1)
-    return (similarity/0.07).softmax(-1), prob_1
+    # B,2,1370,768
+    feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(1, 1, n_t, c)  # 哈达玛积
+    # feats = (B,1370,1,768)*(1,1,2,768) = (B,1370,2,768) * (B,1370,2,768) = (B,1370,2,768)
+    similarity = feats.sum(-1)  # (B,1370,2)
+    return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)

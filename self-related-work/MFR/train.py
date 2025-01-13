@@ -16,6 +16,7 @@ from utils.dataset import Makedataset, Split_Product
 from utils.loss import FocalLoss, BinaryDiceLoss
 from models.prompt_ensemble import Prompt_Ensemble
 from models.repair import Repair
+from .models.Atten import Attention
 from tqdm import tqdm
 from models.pre import Context_Prompting
 from models.post import Zero_Parameter
@@ -118,6 +119,22 @@ def train(args):
                                                          total_d_layer_len=args.total_d_layer_len)
     model.to(device)
     model_optim = _freeze_stages(model, "prompt")
+
+    # v-v
+    layers = len(model.visual.transformer.resblocks)
+    print(
+        f'model.visual.transformer.resblocks({type(model.visual.transformer.resblocks)})'
+        f'层数:{len(model.visual.transformer.resblocks)}')
+    for i in range(1, layers + 1 - 6):  # surgery 7, maskclip 2
+        # Visual.transformer.resblocks[i].attn(MultiheadAttention)
+        attn = Attention(1024, 1024, 16, True)
+        attn.qkv.weight.data = model.visual.transformer.resblocks[-i].attn.in_proj_weight.clone()
+        attn.qkv.bias.data = model.visual.transformer.resblocks[-i].attn.in_proj_bias.clone()
+        attn.proj.weight.data = model.visual.transformer.resblocks[-i].attn.out_proj.weight.clone()
+        attn.proj.bias.data = model.visual.transformer.resblocks[-i].attn.out_proj.bias.clone()
+        model.visual.transformer.resblocks[-i].attn = attn
+    print(f'更换完成')
+    #####
 
     Make_dataset = Makedataset(train_data_path=args.train_data_path, preprocess_test=preprocess_test, mode="train",
                                train_mode="zero", image_size=args.image_size, aug=args.aug_rate)
