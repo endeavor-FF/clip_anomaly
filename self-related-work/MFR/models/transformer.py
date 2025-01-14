@@ -502,7 +502,6 @@ class ResidualAttentionBlock(nn.Module):
         elif isinstance(self.attn, Attention):
             x = x.transpose(0, 1)
             x, x_ori = self.attn(x)
-            # return self.attn(x)
             return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         return None
 
@@ -625,6 +624,7 @@ class VisionTransformer(nn.Module):
         x = torch.cat(
             [self.class_embedding.to(x.dtype) + torch.zeros(x.shape[0], 1, x.shape[-1], dtype=x.dtype, device=x.device),
              x], dim=1)
+        # b , l , d
 
         x = x + self.positional_embedding.to(x.dtype)
         # add
@@ -632,16 +632,11 @@ class VisionTransformer(nn.Module):
 
         x = self.ln_pre(x)
 
-        x = x.permute(1, 0, 2)
+        x = x.permute(1, 0, 2)  # l,b,d
 
         # x = self.transformer(x)
-        x, attn, patch_tokens = self.transformer(x, out_layers)
-        print(f"lll type:{type(patch_tokens)}")
-        print(f"lll len:{len(patch_tokens)}")
-        print(f"lll0 type:{type(patch_tokens[0])}")
-        print(f"lll0 len:{len(patch_tokens[0])}")
-        for i in range(len(patch_tokens)):
-            print(f'{i} type: {type(patch_tokens[i])}')
+        x, attn, patch_tokens = self.transformer(x, out_layers) # patch_tokens lbd
+
 
         # attn = attn[0, 0, 1:].view(14, 14)  # 49
         # 注释

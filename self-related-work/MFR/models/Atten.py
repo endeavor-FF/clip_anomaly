@@ -25,8 +25,9 @@ class Attention(nn.Module):
 
     def forward(self, x):
         B, N, C = x.shape  # 18
-        qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1, 4)
-        print(f'qkv:{qkv.shape}') # qkv:torch.Size([3, 1370, 16, 18, 64])
+        qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1,
+                                                                                        4)  # [batch_size, head_num, seq_len, head_dim]
+        # print(f'qkv:{qkv.shape}')  #  qkv:torch.Size([3, 18, 16, 1370, 64])
         q, k, v = qkv[0], qkv[1], qkv[2]
 
         # original self-attention for the original path
