@@ -187,7 +187,7 @@ def train(args):
 
     optimizer = torch.optim.Adam(
         [{'params': group1 + lr_group1, 'lr': args.learning_rate}, {'params': group2 + lr_group2, 'lr': 0.01},
-         {'params': group3, 'lr': 0.001}],
+         {'params': group3, 'lr': 0.0001}],
         lr=learning_rate, betas=(0.5, 0.999))
     loss_focal = FocalLoss()
     loss_dice = BinaryDiceLoss()
@@ -306,10 +306,14 @@ def train(args):
                 for num in range(len(anomaly_maps_new)):
                     loss_new += loss_focal(anomaly_maps_new[num], gt)
                     loss_new += loss_dice(anomaly_maps_new[num][:, 1, :, :], gt)
-
+                mean, std = 0, 0
                 for num in range(len(anomaly_maps_new_repair)):
                     loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
                     loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
+                    mean += anomaly_maps_new_repair[num].mean().item()
+                    std += anomaly_map_new_repair[num].std().item()
+
+                print(f"Output Mean: {mean}, Output Std: {std}")
 
                 loss_base = 0
                 for num in range(len(anomaly_maps_raw)):
