@@ -133,7 +133,10 @@ def train(args):
         attn.proj.weight.data = model.visual.transformer.resblocks[-i].attn.out_proj.weight.clone()
         attn.proj.bias.data = model.visual.transformer.resblocks[-i].attn.out_proj.bias.clone()
         model.visual.transformer.resblocks[-i].attn = attn
+
     print(f'更换完成')
+    for i in range(layers):
+        print(f'第{i + 1}layer 的 attn 为:{type(model.visual.transformer.resblocks[-].attn)}')
     #####
 
     Make_dataset = Makedataset(train_data_path=args.train_data_path, preprocess_test=preprocess_test, mode="train",
