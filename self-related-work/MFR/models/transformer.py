@@ -579,6 +579,10 @@ class Transformer(nn.Module):
             if idx in out_layers:
                 out_tokens.append(x[0])  # x_vv,attn,x_ori
                 # out_tokens = x
+        if isinstance(x, tuple):
+            x = x[0]
+        elif isinstance(x, list):
+            x = x[-1]
         return x, out_attn, out_tokens
 
 
