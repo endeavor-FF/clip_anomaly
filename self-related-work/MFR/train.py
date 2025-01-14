@@ -82,6 +82,7 @@ def _freeze_stages(model,
 
 
 def train(args):
+    torch.cuda.empty_cache()
     image_size = args.image_size
     epochs = args.epoch
     tokenizer = tokenize
