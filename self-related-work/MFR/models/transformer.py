@@ -628,6 +628,11 @@ class VisionTransformer(nn.Module):
 
         # x = self.transformer(x)
         x, attn, patch_tokens = self.transformer(x, out_layers)
+        print(f"lll type:{type(patch_tokens)}")
+        print(f"lll len:{len(patch_tokens)}")
+        print(f"lll0 type:{type(patch_tokens[0])}")
+        print(f"lll0 len:{len(patch_tokens[0])}")
+
         # attn = attn[0, 0, 1:].view(14, 14)  # 49
         # 注释
         # B, C, L = attn[0].shape
