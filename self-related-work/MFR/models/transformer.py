@@ -482,62 +482,113 @@ class MultiheadAttention(nn.Module):
             return attn_output, attn_output_weights
 
 
+# class ResidualAttentionBlock(nn.Module):
+#     def __init__(self, d_model: int, n_head: int, attn_mask: torch.Tensor = None):
+#         super().__init__()
+#
+#         self.attn = MultiheadAttention(d_model, n_head)
+#         self.ln_1 = LayerNorm(d_model)
+#         # self.mlp = nn.Sequential(OrderedDict([("c_fc", nn.Linear(d_model, d_model * 4)),("gelu",QuickGELU()), ("c_proj", nn.Linear(d_model * 4, d_model ))]))
+#         self.mlp = nn.Sequential(OrderedDict([("c_fc", nn.Linear(d_model, d_model * 4)), ("gelu", nn.GELU()),
+#                                               ("c_proj", nn.Linear(d_model * 4, d_model))]))
+#         self.ln_2 = LayerNorm(d_model)
+#         self.attn_mask = attn_mask
+#
+#     def attention(self, x: torch.Tensor):
+#         self.attn_mask = self.attn_mask.to(dtype=x.dtype, device=x.device) if self.attn_mask is not None else None
+#         # return self.attn(x,x,x, need_weights = False, attn_mask = self.attn_mask)[0]
+#         if isinstance(self.attn, MultiheadAttention):
+#             return self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
+#         elif isinstance(self.attn, Attention):
+#             return self.attn(x)
+#         return None
+#
+#     def forward(self, x: torch.Tensor):
+#         if isinstance(self.attn, Attention):
+#             if isinstance(x, list):
+#                 #  not first
+#                 x_vv, _, x_ori = x
+#                 x_res = self.attention(self.ln_1(x_ori))
+#                 x_res_vv, attn_res, x_ori_res = x_res
+#                 x_ori += x_ori_res  # 残差链接
+#                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+#                 x_vv += x_res_vv
+#                 return [x_vv, attn_res, x_ori]
+#             else:
+#                 # first
+#                 x_pre, attn_x = x
+#                 x_res = self.attention(self.ln_1(x_pre))
+#                 if isinstance(x_res, list):
+#                     x_vv, attn_res, x_ori_res = x_res
+#                     x_ori = x_pre + x_ori_res
+#                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+#                     x_pre += x_vv
+#                     return [x_pre, attn_res, x_ori]
+#         else:
+#             # x type is tuple
+#             if isinstance(x, tuple):
+#                 x_pre, attn_x = x
+#                 tmp, attn = self.attention(self.ln_1(x_pre))
+#                 x_pre = x_pre + tmp
+#                 x_pre = x_pre + self.mlp(self.ln_2(x_pre))
+#                 return x_pre, attn
+#             else:
+#                 tmp, attn = self.attention(self.ln_1(x))
+#                 x = x + tmp
+#                 x = x + self.mlp(self.ln_2(x))
+#                 return x, attn
+
 class ResidualAttentionBlock(nn.Module):
     def __init__(self, d_model: int, n_head: int, attn_mask: torch.Tensor = None):
         super().__init__()
 
-        self.attn = MultiheadAttention(d_model, n_head)
+        self.attn = nn.MultiheadAttention(d_model, n_head)
         self.ln_1 = LayerNorm(d_model)
-        # self.mlp = nn.Sequential(OrderedDict([("c_fc", nn.Linear(d_model, d_model * 4)),("gelu",QuickGELU()), ("c_proj", nn.Linear(d_model * 4, d_model ))]))
-        self.mlp = nn.Sequential(OrderedDict([("c_fc", nn.Linear(d_model, d_model * 4)), ("gelu", nn.GELU()),
-                                              ("c_proj", nn.Linear(d_model * 4, d_model))]))
+        self.mlp = nn.Sequential(OrderedDict([
+            ("c_fc", nn.Linear(d_model, d_model * 4)),
+            ("gelu", QuickGELU()),
+            ("c_proj", nn.Linear(d_model * 4, d_model))
+        ]))
         self.ln_2 = LayerNorm(d_model)
         self.attn_mask = attn_mask
 
     def attention(self, x: torch.Tensor):
         self.attn_mask = self.attn_mask.to(dtype=x.dtype, device=x.device) if self.attn_mask is not None else None
-        # return self.attn(x,x,x, need_weights = False, attn_mask = self.attn_mask)[0]
-        if isinstance(self.attn, MultiheadAttention):
-            return self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
-        elif isinstance(self.attn, Attention):
-            return self.attn(x)
-        return None
+        if isinstance(self.attn, Attention):
+            x = x.transpose(0, 1)
+            x, x_ori = self.attn(x)
+            return [x.transpose(0, 1), x_ori.transpose(0, 1)]
+        else:
+            return self.attn(x, x, x, need_weights=False, attn_mask=self.attn_mask)[0]
 
-    def forward(self, x: torch.Tensor):
+    def forward(self, x):
 
+        # dual paths for blocks deeper than "d"
         if isinstance(self.attn, Attention):
             if isinstance(x, list):
-                #  not first
-                x_vv, _, x_ori = x
+                x, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
-                x_res_vv, attn_res, x_ori_res = x_res
-                x_ori += x_ori_res  # 残差链接
+                x_res, x_ori_res = x_res
+                x_ori += x_ori_res
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x_vv += x_res_vv
-                return [x_vv, attn_res, x_ori]
+                x += x_res  # skip ffn for the new path
+                return [x, x_ori]
+
+            # start of dual path
             else:
-                # first
-                x_pre, attn_x = x
-                x_res = self.attention(self.ln_1(x_pre))
+                x_res = self.attention(self.ln_1(x))
                 if isinstance(x_res, list):
-                    x_vv, attn_res, x_ori_res = x_res
-                    x_ori = x_pre + x_ori_res
+                    x_res, x_ori_res = x_res
+                    x_ori = x + x_ori_res
                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                    x_pre += x_vv
-                    return [x_pre, attn_res, x_ori]
+                    x += x_res
+                    return [x, x_ori]
+
+        # singl path before "d"
         else:
-            # x type is tuple
-            if isinstance(x, tuple):
-                x_pre, attn_x = x
-                tmp, attn = self.attention(self.ln_1(x_pre))
-                x_pre = x_pre + tmp
-                x_pre = x_pre + self.mlp(self.ln_2(x_pre))
-                return x_pre, attn
-            else:
-                tmp, attn = self.attention(self.ln_1(x))
-                x = x + tmp
-                x = x + self.mlp(self.ln_2(x))
-                return x, attn
+            x = x + self.attention(self.ln_1(x))
+            x = x + self.mlp(self.ln_2(x))
+        return x
 
 
 class Transformer(nn.Module):
@@ -565,26 +616,19 @@ class Transformer(nn.Module):
         out_tokens = []
         for r in self.resblocks:
             idx += 1
-            if idx == 12:
-                x = r(x)
-                if isinstance(x, tuple):
-                    # x, attn = res
-                    out_attn.append(x[1])  # attn
-                elif isinstance(x, list):
-                    # x, attn, ori_x = res
-                    out_attn.append(x[1])  # attn
-            else:
-                x = r(x)
-
+            # print_lst.append(f'{idx}层的attn的类型是{type(r.attn)}\n')
+            x = r(x)
             if idx in out_layers:
-                out_tokens.append(x[0])  # x_vv,attn,x_ori
+                if isinstance(x, list):
+                    out_tokens.append(x[0])  # x_vv,attn,x_ori
+                else:
+                    out_tokens.append(x)
                 # out_tokens = x
         # the last layer
-        if isinstance(x, tuple):
-            x = x[0]
-        elif isinstance(x, list):
-            x = x[-1]
-        return x, out_attn, out_tokens
+        x_res = None
+        if isinstance(x, list):
+            x_res = x[-1]
+        return x_res, out_attn, out_tokens
 
 
 class VisionTransformer(nn.Module):

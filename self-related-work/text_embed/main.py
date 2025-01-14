@@ -7,6 +7,7 @@ import regex as re
 from pkg_resources import packaging
 from typing import Any, Union, List
 from model import CLIP, Load_CLIP, Zero_Parameter
+from model import Attention
 
 
 @lru_cache()
@@ -234,11 +235,25 @@ if __name__ == '__main__':
                                                          name="/Users/fengfeng/Downloads/ViT-L-14-336px.pt",
                                                          device=device)
     attn = model.visual.transformer.resblocks[0].attn
-    class_token = torch.randn(32, 2, 768)
-    dense_feature = torch.randn(32, 1369, 1024)
-    # text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
-    Zero_try = Zero_Parameter(dim_v=1024, dim_t=768, dim_out=1024).to(device)
-    F_s_a, F_t_a = Zero_try(class_token, dense_feature)
-    print(torch.arange(5))
-
-
+    # v-v
+    layers = len(model.visual.transformer.resblocks)
+    print(
+        f'model.visual.transformer.resblocks({type(model.visual.transformer.resblocks)})'
+        f'层数:{len(model.visual.transformer.resblocks)}')
+    for i in range(1, layers + 1 - 6):  # surgery 7, maskclip 2
+        # Visual.transformer.resblocks[i].attn(MultiheadAttention)
+        attn = Attention(1024, 1024, 16, True)
+        attn.qkv.weight.data = model.visual.transformer.resblocks[-i].attn.in_proj_weight.clone()
+        attn.qkv.bias.data = model.visual.transformer.resblocks[-i].attn.in_proj_bias.clone()
+        attn.proj.weight.data = model.visual.transformer.resblocks[-i].attn.out_proj.weight.clone()
+        attn.proj.bias.data = model.visual.transformer.resblocks[-i].attn.out_proj.bias.clone()
+        model.visual.transformer.resblocks[-i].attn = attn
+    print(f'更换完成')
+    for i in range(layers):
+        print(f"{i+1} layer:{type(model.visual.transformer.resblocks[i].attn)}")
+    # class_token = torch.randn(32, 2, 768)
+    # dense_feature = torch.randn(32, 1369, 1024)
+    # # text_embeddings = prompt_pre.forward_ensemble(model, class_token, device)
+    # Zero_try = Zero_Parameter(dim_v=1024, dim_t=768, dim_out=1024).to(device)
+    # F_s_a, F_t_a = Zero_try(class_token, dense_feature)
+    # print(torch.arange(5))

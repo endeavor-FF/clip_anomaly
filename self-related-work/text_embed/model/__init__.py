@@ -8,6 +8,7 @@
 """
 from .clip_modeling import CLIP, Load_CLIP
 from .post import Zero_Parameter
+from .Atten import Attention
 
 if __name__ == "__main__":
     pass
