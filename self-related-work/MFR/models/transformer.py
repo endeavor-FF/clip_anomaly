@@ -610,11 +610,12 @@ class VisionTransformer(nn.Module):
         # x = self.transformer(x)
         x, attn, patch_tokens = self.transformer(x, out_layers)
         # attn = attn[0, 0, 1:].view(14, 14)  # 49
-        B, C, L = attn[0].shape
-        H = int(np.sqrt(L - 1))
-        out_attn = torch.zeros([H, H]).to('cuda')
-        for i in range(len(attn)):
-            out_attn += attn[i][0, 0, 1:].view(H, H)
+        # 注释
+        # B, C, L = attn[0].shape
+        # H = int(np.sqrt(L - 1))
+        # out_attn = torch.zeros([H, H]).to('cuda')
+        # for i in range(len(attn)):
+        #     out_attn += attn[i][0, 0, 1:].view(H, H)
 
         x = x.permute(1, 0, 2)
         # add
