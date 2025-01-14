@@ -502,7 +502,8 @@ class ResidualAttentionBlock(nn.Module):
         elif isinstance(self.attn, Attention):
             x = x.transpose(0, 1)
             x, x_ori = self.attn(x)
-            return [x.transpose(0, 1), x_ori.transpose(0, 1)]
+            return self.attn(x)
+            # return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         return None
 
     def forward(self, x: torch.Tensor):
@@ -510,9 +511,9 @@ class ResidualAttentionBlock(nn.Module):
         if isinstance(self.attn, Attention):
 
             if isinstance(x, list):
-                print(f'x_list0:{x[0].shape}')
-                print(f'x_list1:{x[1].shape}')
                 #  not first
+                # x_list0:torch.Size([1370, 18, 1024])
+                # x_list1:torch.Size([1370, 18, 1024])
                 x_vv, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
                 x_res_vv, x_ori_res = x_res
@@ -521,8 +522,8 @@ class ResidualAttentionBlock(nn.Module):
                 x_vv += x_res_vv
                 return [x_vv, x_ori]
             else:
-                print(f'x_tuple0:{x[0].shape}')
-                print(f'x_tuple1:{x[1].shape}')
+                #  x_tuple0:torch.Size([1370, 18, 1024]) x_tuple1:torch.Size([18, 1370, 1370])
+
                 # first
                 x_pre, attn_x = x
                 x_res = self.attention(self.ln_1(x_pre))
@@ -535,12 +536,16 @@ class ResidualAttentionBlock(nn.Module):
         else:
             # x type is tuple
             if isinstance(x, tuple):
+                print(
+                    f'x_tuple0:{x[0].shape}')  #
+                print(f'x_tuple1:{x[1].shape}')
                 x_pre, attn_x = x
                 tmp, attn = self.attention(self.ln_1(x_pre))
                 x_pre = x_pre + tmp
                 x_pre = x_pre + self.mlp(self.ln_2(x_pre))
                 return x_pre, attn
             else:
+                print(f'x:{x.shape}')
                 tmp, attn = self.attention(self.ln_1(x))
                 x = x + tmp
                 x = x + self.mlp(self.ln_2(x))
