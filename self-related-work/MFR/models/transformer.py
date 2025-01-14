@@ -632,6 +632,8 @@ class VisionTransformer(nn.Module):
         print(f"lll len:{len(patch_tokens)}")
         print(f"lll0 type:{type(patch_tokens[0])}")
         print(f"lll0 len:{len(patch_tokens[0])}")
+        for i in range(len(patch_tokens)):
+            print(f'{i} type: {type(patch_tokens[i])}')
 
         # attn = attn[0, 0, 1:].view(14, 14)  # 49
         # 注释
