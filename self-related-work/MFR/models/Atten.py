@@ -55,4 +55,4 @@ class Attention(nn.Module):
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
         x = self.proj_drop(self.proj(x))
         x_ori = self.proj_drop(self.proj(x_ori))
-        return [x, attn_ori, x_ori]
+        return [x, x_ori]
