@@ -290,12 +290,12 @@ def train(args):
                     patch_tokens_linear = trainable_layer(patch_tokens)
                     anomaly_maps_raw = []
                     mean, std = 0, 0
-                    for num in len(tmp):
+                    for num in range(len(tmp)):
                         mean += tmp[num].mean().item()
                         std += tmp[num].std().item()
                     print(f"feature repair Output Mean: {mean}, Output Std: {std}")
                     mean, std = 0, 0
-                    for num in len(tmp1):
+                    for num in range(len(tmp1)):
                         mean += tmp1[num].mean().item()
                         std += tmp1[num].std().item()
                     print(f"feature non repair Output Mean: {mean}, Output Std: {std}")
