@@ -16,7 +16,7 @@ from utils.dataset import Makedataset, Split_Product
 from utils.loss import FocalLoss, BinaryDiceLoss
 from models.prompt_ensemble import Prompt_Ensemble
 from models.repair import Repair
-from .models.Atten import Attention
+from models.Atten import Attention
 from tqdm import tqdm
 from models.pre import Context_Prompting
 from models.post import Zero_Parameter
