@@ -44,6 +44,11 @@ def quick_select(k, lst):
         return quick_select(k - len(right) - len(middle), left)
 
 
+def forward(x: torch.Tensor):
+    print(type(x))
+    return x
+
+
 if __name__ == "__main__":
     # lst = [0, 1, 3, 5, 2, 8]
     # k = 3
@@ -76,10 +81,14 @@ if __name__ == "__main__":
     # print(vector[:, :, :, 1].shape)
 
     sim = torch.randn(32, 518, 518, 2)
-    sim = sim.softmax(-1)
-    map = (sim[..., 1] + 1 - sim[..., 0]) / 2.0
-    map2 = sim[..., 1]
+    # sim = sim.softmax(-1)
+    # map = (sim[..., 1] + 1 - sim[..., 0]) / 2.0
+    # map2 = sim[..., 1]
+    #
+    # # 判断两个张量是否大致相等
+    # are_close = torch.allclose(map, map2, rtol=1e-03, atol=1e-08)
+    # print(are_close)
 
-    # 判断两个张量是否大致相等
-    are_close = torch.allclose(map, map2, rtol=1e-03, atol=1e-08)
-    print(are_close)
+    sim1 = torch.randn(32, 518, 518, 2)
+
+    forward(sim)

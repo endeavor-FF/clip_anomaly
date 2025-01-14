@@ -504,20 +504,40 @@ class ResidualAttentionBlock(nn.Module):
         return None
 
     def forward(self, x: torch.Tensor):
-        m = self.attention(self.ln_1(x))  # x == ori
-        if isinstance(m, tuple):
-            tmp, attn = m
-            x = x + tmp
-            x = x + self.mlp(self.ln_2(x))
-            return x, attn
-        elif isinstance(m, list):
-            x_res, attn, x_ori_res = m
-            x_ori = x + x_ori_res
-            x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-            x += x_res
-            return [x, attn, x_ori]
+
+        if isinstance(self.attn, Attention):
+            if isinstance(x, list):
+                #  not first
+                x_vv, _, x_ori = x
+                x_res = self.attention(self.ln_1(x_ori))
+                x_res, attn_res, x_ori_res = x_res
+                x_ori += x_ori_res  # 残差链接
+                x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+                x += x_res
+                return [x, attn_res, x_ori]
+            else:
+                # first
+                x, attn_x = x
+                x_res = self.attention(self.ln_1(x))
+                if isinstance(x_res, list):
+                    x_vv, attn_res, x_ori_res = x_res
+                    x_ori = x + x_ori_res
+                    x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+                    x += x_vv
+                    return [x, attn_res, x_ori]
         else:
-            return None
+            # x type is tuple
+            if isinstance(x, tuple):
+                x, attn_x = x
+                tmp, attn = self.attention(self.ln_1(x))
+                x = x + tmp
+                x = x + self.mlp(self.ln_2(x))
+                return x, attn
+            else:
+                tmp, attn = self.attention(self.ln_1(x))
+                x = x + tmp
+                x = x + self.mlp(self.ln_2(x))
+                return x, attn
 
 
 class Transformer(nn.Module):
@@ -546,24 +566,18 @@ class Transformer(nn.Module):
         for r in self.resblocks:
             idx += 1
             if idx == 12:
-                res = r(x)
-                if isinstance(res, tuple):
-                    x, attn = res
-                    out_attn.append(attn)
-                elif isinstance(res, list):
-                    x, attn, ori_x = res
-                    out_attn.append(attn)
+                x = r(x)
+                if isinstance(x, tuple):
+                    # x, attn = res
+                    out_attn.append(x[1])  # attn
+                elif isinstance(x, list):
+                    # x, attn, ori_x = res
+                    out_attn.append(x[1])  # attn
             else:
-                res = r(x)
-                if isinstance(res, tuple):
-                    x, attn_tmp = res
-                elif isinstance(res, list):
-                    x, attn_tmp, ori_x = res
+                x = r(x)
 
             if idx in out_layers:
-                out_tokens.append(x)
-            if isinstance(res, list):
-                x = ori_x
+                out_tokens.append(x[0])  # x_vv,attn,x_ori
                 # out_tokens = x
         return x, out_attn, out_tokens
 
