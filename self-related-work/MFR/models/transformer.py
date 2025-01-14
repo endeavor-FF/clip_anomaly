@@ -510,29 +510,29 @@ class ResidualAttentionBlock(nn.Module):
                 #  not first
                 x_vv, _, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
-                x_res, attn_res, x_ori_res = x_res
+                x_res_vv, attn_res, x_ori_res = x_res
                 x_ori += x_ori_res  # 残差链接
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x += x_res
-                return [x, attn_res, x_ori]
+                x_vv += x_res_vv
+                return [x_vv, attn_res, x_ori]
             else:
                 # first
-                x, attn_x = x
-                x_res = self.attention(self.ln_1(x))
+                x_pre, attn_x = x
+                x_res = self.attention(self.ln_1(x_pre))
                 if isinstance(x_res, list):
                     x_vv, attn_res, x_ori_res = x_res
-                    x_ori = x + x_ori_res
+                    x_ori = x_pre + x_ori_res
                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                    x += x_vv
-                    return [x, attn_res, x_ori]
+                    x_pre += x_vv
+                    return [x_pre, attn_res, x_ori]
         else:
             # x type is tuple
             if isinstance(x, tuple):
-                x, attn_x = x
-                tmp, attn = self.attention(self.ln_1(x))
-                x = x + tmp
-                x = x + self.mlp(self.ln_2(x))
-                return x, attn
+                x_pre, attn_x = x
+                tmp, attn = self.attention(self.ln_1(x_pre))
+                x_pre = x_pre + tmp
+                x_pre = x_pre + self.mlp(self.ln_2(x_pre))
+                return x_pre, attn
             else:
                 tmp, attn = self.attention(self.ln_1(x))
                 x = x + tmp
