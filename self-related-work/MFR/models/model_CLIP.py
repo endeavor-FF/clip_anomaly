@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
-from .transformer import VisionTransformer, Transformer, LayerNorm, MultiheadAttention
+from transformer import VisionTransformer, Transformer, LayerNorm, MultiheadAttention
 
 
 class CLIP(nn.Module):
