@@ -500,10 +500,10 @@ class ResidualAttentionBlock(nn.Module):
         if isinstance(self.attn, MultiheadAttention):
             return self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
         elif isinstance(self.attn, Attention):
-            # x = x.transpose(0, 1)
-            # x, x_ori = self.attn(x)
-            return self.attn(x)
-            # return [x.transpose(0, 1), x_ori.transpose(0, 1)]
+            x = x.transpose(0, 1)
+            x, x_ori = self.attn(x)
+            # return self.attn(x)
+            return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         return None
 
     def forward(self, x: torch.Tensor):
