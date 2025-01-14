@@ -253,13 +253,18 @@ def train(args):
 
                     anomaly_maps_new = []
                     anomaly_maps_new_repair = []
+                    tmp = []
+                    tmp1 = []
                     for layer in range(len(patch_tokens)):
                         dense_feature = patch_tokens[layer][:, 1:, :].clone()  #
                         # print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
                         # -----
+                        dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                         repair_dense_feature = repiar_instance(dense_feature)
+                        tmp.append(repair_dense_feature)
+                        tmp1.append(dense_feature)
                         repair_dense_feature = repair_dense_feature / repair_dense_feature.norm(dim=-1, keepdim=True)
-                        F_s_a_r, F_t_a_r = Zero_try(text_embeddings.permute(0, 2, 1), repair_dense_feature)
+                        F_s_a_r, F_t_a_r = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
                         anomaly_map_new_repair = (
                                 Zero_try.prompt_temp_l1.exp() * repair_dense_feature @ F_t_a_r.permute(0, 2, 1))
                         B, L, C = anomaly_map_new_repair.shape
@@ -284,6 +289,16 @@ def train(args):
 
                     patch_tokens_linear = trainable_layer(patch_tokens)
                     anomaly_maps_raw = []
+                    mean, std = 0, 0
+                    for num in len(tmp):
+                        mean += tmp[num].mean().item()
+                        std += tmp[num].std().item()
+                    print(f"feature repair Output Mean: {mean}, Output Std: {std}")
+                    mean, std = 0, 0
+                    for num in len(tmp1):
+                        mean += tmp1[num].mean().item()
+                        std += tmp1[num].std().item()
+                    print(f"feature non repair Output Mean: {mean}, Output Std: {std}")
 
                     for layer in range(len(patch_tokens_linear)):
                         dense_feature = patch_tokens_linear[layer].clone()
@@ -306,14 +321,14 @@ def train(args):
                 for num in range(len(anomaly_maps_new)):
                     loss_new += loss_focal(anomaly_maps_new[num], gt)
                     loss_new += loss_dice(anomaly_maps_new[num][:, 1, :, :], gt)
-                mean, std = 0, 0
+                # mean, std = 0, 0
                 for num in range(len(anomaly_maps_new_repair)):
                     loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
                     loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
-                    mean += anomaly_maps_new_repair[num].mean().item()
-                    std += anomaly_map_new_repair[num].std().item()
+                    # mean += anomaly_maps_new_repair[num].mean().item()
+                    # std += anomaly_map_new_repair[num].std().item()
 
-                print(f"Output Mean: {mean}, Output Std: {std}")
+                # print(f"Output Mean: {mean}, Output Std: {std}")
 
                 loss_base = 0
                 for num in range(len(anomaly_maps_raw)):
