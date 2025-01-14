@@ -102,20 +102,32 @@ class RepairModule(nn.Module):
             self, dim, mlp_ratio=4., drop=0., attn_drop=0., init_values=None,
             drop_path=0., act_layer=nn.GELU, norm_layer=nn.LayerNorm):
         super().__init__()
-        # NOTE: drop path for stochastic depth, we shall see if this is better than dropout here
-        # self.attn = Attention(dim, num_heads=num_heads, qkv_bias=qkv_bias, attn_drop=attn_drop, proj_drop=drop)
         self.norm = norm_layer(dim)
         self.drop_path = DropPath(drop_path) if drop_path > 0. else nn.Identity()
         self.ls = LayerScale(dim, init_values=init_values) if init_values else nn.Identity()
         self.mlp = Mlp(in_features=dim, hidden_features=int(dim * mlp_ratio), act_layer=act_layer, drop=drop)
 
+        # Initialize gamma with small values
         init_values_vit = 1e-4
         self.gamma_1 = nn.Parameter(init_values_vit * torch.ones(dim))
         self.gamma_2 = nn.Parameter(init_values_vit * torch.ones(dim))
 
+        # Custom weight initialization
+        self._initialize_weights()
+
+    def _initialize_weights(self):
+        def init_weights(module):
+            if isinstance(module, nn.Linear):
+                nn.init.xavier_uniform_(module.weight)
+                if module.bias is not None:
+                    nn.init.zeros_(module.bias)
+            elif isinstance(module, nn.LayerNorm):
+                nn.init.ones_(module.weight)
+                nn.init.zeros_(module.bias)
+        self.apply(init_weights)
+
     def forward(self, x):
         x = x + self.drop_path(self.ls(self.gamma_1 * self.mlp(self.norm(x))))
-        # y = x + self.drop_path(self.ls(self.mlp(self.norm(x))))
         x = self.drop_path(self.ls(self.gamma_2 * (self.norm(x))))
         return x
 
