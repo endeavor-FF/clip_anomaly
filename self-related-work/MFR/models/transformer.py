@@ -579,6 +579,7 @@ class Transformer(nn.Module):
             if idx in out_layers:
                 out_tokens.append(x[0])  # x_vv,attn,x_ori
                 # out_tokens = x
+        # the last layer
         if isinstance(x, tuple):
             x = x[0]
         elif isinstance(x, list):
