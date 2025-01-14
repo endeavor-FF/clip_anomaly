@@ -559,7 +559,8 @@ class ResidualAttentionBlock(nn.Module):
             x, x_ori = self.attn(x)
             return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         else:
-            return self.attn(x, x, x, need_weights=False, attn_mask=self.attn_mask)[0]
+            # 0:
+            return self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
 
     def forward(self, x):
 
@@ -576,19 +577,28 @@ class ResidualAttentionBlock(nn.Module):
 
             # start of dual path
             else:
-                x_res = self.attention(self.ln_1(x))
+                x_pre, _ = x
+                x_res = self.attention(self.ln_1(x_pre))
                 if isinstance(x_res, list):
                     x_res, x_ori_res = x_res
-                    x_ori = x + x_ori_res
+                    x_ori = x_pre + x_ori_res
                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                    x += x_res
-                    return [x, x_ori]
+                    x_pre += x_res
+                    return [x_pre, x_ori]
 
         # singl path before "d"
         else:
-            x = x + self.attention(self.ln_1(x))
-            x = x + self.mlp(self.ln_2(x))
-        return x
+            if isinstance(x, torch.Tensor):
+                tmp, attn = self.attention(self.ln_1(x))
+                x = x + tmp
+                x = x + self.mlp(self.ln_2(x))
+                return x, attn
+            elif isinstance(x, tuple):
+                x_pre, _ = x
+                tmp, attn = self.attention(self.ln_1(x_pre))
+                x_pre = x_pre + tmp
+                x = x_pre + self.mlp(self.ln_2(x_pre))
+                return x, attn
 
 
 class Transformer(nn.Module):

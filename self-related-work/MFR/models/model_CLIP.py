@@ -184,7 +184,7 @@ class CLIP(nn.Module):
 
     def forward_deep_prompt(self, embedding_output, features, attns, out_layers, out_last=False):
         N, B = embedding_output.shape[0], embedding_output.shape[1]
-        print(f'self.num_layers:{self.num_layers}')
+        # print(f'self.num_layers:{self.num_layers}') #12
         for i in range(self.num_layers):
             if i == 0:
                 hidden_states, attn = self.transformer.resblocks[i](embedding_output)
