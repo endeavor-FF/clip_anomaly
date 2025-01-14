@@ -500,7 +500,9 @@ class ResidualAttentionBlock(nn.Module):
         if isinstance(self.attn, MultiheadAttention):
             return self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
         elif isinstance(self.attn, Attention):
-            return self.attn(x)
+            x = x.transpose(0, 1)
+            x, x_ori = self.attn(x)
+            return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         return None
 
     def forward(self, x: torch.Tensor):
@@ -508,23 +510,23 @@ class ResidualAttentionBlock(nn.Module):
         if isinstance(self.attn, Attention):
             if isinstance(x, list):
                 #  not first
-                x_vv, _, x_ori = x
+                x_vv, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
-                x_res_vv, attn_res, x_ori_res = x_res
+                x_res_vv, x_ori_res = x_res
                 x_ori += x_ori_res  # 残差链接
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
                 x_vv += x_res_vv
-                return [x_vv, attn_res, x_ori]
+                return [x_vv, x_ori]
             else:
                 # first
                 x_pre, attn_x = x
                 x_res = self.attention(self.ln_1(x_pre))
                 if isinstance(x_res, list):
-                    x_vv, attn_res, x_ori_res = x_res
+                    x_vv, x_ori_res = x_res
                     x_ori = x_pre + x_ori_res
                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
                     x_pre += x_vv
-                    return [x_pre, attn_res, x_ori]
+                    return [x_pre, x_ori]
         else:
             # x type is tuple
             if isinstance(x, tuple):
@@ -570,12 +572,8 @@ class Transformer(nn.Module):
                 if isinstance(x, tuple):
                     # x, attn = res
                     out_attn.append(x[1])  # attn
-                elif isinstance(x, list):
-                    # x, attn, ori_x = res
-                    out_attn.append(x[1])  # attn
             else:
                 x = r(x)
-
             if idx in out_layers:
                 out_tokens.append(x[0])  # x_vv,attn,x_ori
                 # out_tokens = x
