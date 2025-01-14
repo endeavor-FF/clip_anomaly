@@ -119,7 +119,8 @@ class RepairModule(nn.Module):
         def init_weights(module):
             if isinstance(module, nn.Linear):
                 # Kaiming 初始化，设置非线性激活函数为 GELU
-                nn.init.kaiming_uniform_(module.weight, a=0, mode='fan_in', nonlinearity='gelu')
+                # nn.init.kaiming_uniform_(module.weight, a=0, mode='fan_in', nonlinearity='gelu')
+                nn.init.kaiming_uniform_(module.weight, a=0, mode='fan_in', nonlinearity='relu')
                 if module.bias is not None:
                     nn.init.zeros_(module.bias)
             elif isinstance(module, nn.LayerNorm):
