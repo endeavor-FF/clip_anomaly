@@ -308,7 +308,7 @@ def train(args):
 
                 for num in range(len(anomaly_maps_new_repair)):
                     loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
-                    loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt)
+                    loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
 
                 loss_base = 0
                 for num in range(len(anomaly_maps_raw)):
