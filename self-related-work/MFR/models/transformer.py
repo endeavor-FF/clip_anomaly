@@ -508,7 +508,10 @@ class ResidualAttentionBlock(nn.Module):
     def forward(self, x: torch.Tensor):
 
         if isinstance(self.attn, Attention):
+
             if isinstance(x, list):
+                print(f'x_list0:{x[0].shape}')
+                print(f'x_list1:{x[1].shape}')
                 #  not first
                 x_vv, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
@@ -518,6 +521,8 @@ class ResidualAttentionBlock(nn.Module):
                 x_vv += x_res_vv
                 return [x_vv, x_ori]
             else:
+                print(f'x_tuple0:{x[0].shape}')
+                print(f'x_tuple1:{x[1].shape}')
                 # first
                 x_pre, attn_x = x
                 x_res = self.attention(self.ln_1(x_pre))
