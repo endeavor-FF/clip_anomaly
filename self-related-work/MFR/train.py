@@ -136,7 +136,7 @@ def train(args):
 
     print(f'更换完成')
     for i in range(layers):
-        print(f'第{i + 1}layer 的 attn 为:{type(model.visual.transformer.resblocks[-].attn)}')
+        print(f'第{i + 1}layer 的 attn 为:{type(model.visual.transformer.resblocks[i].attn)}')
     #####
 
     Make_dataset = Makedataset(train_data_path=args.train_data_path, preprocess_test=preprocess_test, mode="train",
