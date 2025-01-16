@@ -121,6 +121,7 @@ if __name__ == '__main__':
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map = model(img, class_name)
+        print(f"lll:{type(scores_map_lst)}")
         if isinstance(scores_map_lst, torch.Tensor):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
