@@ -8,4 +8,4 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 winclip_test.py
 data_path="/root/autodl-tmp/Mvtec"
-python "$SCRIPT_DIR/winclip_test.py" -data_path "$data_path"
+python "$SCRIPT_DIR/winclip_test.py" --data_path "$data_path"
