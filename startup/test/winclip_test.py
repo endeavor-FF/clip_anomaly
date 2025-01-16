@@ -62,7 +62,7 @@ def get_args():
         help="features used",
     )  #
     parser.add_argument(
-        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+        "--device", type=str, default="cuda", help="running on cpu only!, default=False"
     )  #
     parser.add_argument('--scales_switch', nargs='+', type=bool, default=True)
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
@@ -102,7 +102,7 @@ if __name__ == '__main__':
 
     model = Vanilla(args, device=device).to(device)
     logger.info(f'设置参数:\n{kwargs}\n')
-    logger.info(f'模型:\n{model}\n')
+    # logger.info(f'模型:\n{model}\n')
     class_name = kwargs['class_name']
     results = defaultdict(list)
     for idx, items in enumerate(test_dataloader):
