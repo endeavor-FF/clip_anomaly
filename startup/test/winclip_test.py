@@ -137,18 +137,18 @@ if __name__ == '__main__':
     table = []
     table.append(class_name)
     results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
-    # image_auroc = image_level_metrics(results, "image-auroc")
+    image_auroc = image_level_metrics(results, "image-auroc")
     image_ap = image_level_metrics(results, "image-ap")
     pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
     pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
     table.append(str(np.round(pixel_auroc * 100, decimals=1)))
     table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-    # table.append(str(np.round(image_auroc * 100, decimals=1)))
-    # table.append(str(np.round(image_ap * 100, decimals=1)))
+    table.append(str(np.round(image_auroc * 100, decimals=1)))
+    table.append(str(np.round(image_ap * 100, decimals=1)))
     table_ls.append(table)
-    results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
                        tablefmt="pipe")
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
-    logger.info("指标\n%s", results)
+    logger.info(f"指标\n%s{result}")
