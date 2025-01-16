@@ -532,7 +532,7 @@ class VisionTransformer(nn.Module):
     @torch.no_grad()
     def forward(self, x: torch.Tensor, out_layers: list):
         # reform the architecture during first inference
-        if self.attn == None:
+        if self.attn == None and self.use_pix_multi_scale == False:
 
             # apply architecture surgery on the last 6 blocks
             for i in range(1, self.layers + 1 - 6):  # surgery 7, maskclip 2
@@ -560,9 +560,10 @@ class VisionTransformer(nn.Module):
         if self.use_pix_multi_scale == True:
             x = x + self.positional_embedding.to(x.dtype)[1:, :]
             mask_xs = self.window_masking(x)
-            # TODO: each scale should be forwarded together
             pooled_list = []
             tokens_list = []
+            # TODO: each scale should be forwarded together
+
             for scale_index in range(len(self.scale_begin_indx)):
                 if scale_index == len(self.scale_begin_indx) - 1:
                     scale_xs = mask_xs[self.scale_begin_indx[scale_index]:]
@@ -570,7 +571,7 @@ class VisionTransformer(nn.Module):
                     scale_xs = mask_xs[self.scale_begin_indx[scale_index]:self.scale_begin_indx[scale_index + 1]]
 
                 mx = torch.stack(scale_xs, dim=0)
-                n_windows, n_batches, _, _ = mx.shape
+                n_windows, n_batches, _, _ = mx.shape  # n_windows=1296,windows_size=4
 
                 mx = mx.reshape((-1, mx.shape[2], mx.shape[3]))
 
@@ -585,7 +586,7 @@ class VisionTransformer(nn.Module):
                 mx = self.ln_pre(mx)
 
                 mx = mx.permute(1, 0, 2)  # NLD -> LND
-                mx = self.transformer(mx)
+                mx, _ = self.transformer(mx)
                 mx = mx.permute(1, 0, 2)  # LND -> NLD
 
                 if self.attn_pool is not None:
@@ -593,7 +594,8 @@ class VisionTransformer(nn.Module):
                     mx = self.ln_post(mx)
                     pooled, tokens = self._global_pool(mx)
                 else:
-                    pooled, tokens = self._global_pool(mx)
+                    # pooled, tokens = self._global_pool(mx)
+                    pooled, tokens = mx[:, 0], mx[:, 1:]
                     pooled = self.ln_post(pooled)
 
                 if self.proj is not None:
@@ -604,7 +606,7 @@ class VisionTransformer(nn.Module):
 
                 pooled_list += [p for p in pooled]
                 tokens_list += [t for t in tokens]
-                return pooled_list
+            return pooled_list, _
 
         # class embeddings and positional embeddings
         x = torch.cat(

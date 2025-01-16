@@ -170,6 +170,7 @@ def create_model(
             resize_pos_embed(state_dict, model)
             incompatible_keys = model.load_state_dict(state_dict, strict=True)
             model.to(device=device)
+            model.precision = precision
             if precision in ("fp16", "bf16"):
                 convert_weights_to_lp(model, dtype=torch.bfloat16 if precision == 'bf16' else torch.float16)
 

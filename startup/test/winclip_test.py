@@ -9,6 +9,7 @@
 import sys
 import os
 
+import numpy
 # # 获取当前文件的目录路径
 # current_dir = os.path.dirname(os.path.abspath(__file__))
 #
@@ -20,15 +21,12 @@ import os
 #     sys.path.append(project_root)
 
 # 打印 sys.path 验证路径
-print("sys.path:", sys.path)
+# print("sys.path:", sys.path)
 from loguru import logger
 from startup.dataset import get_dataloader_from_args
 import argparse
 from startup.ad_clip import Vanilla
-from PIL import Image
-from torchvision import transforms
 import torch
-from startup.utils import get_transform
 from scipy.ndimage import gaussian_filter
 from collections import defaultdict
 from startup.utils import *
@@ -66,16 +64,16 @@ def get_args():
     parser.add_argument(
         "--device", type=str, default="cpu", help="running on cpu only!, default=False"
     )  #
-    parser.add_argument('--scales_switch', nargs='+', type=bool, default=False)
+    parser.add_argument('--scales_switch', nargs='+', type=bool, default=True)
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
     parser.add_argument("--image_size", type=int, default=518, help="image size")
-    parser.add_argument('--data_path', type=str, default='/root/autodl-tmp/Mvtec')
+    parser.add_argument('--data_path', type=str, default='/Users/fengfeng/Desktop/mvtec')  #
 
     # parser.add_argument('--img-resize', type=int, default=240)
     # parser.add_argument('--img-cropsize', type=int, default=240)
-    parser.add_argument('--resolution', type=int, default=400)
+    parser.add_argument('--resolution', type=int, default=518)
 
-    parser.add_argument('--batch_size', type=int, default=12)
+    parser.add_argument('--batch_size', type=int, default=2)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
     parser.add_argument("--root-dir", type=str, default="./result_winclip")
     parser.add_argument("--load-memory", type=str2bool, default=True)
@@ -110,17 +108,24 @@ if __name__ == '__main__':
     for idx, items in enumerate(test_dataloader):
         img, gt, label, img_name, img_type = items
         img = img.to(device)
-
+        if model.precision == 'fp16':
+            img = img.half()
         scores_map_lst, class_map = model(img, class_name)
-        scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
-        scores_map = scores_map.sum(dim=0)  # (12,518,518)
+        if isinstance(scores_map_lst, torch.Tensor):
+            scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
+            scores_map = scores_map.sum(dim=0)  # (12,518,518)
+            class_map = class_map.detach().cpu()
+            scores_map = scores_map.detach.cpu()
+        elif isinstance(scores_map_lst, numpy.ndarray):
+            class_map = class_map.tolist()
+            scores_map = scores_map_lst
 
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         results['imgs_masks'].append(gt)
         results['gt_sp'].extend(label.detach().cpu())
-        results['pr_sp'].extend(class_map.detach().cpu())  # 图片级
+        results['pr_sp'].extend(class_map)  # 图片级
         scores_map = torch.stack(
-            [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map.detach().cpu()], dim=0)
+            [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map], dim=0)
         results['anomaly_maps'].append(scores_map)  # 像素级
         if idx == 0:
             break
@@ -129,7 +134,7 @@ if __name__ == '__main__':
     table_ls = []
     table = []
     table.append(class_name)
-    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu().numpy()
+    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
     image_auroc = image_level_metrics(results, "image-auroc")
     image_ap = image_level_metrics(results, "image-ap")
     pixel_auroc = pixel_level_metrics(results, "pixel-auroc")

@@ -71,13 +71,16 @@ class Vanilla(nn.Module):
         # args.image_size
         # clip_pretrained openai
         scales = args.scales
+        self.precision = 'fp32'
         self.scales_switch = args.scales_switch
+        img_size = args.image_size
         if not args.scales_switch:
             scales = (999,)
-
+        self.out_size_h = args.resolution
+        self.out_size_w = args.resolution
         self.args = args
         self.clip_model, _, self.preprocess = open_clip.create_model_and_transforms(
-            args.clip_model, args.image_size, pretrained=args.clip_pretrained, scales=scales
+            args.clip_model, img_size=img_size, pretrained=args.clip_pretrained, scales=scales
         )
         self.clip_model.eval()
         self.tokenizer = open_clip.get_tokenizer(args.clip_model)
@@ -112,7 +115,8 @@ class Vanilla(nn.Module):
                         anomaly_map_list.append(anomaly_map)
                 return anomaly_map_list, text_probs
             else:
-                visual_features = self.clip_model.encode_image(image, self.args.features_list)
+                visual_features, _ = self.clip_model.encode_image(image, self.args.features_list)  # 1296 + = 2521
+                text_features = text_features.squeeze(dim=0)
                 textual_anomaly_map = self.calculate_textual_anomaly_score(visual_features, text_features)
                 anomaly_map = textual_anomaly_map
                 anomaly_map = F.interpolate(anomaly_map, size=(self.out_size_h, self.out_size_w), mode='bilinear',
@@ -121,8 +125,9 @@ class Vanilla(nn.Module):
                 for i in range(am_np.shape[0]):
                     # am_np[i] = gaussian_filter(am_np[i], sigma=4)
                     am_np_list.append(am_np[i])
-
-        return am_np_list
+                am_np_list = np.array(am_np_list)
+                class_score = am_np_list.reshape(am_np_list.shape[0], -1).max(axis=1)
+                return am_np_list, class_score
 
     def build_text_feature_gallery(self, text_name):
         normal_phrases = []
@@ -166,32 +171,37 @@ class Vanilla(nn.Module):
     def calculate_textual_anomaly_score(self, visual_features, text_features):
         N = visual_features[0].shape[0]
         scale_anomaly_scores = []
-        token_anomaly_scores = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
-        token_weights = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
+        token_anomaly_scores = torch.zeros(
+            (N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
+        token_weights = torch.zeros((N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
 
-        for indx, (features, mask) in enumerate(zip(visual_features, self.masks)):
+        for indx, (features, mask) in enumerate(zip(visual_features, self.clip_model.visual.masks)):
             normality_and_abnormality_score = (100.0 * features @ text_features.T).softmax(dim=-1)
             normality_score = normality_and_abnormality_score[:, 0]
             abnormality_score = normality_and_abnormality_score[:, 1]
             normality_score = normality_score.cpu()
 
             mask = mask.reshape(-1)
-            cur_token_anomaly_score = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
+            cur_token_anomaly_score = torch.zeros(
+                (N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
             if self.precision == "fp16":
                 cur_token_anomaly_score = cur_token_anomaly_score.half()
             cur_token_anomaly_score[:, mask] = (1. / normality_score).unsqueeze(1)
             # cur_token_anomaly_score[:, mask] = (1. - normality_score).unsqueeze(1)
-            cur_token_weight = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
+            cur_token_weight = torch.zeros(
+                (N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
             cur_token_weight[:, mask] = 1.
 
-            if indx in self.scale_begin_indx[1:]:
+            if indx in self.clip_model.visual.scale_begin_indx[1:]:
                 # deal with the first two scales
                 token_anomaly_scores = token_anomaly_scores / token_weights
                 scale_anomaly_scores.append(token_anomaly_scores)
 
                 # another scale, calculate from scratch
-                token_anomaly_scores = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
-                token_weights = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
+                token_anomaly_scores = torch.zeros(
+                    (N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
+                token_weights = torch.zeros(
+                    (N, self.clip_model.visual.grid_size[0] * self.clip_model.visual.grid_size[1]))
 
             token_weights += cur_token_weight
             token_anomaly_scores += cur_token_anomaly_score
@@ -204,7 +214,8 @@ class Vanilla(nn.Module):
         scale_anomaly_scores = torch.mean(scale_anomaly_scores, dim=0)
         scale_anomaly_scores = 1. - 1. / scale_anomaly_scores
 
-        anomaly_map = scale_anomaly_scores.reshape((N, self.grid_size[0], self.grid_size[1])).unsqueeze(1)
+        anomaly_map = scale_anomaly_scores.reshape(
+            (N, self.clip_model.visual.grid_size[0], self.clip_model.visual.grid_size[1])).unsqueeze(1)
         return anomaly_map
 
     def compute_similarity(self, image_features, text_features, t=2):
