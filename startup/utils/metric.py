@@ -53,12 +53,9 @@ def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
 
 def pixel_level_metrics(results, metric):
     gt = results['imgs_masks']
-    print(f'gt len:{len(gt)}')
-    for i in gt:
-        print(i)
-        print(i.shape)
+    gt = np.array([tensor.numpy() for tensor in gt], dtype=object)
     pr = results['anomaly_maps']
-    gt = np.array(gt)
+    print(f'pr:{pr.shape}')
     pr = np.array(pr)
     if metric == 'pixel-auroc':
         performance = roc_auc_score(gt.ravel(), pr.ravel())

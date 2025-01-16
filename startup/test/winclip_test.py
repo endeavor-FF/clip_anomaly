@@ -8,7 +8,7 @@
 """
 import sys
 import os
-
+import time
 import numpy
 # # 获取当前文件的目录路径
 # current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +105,7 @@ if __name__ == '__main__':
     # logger.info(f'模型:\n{model}\n')
     class_name = kwargs['class_name']
     results = defaultdict(list)
+    start_time = time.time()
     for idx, items in enumerate(test_dataloader):
         img, gt, label, img_name, img_type = items
         img = img.to(device)
@@ -127,14 +128,17 @@ if __name__ == '__main__':
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map], dim=0)
         results['anomaly_maps'].append(scores_map)  # 像素级
-
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
+    start_time = time.time()
     # 指标汇总
     table_ls = []
     table = []
     table.append(class_name)
     results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
     # image_auroc = image_level_metrics(results, "image-auroc")
-    # image_ap = image_level_metrics(results, "image-ap")
+    image_ap = image_level_metrics(results, "image-ap")
     pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
     pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
     table.append(str(np.round(pixel_auroc * 100, decimals=1)))
@@ -144,4 +148,7 @@ if __name__ == '__main__':
     table_ls.append(table)
     results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
                        tablefmt="pipe")
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
     logger.info("指标\n%s", results)
