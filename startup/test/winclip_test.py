@@ -71,7 +71,9 @@ def get_args():
     parser.add_argument(
         "--device", type=str, default="cuda", help="running on cpu only!, default=False"
     )  #
-    parser.add_argument('--scales_switch', nargs='+', type=bool, default=True)
+    parser.add_argument('--scales_switch', type=str2bool, default=True, help="Boolean flag for scales_switch")
+    # args = parser.parse_args()
+
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
     parser.add_argument("--image_size", type=int, default=518, help="image size")
     parser.add_argument('--data_path', type=str, default='/Users/fengfeng/Desktop/mvtec')  #
