@@ -54,7 +54,7 @@ def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
 def pixel_level_metrics(results, metric):
     gt = results['imgs_masks']
     # gt = np.array([tensor.squeeze(dim=1).numpy() for tensor in gt], dtype=object)
-    gt_array = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
+    gt = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
     pr = results['anomaly_maps']
     # print(f'pr:{pr.shape}')#pr:torch.Size([117, 518, 518])
     print(f'gt:{gt.shape}')
