@@ -126,7 +126,7 @@ if __name__ == '__main__':
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
             class_map = class_map.detach().cpu()
-            scores_map = scores_map.detach.cpu()
+            scores_map = scores_map.detach().cpu()
         elif isinstance(scores_map_lst, numpy.ndarray):
             class_map = class_map.tolist()
             scores_map = scores_map_lst
