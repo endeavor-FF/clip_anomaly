@@ -53,6 +53,10 @@ def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
 
 def pixel_level_metrics(results, metric):
     gt = results['imgs_masks']
+    print(f'gt len:{len(gt)}')
+    for i in gt:
+        print(i)
+        print(i.shape)
     pr = results['anomaly_maps']
     gt = np.array(gt)
     pr = np.array(pr)

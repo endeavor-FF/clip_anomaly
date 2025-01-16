@@ -9,4 +9,9 @@ echo $PYTHONPATH
 # 执行 winclip_test.py
 data_path="/root/autodl-tmp/Mvtec"
 batch_size=18
-python "$SCRIPT_DIR/winclip_test.py" --data_path "$data_path" --batch_size "$batch_size"
+mvtec_classes=('carpet' 'grid' 'leather' 'tile' 'wood' 'bottle' 'cable' 'capsule' 'hazelnut' 'metal_nut' 'pill' \
+               'screw' 'toothbrush' 'transistor' 'zipper')
+# 遍历数组
+for item in "${mvtec_classes[@]}"; do
+    python "$SCRIPT_DIR/winclip_test.py" --data_path "$data_path" --batch_size "$batch_size" --class-name "$item"
+done
