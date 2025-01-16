@@ -54,7 +54,7 @@ def get_args():
     parser.add_argument('--scales_switch', nargs='+', type=bool, default=False)
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
     parser.add_argument("--image_size", type=int, default=518, help="image size")
-    parser.add_argument('--data_path', type=str, default='/Users/fengfeng/Desktop/mvtec')
+    parser.add_argument('--data_path', type=str, default='/root/autodl-tmp/Mvtec')
 
     # parser.add_argument('--img-resize', type=int, default=240)
     # parser.add_argument('--img-cropsize', type=int, default=240)
