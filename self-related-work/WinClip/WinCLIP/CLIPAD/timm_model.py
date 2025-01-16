@@ -1,6 +1,6 @@
 """ timm model adapter
 
-Wraps timm (https://github.com/rwightman/pytorch-image-models) models for use as a vision tower in CLIP model.
+Wraps timm (https://github.com/rwightman/pytorch-image-models) ori_clip_models for use as a vision tower in CLIP model.
 """
 import logging
 from collections import OrderedDict
@@ -44,7 +44,7 @@ class TimmModel(nn.Module):
     ):
         super().__init__()
         if timm is None:
-            raise RuntimeError("Please `pip install timm` to use timm models.")
+            raise RuntimeError("Please `pip install timm` to use timm ori_clip_models.")
 
         self.image_size = to_2tuple(image_size)
         timm_kwargs = {}

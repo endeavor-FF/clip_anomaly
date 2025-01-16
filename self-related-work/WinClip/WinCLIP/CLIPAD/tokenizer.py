@@ -165,7 +165,7 @@ def tokenize(texts: Union[str, List[str]], context_length: int = 77) -> torch.Lo
     texts : Union[str, List[str]]
         An input string or a list of input strings to tokenize
     context_length : int
-        The context length to use; all CLIP models use 77 as the context length
+        The context length to use; all CLIP ori_clip_models use 77 as the context length
 
     Returns
     -------

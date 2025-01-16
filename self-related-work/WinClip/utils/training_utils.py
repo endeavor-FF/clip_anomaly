@@ -31,7 +31,7 @@ def get_dir_from_args(root_dir, class_name, **kwargs):
     csv_dir = os.path.join(root_dir, 'csv')
     csv_path = os.path.join(csv_dir, f"{exp_name}-indx-{kwargs['experiment_indx']}.csv")
 
-    model_dir = os.path.join(root_dir, exp_name, 'models')
+    model_dir = os.path.join(root_dir, exp_name, 'ori_clip_models')
     img_dir = os.path.join(root_dir, exp_name, 'imgs')
 
     logger_dir = os.path.join(root_dir, exp_name, 'logger', class_name)

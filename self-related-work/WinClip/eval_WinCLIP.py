@@ -17,12 +17,12 @@ def test(model,
          cal_pro: bool,
          train_data: DataLoader,
          resolution: int):
-
     # change the model into eval mode
     model.eval_mode()
 
     logger.info('begin build text feature gallery...')
     model.build_text_feature_gallery(class_name)
+
     logger.info('build text feature gallery finished.')
 
     if train_data is not None:
@@ -43,7 +43,7 @@ def test(model,
 
     for (data, mask, label, name, img_type) in dataloader:
 
-        data = [model.transform(Image.fromarray(f.numpy())) for f in data]
+
         data = torch.stack(data, dim=0)
 
         for d, n, l, m in zip(data, name, label, mask):
@@ -60,7 +60,8 @@ def test(model,
         score = model(data)
         scores += score
 
-    test_imgs, scores, gt_mask_list = specify_resolution(test_imgs, scores, gt_mask_list, resolution=(resolution, resolution))
+    test_imgs, scores, gt_mask_list = specify_resolution(test_imgs, scores, gt_mask_list,
+                                                         resolution=(resolution, resolution))
     result_dict = metric_cal(np.array(scores), gt_list, gt_mask_list, cal_pro=cal_pro)
 
     if True:
@@ -149,7 +150,7 @@ def get_args():
 
     # method related parameters
     parser.add_argument('--k-shot', type=int, default=0)
-    parser.add_argument('--scales', nargs='+', type=int, default=(2, 3, ))
+    parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
     parser.add_argument("--backbone", type=str, default="ViT-B-16-plus-240",
                         choices=['ViT-B-16-plus-240'])
     parser.add_argument("--pretrained_dataset", type=str, default="laion400m_e32")

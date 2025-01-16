@@ -16,7 +16,7 @@ __all__ = ["list_openai_models", "load_openai_model"]
 
 
 def list_openai_models() -> List[str]:
-    """Returns the names of available CLIP models"""
+    """Returns the names of available CLIP ori_clip_models"""
     return list_pretrained_models_by_tag('openai')
 
 
@@ -59,7 +59,7 @@ def load_openai_model(
     elif os.path.isfile(name):
         model_path = name
     else:
-        raise RuntimeError(f"Model {name} not found; available models = {list_openai_models()}")
+        raise RuntimeError(f"Model {name} not found; available ori_clip_models = {list_openai_models()}")
 
     try:
         # loading JIT archive

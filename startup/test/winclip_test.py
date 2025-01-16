@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+@File   : winclip_test.py
+@Author : WangFeng
+@Date   : 2025/1/15 19:35
+@Desc   : 
+"""
+from loguru import logger
+from startup.dataset import get_dataloader_from_args
+import argparse
+from startup.ad_clip import Vanilla
+from PIL import Image
+from torchvision import transforms
+import torch
+from startup.utils import get_transform
+from scipy.ndimage import gaussian_filter
+from collections import defaultdict
+from startup.utils import *
+from tabulate import tabulate
+
+
+def str2bool(v):
+    return v.lower() in ("yes", "true", "t", "1")
+
+
+def _convert_to_rgb(image):
+    return image.convert('RGB')
+
+
+def get_args():
+    parser = argparse.ArgumentParser(description='Anomaly detection test')
+    parser.add_argument('--dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    parser.add_argument('--class-name', type=str, default='bottle')
+    parser.add_argument(
+        "--clip_model", type=str, default="ViT-L-14-336", help="model used"
+    )  #
+    parser.add_argument(
+        "--clip_pretrained",
+        type=str,
+        default="openai",
+        help="pretrained weight used",
+    )  #
+    parser.add_argument(
+        "--features_list",
+        type=int,
+        nargs="+",
+        default=[6, 12, 18, 24],
+        help="features used",
+    )  #
+    parser.add_argument(
+        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+    )  #
+    parser.add_argument('--scales_switch', nargs='+', type=bool, default=False)
+    parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
+    parser.add_argument("--image_size", type=int, default=518, help="image size")
+    parser.add_argument('--data_path', type=str, default='/Users/fengfeng/Desktop/mvtec')
+
+    # parser.add_argument('--img-resize', type=int, default=240)
+    # parser.add_argument('--img-cropsize', type=int, default=240)
+    parser.add_argument('--resolution', type=int, default=400)
+
+    parser.add_argument('--batch_size', type=int, default=12)
+    parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
+    parser.add_argument("--root-dir", type=str, default="./result_winclip")
+    parser.add_argument("--load-memory", type=str2bool, default=True)
+    parser.add_argument("--cal-pro", type=str2bool, default=False)
+
+    parser.add_argument("--experiment_indx", type=int, default=0)  #
+    parser.add_argument("--sigma", type=int, default=4, help="zero shot")
+
+    # method related parameters
+    parser.add_argument('--k-shot', type=int, default=0)
+
+    args = parser.parse_args()
+
+    return args
+
+
+if __name__ == '__main__':
+    # import os
+
+    args = get_args()
+    kwargs = vars(args)
+    preprocess, target_transform = get_transform(args.image_size)  # img_size
+
+    test_dataloader, test_dataset_inst = get_dataloader_from_args(phase='test', trans=preprocess,
+                                                                  target_trans=target_transform, **kwargs)
+    device = args.device
+
+    model = Vanilla(args, device=device).to(device)
+    logger.info(f'设置参数:\n{kwargs}\n')
+    logger.info(f'模型:\n{model}\n')
+    class_name = kwargs['class_name']
+    results = defaultdict(list)
+    for idx, items in enumerate(test_dataloader):
+        img, gt, label, img_name, img_type = items
+        img = img.to(device)
+
+        scores_map_lst, class_map = model(img, class_name)
+        scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
+        scores_map = scores_map.sum(dim=0)  # (12,518,518)
+
+        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        results['imgs_masks'].append(gt)
+        results['gt_sp'].extend(label.detach().cpu())
+        results['pr_sp'].extend(class_map.detach().cpu())  # 图片级
+        scores_map = torch.stack(
+            [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map.detach().cpu()], dim=0)
+        results['anomaly_maps'].append(scores_map)  # 像素级
+        if idx == 0:
+            break
+
+    # 指标汇总
+    table_ls = []
+    table = []
+    table.append(class_name)
+    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu().numpy()
+    image_auroc = image_level_metrics(results, "image-auroc")
+    image_ap = image_level_metrics(results, "image-ap")
+    pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
+    pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
+    table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+    table.append(str(np.round(pixel_aupro * 100, decimals=1)))
+    table.append(str(np.round(image_auroc * 100, decimals=1)))
+    table.append(str(np.round(image_ap * 100, decimals=1)))
+    table_ls.append(table)
+    results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+                       tablefmt="pipe")
+    logger.info("指标\n%s", results)

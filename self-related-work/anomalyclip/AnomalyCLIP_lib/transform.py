@@ -53,7 +53,7 @@ def _convert_to_rgb(image):
     return image.convert('RGB')
 
 
-def image_transform(
+def ximage_transform(
         image_size: int,
         is_train: bool,
         mean: Optional[Tuple[float, ...]] = None,

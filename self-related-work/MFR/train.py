@@ -252,30 +252,14 @@ def train(args):
                     text_embeddings = text_embeddings.permute(0, 2, 1)
 
                     anomaly_maps_new = []
-                    anomaly_maps_new_repair = []
-                    tmp = []
-                    tmp1 = []
+
+                    # chafen = []
                     for layer in range(len(patch_tokens)):
                         dense_feature = patch_tokens[layer][:, 1:, :].clone()  #
                         # print(f'dense_feature:{dense_feature.shape}')  # ([32, 1369, 1024])  518/14 = 37  37 ** 2 = 1369
                         # -----
                         dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
-                        repair_dense_feature = repiar_instance(dense_feature)
-                        tmp.append(repair_dense_feature)
-                        tmp1.append(dense_feature)
-                        repair_dense_feature = repair_dense_feature / repair_dense_feature.norm(dim=-1, keepdim=True)
-                        F_s_a_r, F_t_a_r = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
-                        anomaly_map_new_repair = (
-                                Zero_try.prompt_temp_l1.exp() * repair_dense_feature @ F_t_a_r.permute(0, 2, 1))
-                        B, L, C = anomaly_map_new_repair.shape
 
-                        H = int(np.sqrt(L))
-                        anomaly_map_new_repair = F.interpolate(anomaly_map_new_repair.permute(0, 2, 1).view(B, 2, H, H),
-                                                               size=image_size, mode='bilinear', align_corners=True)
-                        anomaly_map_new_repair = torch.softmax(anomaly_map_new_repair, dim=1)
-                        anomaly_maps_new_repair.append(anomaly_map_new_repair)
-                        # -----
-                        dense_feature = dense_feature / dense_feature.norm(dim=-1, keepdim=True)
                         F_s_a, F_t_a = Zero_try(text_embeddings.permute(0, 2, 1), dense_feature)
                         anomaly_map_new = (Zero_try.prompt_temp_l1.exp() * dense_feature @ F_t_a.permute(0, 2,
                                                                                                          1))  # 文本查询视觉，返回视觉
@@ -289,16 +273,17 @@ def train(args):
 
                     patch_tokens_linear = trainable_layer(patch_tokens)
                     anomaly_maps_raw = []
-                    mean, std = 0, 0
-                    for num in range(len(tmp)):
-                        mean += tmp[num].mean().item()
-                        std += tmp[num].std().item()
-                    print(f"feature repair Output Mean: {mean}, Output Std: {std}")
-                    mean, std = 0, 0
-                    for num in range(len(tmp1)):
-                        mean += tmp1[num].mean().item()
-                        std += tmp1[num].std().item()
-                    print(f"feature non repair Output Mean: {mean}, Output Std: {std}")
+                    anomaly_maps_raw_repair = []
+                    # mean, std = 0, 0
+                    # for num in range(len(tmp)):
+                    #     mean += tmp[num].mean().item()
+                    #     std += tmp[num].std().item()
+                    # print(f"feature repair Output Mean: {mean}, Output Std: {std}")
+                    # mean, std = 0, 0
+                    # for num in range(len(tmp1)):
+                    #     mean += tmp1[num].mean().item()
+                    #     std += tmp1[num].std().item()
+                    # print(f"feature non repair Output Mean: {mean}, Output Std: {std}")
 
                     for layer in range(len(patch_tokens_linear)):
                         dense_feature = patch_tokens_linear[layer].clone()
@@ -322,9 +307,9 @@ def train(args):
                     loss_new += loss_focal(anomaly_maps_new[num], gt)
                     loss_new += loss_dice(anomaly_maps_new[num][:, 1, :, :], gt)
                 # mean, std = 0, 0
-                for num in range(len(anomaly_maps_new_repair)):
-                    loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
-                    loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
+                # for num in range(len(anomaly_maps_new_repair)):
+                #     loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
+                #     loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
                     # mean += anomaly_maps_new_repair[num].mean().item()
                     # std += anomaly_map_new_repair[num].std().item()
 
@@ -391,7 +376,7 @@ if __name__ == '__main__':
     parser.add_argument("--train_data_path", type=str, default="./dataset/mvisa/data", help="train dataset path")
     parser.add_argument("--val_data_path", type=str, default="./dataset/mvisa/data", help="val dataset path")
     parser.add_argument("--save_path", type=str, default='./my_exps/train_visa', help='path to save results')
-    parser.add_argument("--config_path", type=str, default='./models/model_configs/ViT-L-14-336.json',
+    parser.add_argument("--config_path", type=str, default='./ori_clip_models/model_configs/ViT-L-14-336.json',
                         help="model configs")
     parser.add_argument("--pretrained_path", type=str, default="./pretrained_weight/ViT-L-14-336px.pt",
                         help="weight path of CLIP model")

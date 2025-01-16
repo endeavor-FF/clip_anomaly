@@ -161,11 +161,11 @@ def create_model(
         if model_cfg is not None:
             logging.info(f'Loaded {model_name} model config.')
         else:
-            logging.error(f'Model config for {model_name} not found; available models {list_models()}.')
+            logging.error(f'Model config for {model_name} not found; available ori_clip_models {list_models()}.')
             raise RuntimeError(f'Model config for {model_name} not found.')
 
         if force_quick_gelu:
-            # override for use of QuickGELU on non-OpenAI transformer models
+            # override for use of QuickGELU on non-OpenAI transformer ori_clip_models
             model_cfg["quick_gelu"] = True
 
         if force_patch_dropout is not None:
@@ -178,10 +178,10 @@ def create_model(
 
         if pretrained_image:
             if 'timm_model_name' in model_cfg.get('vision_cfg', {}):
-                # pretrained weight loading for timm models set via vision_cfg
+                # pretrained weight loading for timm ori_clip_models set via vision_cfg
                 model_cfg['vision_cfg']['timm_model_pretrained'] = True
             else:
-                assert False, 'pretrained image towers currently only supported for timm models'
+                assert False, 'pretrained image towers currently only supported for timm ori_clip_models'
 
         cast_dtype = get_cast_dtype(precision)
         is_hf_model = 'hf_model_name' in model_cfg.get('text_cfg', {})

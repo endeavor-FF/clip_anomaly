@@ -238,14 +238,14 @@ def _clean_tag(tag: str):
 
 
 def list_pretrained(as_str: bool = False):
-    """ returns list of pretrained models
+    """ returns list of pretrained ori_clip_models
     Returns a tuple (model_name, pretrain_tag) by default or 'name:tag' if as_str == True
     """
     return [':'.join([k, t]) if as_str else (k, t) for k in _PRETRAINED.keys() for t in _PRETRAINED[k].keys()]
 
 
 def list_pretrained_models_by_tag(tag: str):
-    """ return all models having the specified pretrain tag """
+    """ return all ori_clip_models having the specified pretrain tag """
     models = []
     tag = _clean_tag(tag)
     for k in _PRETRAINED.keys():

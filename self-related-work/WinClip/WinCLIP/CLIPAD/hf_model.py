@@ -1,6 +1,6 @@
 """ huggingface model adapter
 
-Wraps HuggingFace transformers (https://github.com/huggingface/transformers) models for use as a text tower in CLIP model.
+Wraps HuggingFace transformers (https://github.com/huggingface/transformers) ori_clip_models for use as a text tower in CLIP model.
 """
 
 import re
@@ -33,7 +33,7 @@ def _camel2snake(s):
     return re.sub(r'(?<!^)(?=[A-Z])', '_', s).lower()
 
 
-# TODO: ?last - for gpt-like models
+# TODO: ?last - for gpt-like ori_clip_models
 _POOLERS = {}
 
 
@@ -102,7 +102,7 @@ class HFTextEncoder(nn.Module):
         uses_transformer_pooler = (pooler_type == "cls_pooler")
 
         if transformers is None:
-            raise RuntimeError("Please `pip install transformers` to use pre-trained HuggingFace models")
+            raise RuntimeError("Please `pip install transformers` to use pre-trained HuggingFace ori_clip_models")
         if config is None:
             self.config = AutoConfig.from_pretrained(model_name_or_path)
             create_func, model_args = (AutoModel.from_pretrained, model_name_or_path) if pretrained else (

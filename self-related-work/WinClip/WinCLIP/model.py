@@ -159,6 +159,7 @@ class WinClipAD(torch.nn.Module):
         scale_anomaly_scores = []
         token_anomaly_scores = torch.zeros((N,self.grid_size[0] * self.grid_size[1]))
         token_weights = torch.zeros((N, self.grid_size[0] * self.grid_size[1]))
+
         for indx, (features, mask) in enumerate(zip(visual_features, self.masks)):
             normality_and_abnormality_score = (100.0 * features @ self.text_features.T).softmax(dim=-1)
             normality_score = normality_and_abnormality_score[:, 0]

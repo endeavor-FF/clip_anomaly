@@ -91,7 +91,7 @@ def _transform(n_px):
 
 
 def available_models() -> List[str]:
-    """Returns the names of available CLIP models"""
+    """Returns the names of available CLIP ori_clip_models"""
     return list(_MODELS.keys())
 
 
@@ -146,7 +146,7 @@ def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_a
     elif os.path.isfile(name):
         model_path = name
     else:
-        raise RuntimeError(f"Model {name} not found; available models = {available_models()}")
+        raise RuntimeError(f"Model {name} not found; available ori_clip_models = {available_models()}")
 
     with open(model_path, 'rb') as opened_file:
         try:

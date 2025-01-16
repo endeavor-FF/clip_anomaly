@@ -394,7 +394,7 @@ if __name__ == '__main__':
     parser.add_argument("--save_path", type=str, default='./results/ceshi/zero_shot', help='path to save results')
     parser.add_argument("--checkpoint_path", type=str, default='./vcp_weight/train_visa/train_visa.pth',
                         help='weight path of VCP')
-    parser.add_argument("--config_path", type=str, default='./models/model_configs/ViT-L-14-336.json',
+    parser.add_argument("--config_path", type=str, default='./ori_clip_models/model_configs/ViT-L-14-336.json',
                         help="model configs")
     parser.add_argument("--pretrained_path", type=str, default='./pretrained_weight/ViT-L-14-336px.pt',
                         help="weight path of CLIP model")

@@ -57,7 +57,7 @@ def single_image_test(img_path):
     use_global = True
     save_path = './test_single/'
     checkpoint_path = '/root/clip_anomaly/self-related-work/MFR/ckp/epoch_14_group_id_2.pth'
-    config_path = '/root/clip_anomaly/self-related-work/MFR/models/model_configs/ViT-L-14-336.json'
+    config_path = '/root/clip_anomaly/self-related-work/MFR/ori_clip_models/model_configs/ViT-L-14-336.json'
     pretrained_path = '/root/clip_anomaly/self-related-work/MFR/ckp/ViT-L-14-336px.pt'
     mode_model = 'ViT-L-14-336'
 
