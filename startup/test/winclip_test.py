@@ -121,8 +121,8 @@ if __name__ == '__main__':
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map = model(img, class_name)
-        print(f"lll:{type(scores_map_lst)}")
-        if isinstance(scores_map_lst, torch.Tensor):
+
+        if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
             class_map = class_map.detach().cpu()
@@ -157,7 +157,7 @@ if __name__ == '__main__':
     table.append(str(np.round(image_ap * 100, decimals=1)))
     table_ls.append(table)
     result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
-                       tablefmt="pipe")
+                      tablefmt="pipe")
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
