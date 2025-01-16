@@ -9,9 +9,17 @@
 import sys
 import os
 
-# 将项目根目录加入系统路径
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../..")))
-# import os
+# 获取当前文件的目录路径
+current_dir = os.path.dirname(os.path.abspath(__file__))
+
+# 推断项目根目录路径
+project_root = os.path.abspath(os.path.join(current_dir, "../../.."))
+
+# 将项目根目录添加到 sys.path
+if project_root not in sys.path:
+    sys.path.append(project_root)
+
+# 打印 sys.path 验证路径
 print("sys.path:", sys.path)
 from loguru import logger
 from startup.dataset import get_dataloader_from_args
