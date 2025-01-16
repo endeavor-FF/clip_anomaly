@@ -6,6 +6,7 @@
 @Date   : 2025/1/15 15:36
 @Desc   : 
 """
+from loguru import logger
 import torch.nn as nn
 from typing import OrderedDict
 import torch
@@ -87,6 +88,10 @@ class Vanilla(nn.Module):
         self.device = device
         self.masks = self.clip_model.visual.masks if args.scales_switch else None
         self.scale_begin_indx = self.clip_model.visual.scale_begin_indx if args.scales_switch else None
+        if self.scales_switch:
+            logger.info("\n当前执行winclip")
+        else:
+            logger.info("\n当前执行clip手术")
 
     def forward(self, image, category):
         am_np_list = []

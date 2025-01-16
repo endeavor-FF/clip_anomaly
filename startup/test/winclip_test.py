@@ -127,8 +127,6 @@ if __name__ == '__main__':
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map], dim=0)
         results['anomaly_maps'].append(scores_map)  # 像素级
-        if idx == 0:
-            break
 
     # 指标汇总
     table_ls = []
