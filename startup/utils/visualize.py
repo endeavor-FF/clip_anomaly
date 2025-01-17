@@ -30,11 +30,12 @@ def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_
     save_path = os.path.join(save_path, cls_type)
     # print(anomaly_map.shape) # 177 518 518
     anomaly_map = anomaly_map.numpy()
+
     for idx, item in enumerate(zip(pathes, gt_paths)):
         path, gt_path = item
         img_list = []
         cls = path.split('/')[-2]  # broken_small
-        save_path = os.path.join(save_path, cls)
+        save_path_new = os.path.join(save_path, cls)
         # filename = path.split('/')[-1]  # 000.png
         vis = cv2.cvtColor(cv2.resize(cv2.imread(path), (img_size, img_size)), cv2.COLOR_BGR2RGB)  # RGB
         img_list.append(vis)
@@ -43,18 +44,16 @@ def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_
         vis_map = cv2.cvtColor(vis_map, cv2.COLOR_RGB2BGR)  # BGR
         img_list.append(vis_map)
         if gt_path != 0:
-            print(f'gt_path{gt_path}')
             gt_img = cv2.cvtColor(cv2.resize(cv2.imread(gt_path), (img_size, img_size)), cv2.COLOR_BGR2RGB)
         else:
-            print(f'gt_path11{gt_path}')
             gt_img = np.zeros((img_size, img_size, 3), dtype=np.uint8)
         img_list.append(gt_img)
         for img in img_list:
             print(img.shape)
         res_vis = he_cheng(img_list)
-        if not os.path.exists(save_path):
-            os.makedirs(save_path)
-        save_vis = os.path.join(save_path, f'{cls_name}.png')
+        if not os.path.exists(save_path_new):
+            os.makedirs(save_path_new)
+        save_vis = os.path.join(save_path_new, f'{cls_name}.png')
         cv2.imwrite(save_vis, res_vis)
 
 
