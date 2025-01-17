@@ -13,9 +13,13 @@ batch_size=32
 #               'screw' 'toothbrush' 'transistor' 'zipper')
 #mvtec_classes=('metal_nut' 'pill' \
 #               'screw' 'toothbrush' 'transistor' 'zipper')
-visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
+#visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
+#                'fryum' 'macaroni1' 'macaroni2',
+#                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
+ visa_classes=('capsules' 'cashew' 'chewinggum'
                 'fryum' 'macaroni1' 'macaroni2',
                 'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
+
 scales_switch="false"
 device=cuda
 save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/visa"
@@ -26,3 +30,4 @@ for item in "${visa_classes[@]}"; do
     --scales_switch "$scales_switch" --device "cuda" --save_path "$save_path" --vis "true" \
     --experiment_name "$experiment_name"
 done
+#nohup bash winclip_test.sh > output_shell.log 2>&1 &
