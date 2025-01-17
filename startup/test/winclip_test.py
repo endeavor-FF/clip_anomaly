@@ -158,7 +158,7 @@ if __name__ == '__main__':
     table_ls = []
     table = []
     table.append(class_name)
-    # results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
+    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
     # image_auroc = image_level_metrics(results, "image-auroc")
     # image_ap = image_level_metrics(results, "image-ap")
     # pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
@@ -183,6 +183,6 @@ if __name__ == '__main__':
         file_path = os.path.join(save_dir, f'{class_name}_metric.txt')
         with open(file_path, 'w', encoding='utf-8') as file:
             file.write(content)
-        visualizer(img_paths, scores_map, img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
+        visualizer(img_paths, results['anomaly_maps'], img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
                        gt_paths=gt_paths)
         logger.info("可视化完成")
