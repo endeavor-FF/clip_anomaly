@@ -11,10 +11,10 @@ data_path="/root/autodl-tmp/Mvtec"
 batch_size=18
 mvtec_classes=('carpet' 'grid' 'leather' 'tile' 'wood' 'bottle' 'cable' 'capsule' 'hazelnut' 'metal_nut' 'pill' \
                'screw' 'toothbrush' 'transistor' 'zipper')
-scales_switch="false"
+scales_switch="true"
 device=cuda
 save_path="/root/autodl-tmp/clip_anomaly/startup/test_result"
-experiment_name="clip_sur_6_12_18_24"
+experiment_name="winclip"
 # 遍历数组
 for item in "${mvtec_classes[@]}"; do
     python "$SCRIPT_DIR/winclip_test.py" --data_path "$data_path" --batch_size "$batch_size" --class-name "$item" \
