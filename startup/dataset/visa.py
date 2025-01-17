@@ -20,13 +20,13 @@ def load_visa(category, k_shot, data_path, experiment_indx):
 
         for defect_type in defect_types:
             if defect_type == 'good':
-                img_paths = glob.glob(os.path.join(root_path, defect_type) + "/*.JPG")
+                img_paths = glob.glob(os.path.join(root_path, defect_type) + "/*.png")
                 img_tot_paths.extend(img_paths)
                 gt_tot_paths.extend([0] * len(img_paths))
                 tot_labels.extend([0] * len(img_paths))
                 tot_types.extend(['good'] * len(img_paths))
             else:
-                img_paths = glob.glob(os.path.join(root_path, defect_type) + "/*.JPG")
+                img_paths = glob.glob(os.path.join(root_path, defect_type) + "/*.png")
                 gt_paths = [os.path.join(gt_path, defect_type, os.path.basename(s)[:-4] + '.png') for s in
                             img_paths]
                 img_paths.sort()
