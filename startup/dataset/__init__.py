@@ -5,6 +5,7 @@ from loguru import logger
 from .dataset import CLIPDataset
 from .mvtec import load_mvtec, mvtec_classes
 from .visa import load_visa, visa_classes
+import torch
 
 mean_train = [0.48145466, 0.4578275, 0.40821073]
 std_train = [0.26862954, 0.26130258, 0.27577711]
@@ -40,12 +41,29 @@ def get_dataloader_from_args(phase, trans=None, target_trans=None, **kwargs):
 
     if phase == 'train':
         data_loader = DataLoader(dataset_inst, batch_size=kwargs['batch_size'], shuffle=True,
+                                 collate_fn=custom_collate_fn,
                                  num_workers=0)
     else:
         data_loader = DataLoader(dataset_inst, batch_size=kwargs['batch_size'], shuffle=False,
+                                 collate_fn=custom_collate_fn,
                                  num_workers=0)
 
     debug_str = f"===> datasets: {kwargs['dataset']}, class name/len: {kwargs['class_name']}/{len(dataset_inst)}, batch size: {kwargs['batch_size']}"
     logger.info(debug_str)
 
     return data_loader, dataset_inst
+
+
+def custom_collate_fn(batch):
+    # 假设 batch 是 [(img, label, path), (img, label, path), ...]
+    images = [item[0] for item in batch]  # 提取图像数据
+    gt = [item[1] for item in batch]  # 提取标签
+    label = [item[2] for item in batch]  # 提取路径（字符串数据）
+    img_names = [item[3] for item in batch]
+    img_types = [item[4] for item in batch]
+    img_path = [item[4] for item in batch]
+    gt_path = [item[4] for item in batch]
+    # 将图像和标签转换为张量
+    images = torch.stack(images)  # 这里假设 images 是 torch 张量
+    gt = torch.tensor(gt)  # 假设 labels 是数字类型
+    return images, gt, label, img_names, img_types, img_path, gt_path  # 返回图像张量、标签张量和路径列表
