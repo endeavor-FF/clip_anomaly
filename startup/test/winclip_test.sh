@@ -16,7 +16,7 @@ batch_size=32
 #visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
 #                'fryum' 'macaroni1' 'macaroni2',
 #                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
- visa_classes=('capsules' 'cashew' 'chewinggum'
+ visa_classes=('chewinggum'
                 'fryum' 'macaroni1' 'macaroni2',
                 'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
 
