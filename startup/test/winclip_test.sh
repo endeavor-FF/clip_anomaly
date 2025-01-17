@@ -7,7 +7,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 winclip_test.py
-data_path="/root/autodl-tmp/Visa"
+data_path="/root/autodl-tmp/visa"
 batch_size=32
 #mvtec_classes=('carpet' 'grid' 'leather' 'tile' 'wood' 'bottle' 'cable' 'capsule' 'hazelnut' 'metal_nut' 'pill' \
 #               'screw' 'toothbrush' 'transistor' 'zipper')
@@ -18,7 +18,7 @@ visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
                 'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
 scales_switch="false"
 device=cuda
-save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/Visa"
+save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/visa"
 experiment_name="clip_sur_6_12_18_24"
 # 遍历数组
 for item in "${visa_classes[@]}"; do

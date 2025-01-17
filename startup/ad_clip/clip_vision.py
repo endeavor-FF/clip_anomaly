@@ -9,7 +9,8 @@
 import torch.nn as nn
 
 
+# 视觉特征引导
+
 class CLIPVision(nn.Module):
     def __init__(self):
         super().__init__()
-        
