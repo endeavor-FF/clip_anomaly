@@ -620,9 +620,11 @@ class VisionTransformer(nn.Module):
         x = x.permute(1, 0, 2)  # NLD -> LND
         x, patch_tokens = self.transformer(x, out_layers)
         # print("x:", x)
-        x, x_ori = x
+        if isinstance(x,tuple):
+            x, x_ori = x
+            x = x_ori
         # x[0] = x_ori[0]
-        x = x_ori
+
 
         # attn = attn[0, 0, 1:].view(14, 14)  # 49
         x = x.permute(1, 0, 2)  # LND -> NLD
