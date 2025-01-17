@@ -532,16 +532,16 @@ class VisionTransformer(nn.Module):
     @torch.no_grad()
     def forward(self, x: torch.Tensor, out_layers: list):
         # # reform the architecture during first inference
-        # if self.attn == None and self.use_pix_multi_scale == False:
-        #
-        #     # apply architecture surgery on the last 6 blocks
-        #     for i in range(1, self.layers + 1 - 6):  # surgery 7, maskclip 2
-        #         self.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
-        #         self.attn.qkv.weight.data = self.transformer.resblocks[-i].attn.in_proj_weight.clone()
-        #         self.attn.qkv.bias.data = self.transformer.resblocks[-i].attn.in_proj_bias.clone()
-        #         self.attn.proj.weight.data = self.transformer.resblocks[-i].attn.out_proj.weight.clone()
-        #         self.attn.proj.bias.data = self.transformer.resblocks[-i].attn.out_proj.bias.clone()
-        #         self.transformer.resblocks[-i].attn = self.attn
+        if self.attn == None and self.use_pix_multi_scale == False:
+
+            # apply architecture surgery on the last 6 blocks
+            for i in range(1, self.layers + 1 - 6):  # surgery 7, maskclip 2
+                self.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
+                self.attn.qkv.weight.data = self.transformer.resblocks[-i].attn.in_proj_weight.clone()
+                self.attn.qkv.bias.data = self.transformer.resblocks[-i].attn.in_proj_bias.clone()
+                self.attn.proj.weight.data = self.transformer.resblocks[-i].attn.out_proj.weight.clone()
+                self.attn.proj.bias.data = self.transformer.resblocks[-i].attn.out_proj.bias.clone()
+                self.transformer.resblocks[-i].attn = self.attn
 
         # to patches - whether to use dual patchnorm - https://arxiv.org/abs/2302.01327v1
         if self.input_patchnorm:
