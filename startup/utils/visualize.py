@@ -48,12 +48,11 @@ def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_
         else:
             gt_img = np.zeros((img_size, img_size, 3), dtype=np.uint8)
         img_list.append(gt_img)
-        for img in img_list:
-            print(img.shape)
         res_vis = he_cheng(img_list)
         if not os.path.exists(save_path_new):
             os.makedirs(save_path_new)
         save_vis = os.path.join(save_path_new, f'{cls_name}.png')
+        print(save_vis)
         cv2.imwrite(save_vis, res_vis)
 
 
