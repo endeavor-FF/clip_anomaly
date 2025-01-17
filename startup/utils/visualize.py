@@ -47,6 +47,8 @@ def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_
         else:
             gt_img = np.zeros((vis.shape[0], vis.shape[1]), dtype=np.uint8)
         img_list.append(gt_img)
+        for img in img_list:
+            print(img.shape)
         res_vis = he_cheng(img_list)
         if not os.path.exists(save_path):
             os.makedirs(save_path)
