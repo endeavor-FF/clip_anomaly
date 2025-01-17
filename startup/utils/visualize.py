@@ -28,7 +28,8 @@ def apply_ad_scoremap(image, scoremap, alpha=0.5):
 
 def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_paths):
     save_path = os.path.join(save_path, cls_type)
-    print(anomaly_map.shape)
+    # print(anomaly_map.shape) # 177 518 518
+    anomaly_map = anomaly_map.numpy()
     for idx, item in enumerate(zip(pathes, gt_paths)):
         path, gt_path = item
         img_list = []
