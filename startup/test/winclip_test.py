@@ -158,31 +158,31 @@ if __name__ == '__main__':
     table_ls = []
     table = []
     table.append(class_name)
-    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
-    image_auroc = image_level_metrics(results, "image-auroc")
-    image_ap = image_level_metrics(results, "image-ap")
-    pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
-    pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
-    table.append(str(np.round(pixel_auroc * 100, decimals=1)))
-    table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-    table.append(str(np.round(image_auroc * 100, decimals=1)))
-    table.append(str(np.round(image_ap * 100, decimals=1)))
-    table_ls.append(table)
-    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
-                      tablefmt="pipe")
+    # results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
+    # image_auroc = image_level_metrics(results, "image-auroc")
+    # image_ap = image_level_metrics(results, "image-ap")
+    # pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
+    # pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
+    # table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+    # table.append(str(np.round(pixel_aupro * 100, decimals=1)))
+    # table.append(str(np.round(image_auroc * 100, decimals=1)))
+    # table.append(str(np.round(image_ap * 100, decimals=1)))
+    # table_ls.append(table)
+    # result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+    #                   tablefmt="pipe")
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
     content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
-    logger.info(f"指标\n%s{result}")
-    content += f"指标:\n{result}"
+    # logger.info(f"指标\n%s{result}")
+    # content += f"指标:\n{result}"
     if args.vis:
         save_dir = os.path.join(args.save_path, args.experiment_name)
         if not os.path.exists(save_dir):
             os.makedirs(save_dir)
-            file_path = os.path.join(save_dir, f'{class_name}_metric.txt')
-            with open(file_path, 'w', encoding='utf-8') as file:
-                file.write(content)
-            visualizer(img_paths, scores_map, img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
+        file_path = os.path.join(save_dir, f'{class_name}_metric.txt')
+        with open(file_path, 'w', encoding='utf-8') as file:
+            file.write(content)
+        visualizer(img_paths, scores_map, img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
                        gt_paths=gt_paths)
-            logger.info("可视化完成")
+        logger.info("可视化完成")
