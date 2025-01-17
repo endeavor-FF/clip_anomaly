@@ -69,20 +69,25 @@ def get_args():
         help="features used",
     )  #
     parser.add_argument(
-        "--device", type=str, default="cuda", help="running on cpu only!, default=False"
+        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+    )  #
+    parser.add_argument(
+        "--experiment_name", type=str, default="winclip", help="running on cpu only!, default=False"
     )  #
     parser.add_argument('--scales_switch', type=str2bool, default=True, help="Boolean flag for scales_switch")
     # args = parser.parse_args()
+    # parser.add_argument('--clip_sur', type=str2bool, default=True, help="Boolean flag for scales_switch")
 
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
     parser.add_argument("--image_size", type=int, default=518, help="image size")
     parser.add_argument('--data_path', type=str, default='/Users/fengfeng/Desktop/mvtec')  #
+    parser.add_argument('--save_path', type=str, default='../test_result')  #
 
     # parser.add_argument('--img-resize', type=int, default=240)
     # parser.add_argument('--img-cropsize', type=int, default=240)
     parser.add_argument('--resolution', type=int, default=518)
 
-    parser.add_argument('--batch_size', type=int, default=2)
+    parser.add_argument('--batch_size', type=int, default=64)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
     parser.add_argument("--root-dir", type=str, default="./result_winclip")
     parser.add_argument("--load-memory", type=str2bool, default=True)
@@ -110,13 +115,19 @@ if __name__ == '__main__':
     device = args.device
 
     model = Vanilla(args, device=device).to(device)
+    content = ''
     logger.info(f'设置参数:\n{kwargs}\n')
+    content += f'设置参数:\n{kwargs}\n'
     # logger.info(f'模型:\n{model}\n')
     class_name = kwargs['class_name']
     results = defaultdict(list)
     start_time = time.time()
+    img_paths, gt_paths, img_names = [], [], []
     for idx, items in enumerate(test_dataloader):
-        img, gt, label, img_name, img_type = items
+        img, gt, label, img_name, img_type, img_path, gt_path = items
+        img_paths.extend(list(img_path))
+        gt_paths.extend(list(gt_path))
+        img_names.extend(list(img_name))
         img = img.to(device)
         if model.precision == 'fp16':
             img = img.half()
@@ -141,6 +152,7 @@ if __name__ == '__main__':
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
+    content += f"推理时间:{elapsed_time:.2f} seconds\n%s"
     start_time = time.time()
     # 指标汇总
     table_ls = []
@@ -161,4 +173,15 @@ if __name__ == '__main__':
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
+    content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
     logger.info(f"指标\n%s{result}")
+    content += f"指标:\n{result}"
+    if args.vis:
+        save_dir = os.path.join(args.save_path, args.experiment_name)
+        if not os.path.exists(save_dir):
+            os.makedirs(save_dir)
+            file_path = os.path.join(save_dir, f'{class_name}_metric.txt')
+            with open(file_path, 'w', encoding='utf-8') as file:
+                file.write(content)
+            visualizer(img_paths, scores_map, img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
+                       gt_paths=gt_paths)

@@ -92,7 +92,6 @@ class Vanilla(nn.Module):
             logger.info("\n当前执行winclip")
         else:
             logger.info("\n当前执行clip手术")
-
     def forward(self, image, category):
         am_np_list = []
         with torch.no_grad():

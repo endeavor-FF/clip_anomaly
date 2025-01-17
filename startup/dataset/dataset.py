@@ -64,4 +64,4 @@ class CLIPDataset(Dataset):
         img_name = f'{self.category}-{img_type}-{os.path.basename(img_path[:-4])}'
         img = self.transform(img) if self.transform else None
         gt = self.target_transform(gt) if self.transform else None
-        return img, gt, label, img_name, img_type
+        return img, gt, label, img_name, img_type, img_path, gt_path
