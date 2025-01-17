@@ -185,3 +185,4 @@ if __name__ == '__main__':
                 file.write(content)
             visualizer(img_paths, scores_map, img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
                        gt_paths=gt_paths)
+            logger.info("可视化完成")
