@@ -44,7 +44,7 @@ def visualizer(pathes, anomaly_map, img_size, save_path, cls_name, cls_type, gt_
         img_list.append(vis_map)
         if gt_path != 0:
             print(f'gt_path{gt_path}')
-            gt_img = cv2.cvtColor(cv2.resize(cv2.imread(gt_path), (img_size, img_size)), cv2.IMREAD_GRAYSCALE)
+            gt_img = cv2.cvtColor(cv2.resize(cv2.imread(gt_path), (img_size, img_size)), cv2.COLOR_BGR2RGB)
         else:
             print(f'gt_path11{gt_path}')
             gt_img = np.zeros((img_size, img_size, 3), dtype=np.uint8)
