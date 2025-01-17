@@ -92,6 +92,7 @@ class Vanilla(nn.Module):
             logger.info("\n当前执行winclip")
         else:
             logger.info("\n当前执行clip手术")
+
     def forward(self, image, category):
         am_np_list = []
         with torch.no_grad():
@@ -109,6 +110,7 @@ class Vanilla(nn.Module):
                 text_probs = (text_probs / 0.07).softmax(-1)
                 text_probs = text_probs[:, 0, 1]
                 layers = [0, 1, 3, 5]
+                layers = [0, 1, 2, 3]
                 anomaly_map_list = []
                 for idx, patch_feature in enumerate(patch_tokens):
                     if idx in layers:
