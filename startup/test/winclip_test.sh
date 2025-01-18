@@ -13,12 +13,12 @@ batch_size=32
 #               'screw' 'toothbrush' 'transistor' 'zipper')
 #mvtec_classes=('metal_nut' 'pill' \
 #               'screw' 'toothbrush' 'transistor' 'zipper')
-#visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
-#                'fryum' 'macaroni1' 'macaroni2',
-#                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
- visa_classes=('chewinggum'
+visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
                 'fryum' 'macaroni1' 'macaroni2',
                 'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
+#visa_classes=('chewinggum'
+#                'fryum' 'macaroni1' 'macaroni2',
+#                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
 
 scales_switch="false"
 device=cuda

@@ -8,8 +8,10 @@
 """
 import torch.nn as nn
 
+'''
+视觉引导prompt、
+'''
 
-# 视觉特征引导
 
 class CLIPVision(nn.Module):
     def __init__(self):

@@ -110,7 +110,7 @@ class Vanilla(nn.Module):
                 text_probs = (text_probs / 0.07).softmax(-1)
                 text_probs = text_probs[:, 0, 1]
                 layers = [0, 1, 3, 5]
-                layers = [0, 1, 2, 3]
+                # layers = [0, 1, 2, 3]
                 anomaly_map_list = []
                 for idx, patch_feature in enumerate(patch_tokens):
                     if idx in layers:
