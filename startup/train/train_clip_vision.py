@@ -188,7 +188,7 @@ def train(args):
         # # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu().numpy() for i in loss_list])}  img_loss:{np.mean([i.detach().cpu().numpy() for i in image_loss_list])}')
+            f'epoch_{epoch}#### loss:{np.mean([i for i in loss_list])}  img_loss:{np.mean([i.detach().cpu().numpy() for i in image_loss_list])}')
 
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new,
