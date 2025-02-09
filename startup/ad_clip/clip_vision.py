@@ -176,15 +176,15 @@ class TextEncoder(nn.Module):
         self.dtype = clip_model.dtype
 
     def forward(self, prompts, tokenized_prompts):
-        x = prompts + self.positional_embedding.type(self.dtype)
+        x = prompts + self.clip_model.positional_embedding.type(self.dtype)
         x = x.permute(1, 0, 2)  # NLD -> LND
-        x, tokens = self.transformer(x)
+        x, tokens = self.clip_model.transformer(x)
         x = x.permute(1, 0, 2)  # LND -> NLD
-        x = self.ln_final(x).type(self.dtype)
+        x = self.clip_model.ln_final(x).type(self.dtype)
 
         # x.shape = [batch_size, n_ctx, transformer.width]
         # take features from the eot embedding (eot_token is the highest number in each sequence)
-        x = x[torch.arange(x.shape[0]), tokenized_prompts.argmax(dim=-1)] @ self.text_projection
+        x = x[torch.arange(x.shape[0]), tokenized_prompts.argmax(dim=-1)] @ self.clip_model.text_projection
 
         return x
 
@@ -202,8 +202,8 @@ class CLIPVision(nn.Module):
         self.clip_model.eval()
         self.tokenizer = open_clip.get_tokenizer('ViT-L-14-336')
         self.device = device
-        self.text_transformer = TextEncoder(self.clip_model)
-        self.text_transformer.eval()
+        # self.text_transformer = TextEncoder(self.clip_model)
+        # self.text_transformer.eval()
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
 
@@ -322,8 +322,31 @@ class CLIPVision(nn.Module):
         for idx in range(bs):
             emb_normal = embedding_normals[idx]
             emb_abnormal = embedding_abnormals[idx]
-            emb_normal = self.text_transformer(emb_normal, token_normal[idx])
-            emb_abnormal = self.text_transformer(emb_abnormal, token_abnormal[idx])
+
+            x = emb_normal + self.clip_model.positional_embedding.type(self.dtype)
+            x = x.permute(1, 0, 2)  # NLD -> LND
+            x, tokens = self.clip_model.transformer(x)
+            x = x.permute(1, 0, 2)  # LND -> NLD
+            x = self.clip_model.ln_final(x).type(self.dtype)
+
+            # x.shape = [batch_size, n_ctx, transformer.width]
+            # take features from the eot embedding (eot_token is the highest number in each sequence)
+            x = x[torch.arange(x.shape[0]), token_normal[idx].argmax(dim=-1)] @ self.clip_model.text_projection
+
+            emb_normal = x
+            # emb_abnormal = self.text_transformer(emb_normal, token_normal[idx])
+            x = emb_abnormal + self.clip_model.positional_embedding.type(self.dtype)
+            x = x.permute(1, 0, 2)  # NLD -> LND
+            x, tokens = self.clip_model.transformer(x)
+            x = x.permute(1, 0, 2)  # LND -> NLD
+            x = self.clip_model.ln_final(x).type(self.dtype)
+
+            # x.shape = [batch_size, n_ctx, transformer.width]
+            # take features from the eot embedding (eot_token is the highest number in each sequence)
+            x = x[torch.arange(x.shape[0]), token_abnormal[idx].argmax(dim=-1)] @ self.clip_model.text_projection
+
+            emb_abnormal = x
+            # emb_abnormal = self.text_transformer(emb_abnormal, token_abnormal[idx])
             emb_normal = torch.mean(emb_normal, dim=0, keepdim=True)  # (1,dim)
             emb_abnormal = torch.mean(emb_abnormal, dim=0, keepdim=True)  # (1,dim)
             text_feature = torch.cat([emb_normal, emb_abnormal], dim=0)
