@@ -85,6 +85,7 @@ class PromptLearner(nn.Module):
         self.tokenizer = tnz
 
     def forward(self, vision_features, class_object_lst):
+        device = vision_features.device
         # vision_features (bs,vision_dim)
         # return (bs,2,ctx_dim)\
         ctx = self.ctx  # (n_ctx,ctx_dim)
@@ -105,8 +106,8 @@ class PromptLearner(nn.Module):
         embedding_abnormals = []
         for idx, object in enumerate(class_object_lst):
             first_prompts_normal, first_prompts_abnormal = self.text_pooling(object, self.prompt_prefix)
-            firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal)
-            first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal)
+            firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
+            first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
             with torch.no_grad():
                 embedding_normal = self.clip_model.token_embedding(firts_prompts_normal_tokens).type(self.dtype)
                 embedding_abnormal = self.clip_model.token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
