@@ -14,6 +14,7 @@ import numpy as np
 from torch.nn import functional as F
 from .. import ori_clip_models as open_clip
 
+tokenizer = open_clip.tokenizer
 state_level_normal_prompts = [
     '{}',
     'flawless {}',
@@ -97,7 +98,7 @@ class Vanilla(nn.Module):
         am_np_list = []
         with torch.no_grad():
             # (2,768)
-            text_features = self.build_text_feature_gallery(category)
+            text_features = self.build_text_feature_gallery('object')
             text_features / text_features.norm(dim=-1, keepdim=True)
             text_features = text_features.unsqueeze(dim=0)
             if not self.scales_switch:
@@ -149,6 +150,7 @@ class Vanilla(nn.Module):
                 phrase = template_prompt.format(abnormal_prompt.format(text_name))
                 abnormal_phrases += [phrase]
         normal_phrases = self.tokenizer(normal_phrases).to(self.device)
+
         abnormal_phrases = self.tokenizer(abnormal_phrases).to(self.device)
         normal_text_features = self.clip_model.encode_text(normal_phrases)
         abnormal_text_features = self.clip_model.encode_text(abnormal_phrases)

@@ -29,7 +29,7 @@ def denormalization(x):
 def get_dataloader_from_args(phase, **kwargs):
 
     dataset_inst = CLIPDataset(
-        load_function=load_function_dict[kwargs['dataset']],
+        load_function=load_function_dict[kwargs['train_dataset']],
         category=kwargs['class_name'],
         phase=phase,
         k_shot=kwargs['k_shot'],
@@ -44,7 +44,7 @@ def get_dataloader_from_args(phase, **kwargs):
                                  num_workers=0)
 
 
-    debug_str = f"===> datasets: {kwargs['dataset']}, class name/len: {kwargs['class_name']}/{len(dataset_inst)}, batch size: {kwargs['batch_size']}"
+    debug_str = f"===> datasets: {kwargs['train_dataset']}, class name/len: {kwargs['class_name']}/{len(dataset_inst)}, batch size: {kwargs['batch_size']}"
     logger.info(debug_str)
 
     return data_loader, dataset_inst

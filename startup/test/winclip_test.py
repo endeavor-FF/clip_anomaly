@@ -38,7 +38,7 @@ def _convert_to_rgb(image):
 
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection test')
-    parser.add_argument('--dataset', type=str, default='visa', choices=['mvtec', 'visa'])
+    parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
     parser.add_argument('--class-name', type=str, default='bottle')
     parser.add_argument(
         "--clip_model", type=str, default="ViT-L-14-336", help="model used"
@@ -75,7 +75,7 @@ def get_args():
     # parser.add_argument('--img-cropsize', type=int, default=240)
     parser.add_argument('--resolution', type=int, default=518)
 
-    parser.add_argument('--batch_size', type=int, default=64)
+    parser.add_argument('--batch_size', type=int, default=1)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
     parser.add_argument("--root-dir", type=str, default="./result_winclip")
     parser.add_argument("--load-memory", type=str2bool, default=True)
@@ -103,6 +103,9 @@ if __name__ == '__main__':
     device = args.device
 
     model = Vanilla(args, device=device).to(device)
+    ctx = 'god is a girl and boys'
+    n = model.tokenizer(ctx)
+
     content = ''
     logger.info(f'设置参数:\n{kwargs}\n')
     content += f'设置参数:\n{kwargs}\n'

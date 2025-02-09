@@ -99,7 +99,7 @@ def single_image_test(img_path):
     _load_stages(model, checkpoint, "prompt")
     print('模型加载完成')
 
-    # dataset
+    # train_dataset
     transform = transforms.Compose([
             transforms.Resize((img_size, img_size)),
             transforms.CenterCrop(img_size),

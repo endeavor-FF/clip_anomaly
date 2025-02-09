@@ -8,3 +8,4 @@
 """
 
 from startup.ad_clip.vanilla import Vanilla
+from startup.ad_clip.clip_vision import CLIPVision

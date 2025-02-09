@@ -91,11 +91,12 @@ if __name__ == "__main__":
 
     sim1 = torch.randn(32, 518, 518, 2)
 
-    forward(sim)
-    a = []
-    b = [[0 for _ in range(3)] for _ in range(5)]
-    for i in range(9):
-        a.append(b)
-    import numpy as np
-    a = np.array(a)
-    print(a.shape)
+    #
+    # forward(sim)
+    # a = []
+    # b = [[0 for _ in range(3)] for _ in range(5)]
+    # for i in range(9):
+    #     a.append(b)
+    # import numpy as np
+    # a = np.array(a)
+    # print(a.shape

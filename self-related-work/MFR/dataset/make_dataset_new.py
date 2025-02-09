@@ -18,20 +18,20 @@ def move(path):
 
 
 if __name__ == "__main__":
-    des_root = "/root/autodl-tmp/visa"  # generated unified dataset path
+    des_root = "/root/autodl-tmp/visa"  # generated unified train_dataset path
     move(des_root)
     id = 0
 
-    Visa_Dataset = Visa_dataset("/root/autodl-tmp/Visa")  # original dataset path
+    Visa_Dataset = Visa_dataset("/root/autodl-tmp/Visa")  # original train_dataset path
     id = Visa_Dataset.make_VAND(binary=True, to_255=True, des_path_root=des_root, id=id)
     print(id)
 
     # -------------------------------------------------------------------------------
 
-    # des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_mvtec"   # generated unified dataset path
+    # des_root = "/gemini/code/clip_anomaly/self-related-work/VCP/train_dataset/new_mvtec"   # generated unified train_dataset path
     # move(des_root)
     # id = 0
 
-    # Mvtec_Dataset = Mvtec_dataset("/gemini/code/Mvtec")  #original dataset path
+    # Mvtec_Dataset = Mvtec_dataset("/gemini/code/Mvtec")  #original train_dataset path
     # id = Mvtec_Dataset.make_VAND(binary=True,to_255=True,des_path_root=des_root,id=id)
     # print(id)

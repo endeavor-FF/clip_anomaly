@@ -222,10 +222,10 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         '--image-mean', type=float, nargs='+', default=None, metavar='MEAN',
-        help='Override default image mean value of dataset')
+        help='Override default image mean value of train_dataset')
     parser.add_argument(
         '--image-std', type=float, nargs='+', default=None, metavar='STD',
-        help='Override default image std deviation of of dataset')
+        help='Override default image std deviation of of train_dataset')
     args = parser.parse_args()
 
     print(f'Saving model {args.model} with pretrained weights {args.pretrained} to Hugging Face Hub at {args.repo_id}')

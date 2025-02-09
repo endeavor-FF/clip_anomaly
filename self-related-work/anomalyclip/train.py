@@ -121,10 +121,10 @@ def train(args):
 
 if __name__ == '__main__':
     # parser = argparse.ArgumentParser("AnomalyCLIP", add_help=True)
-    # parser.add_argument("--train_data_path", type=str, default="/root/autodl-tmp/Visa", help="train dataset path")
+    # parser.add_argument("--train_data_path", type=str, default="/root/autodl-tmp/Visa", help="train train_dataset path")
     # parser.add_argument("--save_path", type=str, default='./checkpoint', help='path to save results')
     #
-    # parser.add_argument("--dataset", type=str, default='mvtec', help="train dataset name")
+    # parser.add_argument("--train_dataset", type=str, default='mvtec', help="train train_dataset name")
     #
     # parser.add_argument("--depth", type=int, default=9, help="image size")
     # parser.add_argument("--n_ctx", type=int, default=12, help="zero shot")

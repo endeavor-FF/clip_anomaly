@@ -33,10 +33,10 @@ if __name__ == "__main__":
         "--train_data_path",
         type=str,
         default="./data/visa",
-        help="train dataset path",
+        help="train train_dataset path",
     )
     parser.add_argument("--image_size", type=int, default=518, help="image size")
 
     parser.add_argument(
-        "--dataset", type=str, default="visa", help="train dataset name"
+        "--train_dataset", type=str, default="visa", help="train train_dataset name"
     )

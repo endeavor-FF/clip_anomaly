@@ -120,8 +120,8 @@ def main(args):
     for k, v in metrics.items():
         logger.info(f"{kwargs['class_name']}======={k}: {v:.2f}")
 
-    save_metric(metrics, dataset_classes[kwargs['dataset']], kwargs['class_name'],
-                kwargs['dataset'], csv_path)
+    save_metric(metrics, dataset_classes[kwargs['train_dataset']], kwargs['class_name'],
+                kwargs['train_dataset'], csv_path)
 
 
 def str2bool(v):
@@ -130,7 +130,7 @@ def str2bool(v):
 
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection')
-    parser.add_argument('--dataset', type=str, default='visa', choices=['mvtec', 'visa'])
+    parser.add_argument('--train_dataset', type=str, default='visa', choices=['mvtec', 'visa'])
     parser.add_argument('--class-name', type=str, default='candle')
 
     parser.add_argument('--img-resize', type=int, default=240)

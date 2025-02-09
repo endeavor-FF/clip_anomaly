@@ -69,8 +69,8 @@ class metaSolver(object):
 
 
 if __name__ == '__main__':
-    # runner = metaSolver(root="/gemini/code/clip_anomaly/self-related-work/VCP/dataset/new_visa",
-    #                     meta_path="/gemini/code/clip_anomaly/self-related-work/VCP/dataset/mvisa/data/meta_visa.json",
+    # runner = metaSolver(root="/gemini/code/clip_anomaly/self-related-work/VCP/train_dataset/new_visa",
+    #                     meta_path="/gemini/code/clip_anomaly/self-related-work/VCP/train_dataset/mvisa/data/meta_visa.json",
     #                     datasets="visa")  # new_anomaly_set
     # runner.run()
 

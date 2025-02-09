@@ -359,8 +359,8 @@ def train(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("VCP_CLIP", add_help=True)
     # path
-    parser.add_argument("--train_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="train dataset path")
-    parser.add_argument("--val_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="val dataset path")
+    parser.add_argument("--train_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="train train_dataset path")
+    parser.add_argument("--val_data_path", type=str, default="/root/autodl-tmp/Mvtec", help="val train_dataset path")
     parser.add_argument("--save_path", type=str, default='./my_exps/train_visa', help='path to save results')
     parser.add_argument("--config_path", type=str, default='./model/model_configs/ViT-L-14-336.json',
                         help="model configs")
@@ -369,7 +369,7 @@ if __name__ == '__main__':
     parser.add_argument("--resume_checkpoint_path", type=str, default=None, help="resume_checkpoint_path")
 
     # model
-    parser.add_argument("--dataset", type=str, default='mvtec', help="train dataset name, mvtec, visa, or other")
+    parser.add_argument("--train_dataset", type=str, default='mvtec', help="train train_dataset name, mvtec, visa, or other")
     parser.add_argument("--model", type=str, default="ViT-L-14-336", help="model used")
     parser.add_argument("--pretrained", type=str, default="openai", help="pretrained weight used")
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")

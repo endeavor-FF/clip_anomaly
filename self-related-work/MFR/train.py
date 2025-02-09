@@ -91,7 +91,7 @@ def train(args):
     save_path = args.save_path
     if not os.path.exists(save_path):
         os.makedirs(save_path)
-    log_path = os.path.join(save_path, "result.txt")
+
     features_list = args.features_list
     with open(args.config_path, 'r') as f:
         model_configs = json.load(f)
@@ -203,7 +203,7 @@ def train(args):
                                                                    product_list=Product_groups[group_id]["post"],
                                                                    batchsize=args.batch_size, shuf=True)
 
-        # Select the validation set based on the auxiliary training dataset to evaluate the model's zero-shot anomaly segmentation performance during the training process.
+        # Select the validation set based on the auxiliary training train_dataset to evaluate the model's zero-shot anomaly segmentation performance during the training process.
         if args.dataset == "mvtec":
             val_product_list = ["chewinggum", "cashew", "pipe_fryum", "capsules", "candle"]
             val_post_dataloader, val_obj_list_post = Make_dataset_val.mask_dataset(name="visa",
@@ -268,7 +268,7 @@ def train(args):
                         anomaly_map_new = F.interpolate(anomaly_map_new.permute(0, 2, 1).view(B, 2, H, H),
                                                         size=image_size, mode='bilinear', align_corners=True)
 
-                        anomaly_map_new = torch.softmax(anomaly_map_new, dim=1)
+                        anomaly_map_new = torch.softmax(anomaly_map_new, dim=1)  # (b,2,H,H)
                         anomaly_maps_new.append(anomaly_map_new)
 
                     patch_tokens_linear = trainable_layer(patch_tokens)
@@ -310,8 +310,8 @@ def train(args):
                 # for num in range(len(anomaly_maps_new_repair)):
                 #     loss_repair += loss_focal(anomaly_maps_new_repair[num], gt_repair)
                 #     loss_repair += loss_dice(anomaly_maps_new_repair[num][:, 1, :, :], gt_repair)
-                    # mean += anomaly_maps_new_repair[num].mean().item()
-                    # std += anomaly_map_new_repair[num].std().item()
+                # mean += anomaly_maps_new_repair[num].mean().item()
+                # std += anomaly_map_new_repair[num].std().item()
 
                 # print(f"Output Mean: {mean}, Output Std: {std}")
 
@@ -373,8 +373,10 @@ def train(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("VCP_CLIP", add_help=True)
     # path
-    parser.add_argument("--train_data_path", type=str, default="./dataset/mvisa/data", help="train dataset path")
-    parser.add_argument("--val_data_path", type=str, default="./dataset/mvisa/data", help="val dataset path")
+    parser.add_argument("--train_data_path", type=str, default="./train_dataset/mvisa/data",
+                        help="train train_dataset path")
+    parser.add_argument("--val_data_path", type=str, default="./train_dataset/mvisa/data",
+                        help="val train_dataset path")
     parser.add_argument("--save_path", type=str, default='./my_exps/train_visa', help='path to save results')
     parser.add_argument("--config_path", type=str, default='./ori_clip_models/model_configs/ViT-L-14-336.json',
                         help="model configs")
@@ -383,7 +385,8 @@ if __name__ == '__main__':
     parser.add_argument("--resume_checkpoint_path", type=str, default=None, help="resume_checkpoint_path")
 
     # model
-    parser.add_argument("--dataset", type=str, default='visa', help="train dataset name, mvtec, visa, or other")
+    parser.add_argument("--train_dataset", type=str, default='visa',
+                        help="train train_dataset name, mvtec, visa, or other")
     parser.add_argument("--model", type=str, default="ViT-L-14-336", help="model used")
     parser.add_argument("--pretrained", type=str, default="openai", help="pretrained weight used")
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")

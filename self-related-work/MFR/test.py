@@ -113,7 +113,7 @@ def test(args):
     Zero_try.load_state_dict(checkpoint["Zero_try"], strict=False)
     _load_stages(model, checkpoint, "prompt")
 
-    # dataset
+    # train_dataset
     transform = transforms.Compose([
         transforms.Resize((img_size, img_size)),
         transforms.CenterCrop(img_size),
@@ -390,7 +390,7 @@ def move(path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("VCP-CLIP", add_help=True)
-    parser.add_argument("--data_path", type=str, default="./dataset/mvisa/data", help="path to test dataset")
+    parser.add_argument("--data_path", type=str, default="./train_dataset/mvisa/data", help="path to test train_dataset")
     parser.add_argument("--save_path", type=str, default='./results/ceshi/zero_shot', help='path to save results')
     parser.add_argument("--checkpoint_path", type=str, default='./vcp_weight/train_visa/train_visa.pth',
                         help='weight path of VCP')
@@ -400,7 +400,7 @@ if __name__ == '__main__':
                         help="weight path of CLIP model")
     # model
 
-    parser.add_argument("--dataset", type=str, default='mvtec', help="testing dataset name, mvtec, visa, or other")
+    parser.add_argument("--train_dataset", type=str, default='mvtec', help="testing train_dataset name, mvtec, visa, or other")
     parser.add_argument("--model", type=str, default="ViT-L-14-336", help="model used")
     parser.add_argument("--pretrained", type=str, default="openai", help="")
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")

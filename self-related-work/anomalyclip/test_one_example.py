@@ -102,7 +102,7 @@ def test(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("AnomalyCLIP", add_help=True)
     # paths
-    parser.add_argument("--image_path", type=str, default="/root/autodl-tmp/Mvtec", help="path to test dataset")
+    parser.add_argument("--image_path", type=str, default="/root/autodl-tmp/Mvtec", help="path to test train_dataset")
     parser.add_argument("--checkpoint_path", type=str, default='./checkpoints/9_12_4_multiscale/epoch_10.pth', help='path to checkpoint')
     # model
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")
