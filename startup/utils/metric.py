@@ -55,8 +55,8 @@ def pixel_level_metrics(results, metric):
     gt = results['imgs_masks']
     # gt = np.array([tensor.squeeze(dim=1).numpy() for tensor in gt], dtype=object)
     gt = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
-    pr = results['anomaly_maps']
-    print(f'pr:{pr.shape}')#pr:torch.Size([117, 518, 518])
+    pr = results['anomaly_maps'][:, 0, :, :].squeeze(dim=1)  # (200,2,518,518)
+    print(f'pr:{pr.shape}')  # pr:torch.Size([117, 518, 518])
     print(f'gt:{gt.shape}')
     pr = np.array(pr)
     if metric == 'pixel-auroc':
