@@ -156,6 +156,7 @@ def train(args):
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
 
             loss_sum = 0
+            print(f"text_probs:{text_probs.shape},label:{label}")
             image_loss = F.cross_entropy(text_probs.squeeze(), label.long().cuda())
 
             image_loss_list.append(image_loss.item())
