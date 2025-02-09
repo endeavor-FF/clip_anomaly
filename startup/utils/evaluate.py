@@ -10,7 +10,7 @@ import torch
 import numpy as np
 from loguru import logger
 from startup.utils import image_level_metrics, pixel_level_metrics
-import tabulate
+from tabulate import tabulate
 import time
 from collections import defaultdict
 from scipy.ndimage import gaussian_filter
