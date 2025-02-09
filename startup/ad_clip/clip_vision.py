@@ -62,7 +62,6 @@ class PromptLearner(nn.Module):
         super().__init__()
         self.dtype = clip_model.dtype
         self.clip_model_token_embedding = clip_model.token_embedding
-        self.clip_model.eval()
 
         self.meta_net = nn.Sequential(OrderedDict([("linear1", nn.Linear(vis_dim, vis_dim // 16)),
                                                    ("relu", nn.ReLU(inplace=True)),
