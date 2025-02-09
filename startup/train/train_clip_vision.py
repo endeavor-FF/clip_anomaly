@@ -129,7 +129,7 @@ def train(args):
                                    mode='test')
     elif val_datasets_name == 'visa':
         val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                  mode='test', product_list=['candle'])  #
+                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
     else:
         val_dataset = None
 
