@@ -20,7 +20,12 @@ def evaluate(val_dataloader, model, device):
     model.eval()
     start_time = time.time()
     content = ''
-    results = defaultdict(lambda: defaultdict(list))
+    results = defaultdict(lambda: {
+        'imgs_masks': [],
+        'gt_sp': [],
+        'pr_sp': [],
+        'anomaly_maps': []
+    })
     for idx, items in enumerate(val_dataloader):
         img = items['img']
         gt = items['img_mask']
@@ -41,6 +46,7 @@ def evaluate(val_dataloader, model, device):
             scores_map = scores_map_lst
 
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        print(img_name)
         results[img_name]['imgs_masks'].append(gt)
         results[img_name]['gt_sp'].extend(label.detach().cpu())
         results[img_name]['pr_sp'].extend(class_map)  # 图片级
