@@ -52,8 +52,6 @@ def evaluate(val_dataloader, model, device):
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
         results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
-        if idx == 100:
-            break
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
