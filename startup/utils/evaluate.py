@@ -27,8 +27,8 @@ def evaluate(val_dataloader, model, device):
         img_name = items['cls_name']
         label = items['anomaly']
         img = img.to(device)
-        if model.precision == 'fp16':
-            img = img.half()
+        # if model.precision == 'fp16':
+        #     img = img.half()
         scores_map_lst, class_map = model(img, img_name)
 
         if isinstance(scores_map_lst, list):
