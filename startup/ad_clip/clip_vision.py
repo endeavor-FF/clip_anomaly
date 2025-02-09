@@ -61,7 +61,7 @@ class PromptLearner(nn.Module):
     def __init__(self, vis_dim, ctx_dim, clip_model, n_ctx, tnz):
         super().__init__()
         self.dtype = clip_model.dtype
-        self.clip_model = clip_model
+        self.clip_model_token_embedding = clip_model.token_embedding
         self.clip_model.eval()
 
         self.meta_net = nn.Sequential(OrderedDict([("linear1", nn.Linear(vis_dim, vis_dim // 16)),
@@ -109,8 +109,8 @@ class PromptLearner(nn.Module):
             firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
             first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
             with torch.no_grad():
-                embedding_normal = self.clip_model.token_embedding(firts_prompts_normal_tokens).type(self.dtype)
-                embedding_abnormal = self.clip_model.token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
+                embedding_normal = self.clip_model_token_embedding(firts_prompts_normal_tokens).type(self.dtype)
+                embedding_abnormal = self.clip_model_token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
             normal_token_prefix = embedding_normal[:, :1, :]  # sos
             normal_token_suffix = embedding_normal[:, 1 + self.n_ctx:, :]  # init,eos
             abnormal_token_prefix = embedding_abnormal[:, :1, :]
