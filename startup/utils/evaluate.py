@@ -20,12 +20,7 @@ def evaluate(val_dataloader, model, device):
     model.eval()
     start_time = time.time()
     content = ''
-    results = defaultdict(lambda: {
-        'imgs_masks': [],
-        'gt_sp': [],
-        'pr_sp': [],
-        'anomaly_maps': []
-    })
+    results = defaultdict(lambda: defaultdict(list))
     for idx, items in enumerate(val_dataloader):
         img = items['img']
         gt = items['img_mask']
@@ -46,13 +41,13 @@ def evaluate(val_dataloader, model, device):
             scores_map = scores_map_lst
 
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        print(img_name)
-        results[img_name]['imgs_masks'].append(gt)
-        results[img_name]['gt_sp'].extend(label.detach().cpu())
-        results[img_name]['pr_sp'].extend(class_map)  # 图片级
+        # print(img_name)
+        results[img_name[0]]['imgs_masks'].append(gt)
+        results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
+        results[img_name[0]]['pr_sp'].extend(class_map)  # 图片级
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
-        results[img_name]['anomaly_maps'].append(scores_map)  # 像素级
+        results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
