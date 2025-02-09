@@ -166,8 +166,9 @@ def train(args):
             for num in range(len(anomaly_map_list)):
                 loss_sum += loss_focal(anomaly_map_list[num], gt)
                 loss_sum += loss_dice(anomaly_map_list[num][:, 0, :, :], gt)
-            loss_list.append(loss_sum)
+
             loss_sum += image_loss
+            loss_list.append(loss_sum)
             optimizer.zero_grad()
             loss_sum.backward()
             optimizer.step()
@@ -188,7 +189,7 @@ def train(args):
         # # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} img_loss:{np.mean([i.detach().cpu() for i in image_loss_list])}')
+            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} img_loss:{np.mean([i for i in image_loss_list])}')
         '''
         
         '''
