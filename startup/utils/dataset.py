@@ -19,7 +19,7 @@ import torchvision.transforms as transforms
 
 
 class MVTecDataset(data.Dataset):
-    def __init__(self, root, transform, target_transform, aug_rate, mode='train', train_mode='zero', aug=True,
+    def __init__(self, root, transform, target_transform, aug_rate=0, mode='train', train_mode='zero', aug=True,
                  dataset="mvtec", product_list=None):
         self.root = root
         self.transform = transform
@@ -125,16 +125,17 @@ class MVTecDataset(data.Dataset):
         data = self.data_all[index]
         img_path, mask_path, cls_name, specie_name, anomaly = data['img_path'], data['mask_path'], data['cls_name'], \
             data['specie_name'], data['anomaly']
-        random_number = random.random()
-        if random_number < self.aug_rate and self.mode == "train":
-            img, img_mask = self.combine_img(cls_name)
+        # random_number = random.random()
+        # if random_number < self.aug_rate and self.mode == "train":
+        #     img, img_mask = self.combine_img(cls_name)
+        # else:
+        img = Image.open(os.path.join(self.root, img_path))
+        if anomaly == 0:
+            img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode='L')
         else:
-            img = Image.open(os.path.join(self.root, img_path))
-            if anomaly == 0:
-                img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode='L')
-            else:
-                img_mask = np.array(Image.open(os.path.join(self.root, mask_path)).convert('L')) > 0
-                img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode='L')
+            img_mask = np.array(Image.open(os.path.join(self.root, mask_path)).convert('L')) > 0
+            img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode='L')
+
         # transforms
         # if self.mode == "train" and self.aug == True:
         #     img_mask = np.array(img_mask)
