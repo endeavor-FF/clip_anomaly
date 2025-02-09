@@ -216,6 +216,7 @@ class CLIPVision(nn.Module):
         with torch.no_grad():
             image_features, patch_tokens = self.clip_model.encode_image(x, self.args.features_list)
             image_features / image_features.norm(dim=-1, keepdim=True)
+        print(f'{image_features.shape}_{class_labels}')
         token_normal, embedding_normals, token_abnormal, embedding_abnormals = self.prompt_learner(image_features,
                                                                                                    class_labels)
         with torch.no_grad():
