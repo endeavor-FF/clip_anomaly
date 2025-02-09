@@ -206,7 +206,7 @@ class CLIPVision(nn.Module):
         self.device = device
         self.text_transformer = TextEncoder(self.clip_model)
         self.text_transformer.eval()
-        self.prompt_learner = PromptLearner(1024, 768, self.clip_model, 7, self.tokenizer)
+        self.prompt_learner = PromptLearner(768, 768, self.clip_model, 7, self.tokenizer)
         self.dtype = self.clip_model.dtype
 
     def get_transform(self):
@@ -216,9 +216,11 @@ class CLIPVision(nn.Module):
         with torch.no_grad():
             image_features, patch_tokens = self.clip_model.encode_image(x, self.args.features_list)
             image_features / image_features.norm(dim=-1, keepdim=True)
-        print(f'{image_features.shape}_{class_labels}')
-        token_normal, embedding_normals, token_abnormal, embedding_abnormals = self.prompt_learner(image_features,
-                                                                                                   class_labels)
+        # print(f'{image_features.shape}_{class_labels}')
+        # cls
+        token_normal, embedding_normals, token_abnormal, embedding_abnormals = self.prompt_learner(
+            image_features[:, 0, :].squeeze(dim=1),
+            class_labels)
         with torch.no_grad():
             text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
             text_features / text_features.norm(dim=-1, keepdim=True)
