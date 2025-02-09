@@ -222,9 +222,8 @@ class CLIPVision(nn.Module):
         token_normal, embedding_normals, token_abnormal, embedding_abnormals = self.prompt_learner(
             image_features[:, 0, :].squeeze(dim=1),
             class_labels)
-        with torch.no_grad():
-            text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
-            text_features / text_features.norm(dim=-1, keepdim=True)
+        text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
+        text_features / text_features.norm(dim=-1, keepdim=True)
 
         text_probs = image_features @ text_features.permute(0, 2, 1)
         text_probs = (text_probs / 0.07).softmax(-1)
