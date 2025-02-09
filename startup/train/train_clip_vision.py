@@ -183,7 +183,8 @@ def train(args):
             logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
         # ---------------------------- End evaluation ----------------------------------------#
 
-        logger.info(f'epoch_{epoch}#### loss:{np.mean(loss_list)}  img_loss:{np.mean(image_loss_list)}')
+        logger.info(
+            f'epoch_{epoch}#### loss:{np.mean(loss_list.cpu().numpy())}  img_loss:{np.mean(image_loss_list.cpu().numpy())}')
 
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new,

@@ -31,10 +31,6 @@ def evaluate(val_dataloader, model, device):
         label = items['anomaly']
         img = img.to(device)
         idx += 1
-        if p == '':
-            p = img_name[0]
-        if p != img_name[0]:
-            break
         # if model.precision == 'fp16':
         #     img = img.half()
         print(img.shape, img_name)
