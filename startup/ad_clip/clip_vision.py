@@ -58,10 +58,9 @@ template_level_prompts = [
 
 
 class PromptLearner(nn.Module):
-    def __init__(self, vis_dim, ctx_dim, clip_model, n_ctx, tnz):
+    def __init__(self, vis_dim, ctx_dim, dtype, n_ctx):
         super().__init__()
-        self.dtype = clip_model.dtype
-        self.clip_model_token_embedding = clip_model.token_embedding
+        self.dtype = dtype
 
         self.meta_net = nn.Sequential(OrderedDict([("linear1", nn.Linear(vis_dim, vis_dim // 16)),
                                                    ("relu", nn.ReLU(inplace=True)),
@@ -81,91 +80,90 @@ class PromptLearner(nn.Module):
         print(f'Initial context: "{self.prompt_prefix}"')
         print(f"Number of context words (tokens): {n_ctx}")
         self.ctx = nn.Parameter(ctx_vectors)
-        self.tokenizer = tnz
 
-    def forward(self, vision_features, class_object_lst):
-        device = vision_features.device
-        # vision_features (bs,vision_dim)
-        # return (bs,2,ctx_dim)\
-        ctx = self.ctx  # (n_ctx,ctx_dim)
-        bias_vision = self.meta_net(vision_features)  # (batch,ctx_dim)
-        bias_vision = bias_vision.unsqueeze(1)  # (batch,1,ctx_dim)
-        ctx = ctx.unsqueeze(0)  # (1,n_ctx,ctx_dim)
+    # def forward(self, vision_features, class_object_lst):
+    #     device = vision_features.device
+    #     # vision_features (bs,vision_dim)
+    #     # return (bs,2,ctx_dim)\
+    #     ctx = self.ctx  # (n_ctx,ctx_dim)
+    #     bias_vision = self.meta_net(vision_features)  # (batch,ctx_dim)
+    #     bias_vision = bias_vision.unsqueeze(1)  # (batch,1,ctx_dim)
+    #     ctx = ctx.unsqueeze(0)  # (1,n_ctx,ctx_dim)
+    #
+    #     bs, _, ctx_dim = bias_vision.shape
+    #     _, n_ctx, _ = ctx.shape
+    #
+    #     # (1,n_ctx,ctx_dim) + (batch,1,ctx_dim) 视觉信息在每个token上加上偏置
+    #     ctx = ctx.expand(bs, -1, -1)  # (bs,n_ctx,ctx_dim)
+    #     bias_vision = bias_vision.expand(bs, n_ctx, -1)  # (bs, n_ctx, ctx_dim)
+    #     ctx_shifted = ctx + bias_vision
+    #     token_normal = []
+    #     token_abnormal = []
+    #     embedding_normals = []
+    #     embedding_abnormals = []
+    #     for idx, object in enumerate(class_object_lst):
+    #         first_prompts_normal, first_prompts_abnormal = self.text_pooling(object, self.prompt_prefix)
+    #         firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
+    #         first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
+    #         with torch.no_grad():
+    #             embedding_normal = self.clip_model_token_embedding(firts_prompts_normal_tokens).type(self.dtype)
+    #             embedding_abnormal = self.clip_model_token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
+    #         normal_token_prefix = embedding_normal[:, :1, :]  # sos
+    #         normal_token_suffix = embedding_normal[:, 1 + self.n_ctx:, :]  # init,eos
+    #         abnormal_token_prefix = embedding_abnormal[:, :1, :]
+    #         abnormal_token_suffix = embedding_abnormal[:, 1 + self.n_ctx:, :]
+    #         normal_bs = normal_token_prefix.shape[0]
+    #         abnormal_bs = abnormal_token_prefix.shape[0]
+    #         prompts = []
+    #         ctx_shifted_i_normal = ctx_shifted[idx, :, :].expand(normal_bs, -1, -1)  # (n_ctx,ctx_dim)
+    #         ctx_shifted_i_abnormal = ctx_shifted[idx, :, :].expand(abnormal_bs, -1, -1)  # (n_ctx,ctx_dim)
+    #         pts_normal = self.construct_prompts(ctx_shifted_i_normal, normal_token_prefix, normal_token_suffix)
+    #         pts_abnormal = self.construct_prompts(ctx_shifted_i_abnormal, abnormal_token_prefix,
+    #                                               abnormal_token_suffix)
+    #         # pts_normal (normal_bs,n,ctx_dim)
+    #         token_normal.append(firts_prompts_normal_tokens)
+    #         token_abnormal.append(first_prompts_abnormal_tokens)
+    #         embedding_normals.append(pts_normal)
+    #         embedding_abnormals.append(pts_abnormal)
+    #
+    #     return token_normal, embedding_normals, token_abnormal, embedding_abnormals  # (class,normal_bs,n,ctx_dim)
 
-        bs, _, ctx_dim = bias_vision.shape
-        _, n_ctx, _ = ctx.shape
-
-        # (1,n_ctx,ctx_dim) + (batch,1,ctx_dim) 视觉信息在每个token上加上偏置
-        ctx = ctx.expand(bs, -1, -1)  # (bs,n_ctx,ctx_dim)
-        bias_vision = bias_vision.expand(bs, n_ctx, -1)  # (bs, n_ctx, ctx_dim)
-        ctx_shifted = ctx + bias_vision
-        token_normal = []
-        token_abnormal = []
-        embedding_normals = []
-        embedding_abnormals = []
-        for idx, object in enumerate(class_object_lst):
-            first_prompts_normal, first_prompts_abnormal = self.text_pooling(object, self.prompt_prefix)
-            firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
-            first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
-            with torch.no_grad():
-                embedding_normal = self.clip_model_token_embedding(firts_prompts_normal_tokens).type(self.dtype)
-                embedding_abnormal = self.clip_model_token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
-            normal_token_prefix = embedding_normal[:, :1, :]  # sos
-            normal_token_suffix = embedding_normal[:, 1 + self.n_ctx:, :]  # init,eos
-            abnormal_token_prefix = embedding_abnormal[:, :1, :]
-            abnormal_token_suffix = embedding_abnormal[:, 1 + self.n_ctx:, :]
-            normal_bs = normal_token_prefix.shape[0]
-            abnormal_bs = abnormal_token_prefix.shape[0]
-            prompts = []
-            ctx_shifted_i_normal = ctx_shifted[idx, :, :].expand(normal_bs, -1, -1)  # (n_ctx,ctx_dim)
-            ctx_shifted_i_abnormal = ctx_shifted[idx, :, :].expand(abnormal_bs, -1, -1)  # (n_ctx,ctx_dim)
-            pts_normal = self.construct_prompts(ctx_shifted_i_normal, normal_token_prefix, normal_token_suffix)
-            pts_abnormal = self.construct_prompts(ctx_shifted_i_abnormal, abnormal_token_prefix,
-                                                  abnormal_token_suffix)
-            # pts_normal (normal_bs,n,ctx_dim)
-            token_normal.append(firts_prompts_normal_tokens)
-            token_abnormal.append(first_prompts_abnormal_tokens)
-            embedding_normals.append(pts_normal)
-            embedding_abnormals.append(pts_abnormal)
-
-        return token_normal, embedding_normals, token_abnormal, embedding_abnormals  # (class,normal_bs,n,ctx_dim)
-
-    def text_pooling(self, category, init_prompts):
-
-        normal_phrases = []
-        abnormal_phrases = []
-        for template_prompt in template_level_prompts:
-            # normal prompts
-            for normal_prompt in state_level_normal_prompts:
-                phrase = template_prompt.format(normal_prompt.format(category))
-                normal_phrases += [init_prompts + ' ' + phrase + '.']
-
-            # abnormal prompts
-            for abnormal_prompt in state_level_abnormal_prompts:
-                phrase = template_prompt.format(abnormal_prompt.format(category))
-                abnormal_phrases += [init_prompts + ' ' + phrase + '.']
-        return normal_phrases, abnormal_phrases
-
-    def construct_prompts(self, ctx, prefix, suffix, label=None):
-        # dim0 is either batch_size (during training) or n_cls (during testing)
-        # ctx: context tokens, with shape of (dim0, n_ctx, ctx_dim)
-        # prefix: the sos token, with shape of (n_cls, 1, ctx_dim)
-        # suffix: remaining tokens, with shape of (n_cls, *, ctx_dim)
-
-        if label is not None:
-            prefix = prefix[label]
-            suffix = suffix[label]
-
-        prompts = torch.cat(
-            [
-                prefix,  # (dim0, 1, dim)
-                ctx,  # (dim0, n_ctx, dim)
-                suffix,  # (dim0, *, dim)
-            ],
-            dim=1,
-        )
-
-        return prompts
+    # def text_pooling(self, category, init_prompts):
+    #
+    #     normal_phrases = []
+    #     abnormal_phrases = []
+    #     for template_prompt in template_level_prompts:
+    #         # normal prompts
+    #         for normal_prompt in state_level_normal_prompts:
+    #             phrase = template_prompt.format(normal_prompt.format(category))
+    #             normal_phrases += [init_prompts + ' ' + phrase + '.']
+    #
+    #         # abnormal prompts
+    #         for abnormal_prompt in state_level_abnormal_prompts:
+    #             phrase = template_prompt.format(abnormal_prompt.format(category))
+    #             abnormal_phrases += [init_prompts + ' ' + phrase + '.']
+    #     return normal_phrases, abnormal_phrases
+    #
+    # def construct_prompts(self, ctx, prefix, suffix, label=None):
+    #     # dim0 is either batch_size (during training) or n_cls (during testing)
+    #     # ctx: context tokens, with shape of (dim0, n_ctx, ctx_dim)
+    #     # prefix: the sos token, with shape of (n_cls, 1, ctx_dim)
+    #     # suffix: remaining tokens, with shape of (n_cls, *, ctx_dim)
+    #
+    #     if label is not None:
+    #         prefix = prefix[label]
+    #         suffix = suffix[label]
+    #
+    #     prompts = torch.cat(
+    #         [
+    #             prefix,  # (dim0, 1, dim)
+    #             ctx,  # (dim0, n_ctx, dim)
+    #             suffix,  # (dim0, *, dim)
+    #         ],
+    #         dim=1,
+    #     )
+    #
+    #     return prompts
 
 
 class TextEncoder(nn.Module):
@@ -206,11 +204,48 @@ class CLIPVision(nn.Module):
         self.device = device
         self.text_transformer = TextEncoder(self.clip_model)
         self.text_transformer.eval()
-        self.prompt_learner = PromptLearner(768, 768, self.clip_model, 7, self.tokenizer)
+        self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
+
+    def text_pooling(self, category, init_prompts):
+
+        normal_phrases = []
+        abnormal_phrases = []
+        for template_prompt in template_level_prompts:
+            # normal prompts
+            for normal_prompt in state_level_normal_prompts:
+                phrase = template_prompt.format(normal_prompt.format(category))
+                normal_phrases += [init_prompts + ' ' + phrase + '.']
+
+            # abnormal prompts
+            for abnormal_prompt in state_level_abnormal_prompts:
+                phrase = template_prompt.format(abnormal_prompt.format(category))
+                abnormal_phrases += [init_prompts + ' ' + phrase + '.']
+        return normal_phrases, abnormal_phrases
+
+    def construct_prompts(self, ctx, prefix, suffix, label=None):
+        # dim0 is either batch_size (during training) or n_cls (during testing)
+        # ctx: context tokens, with shape of (dim0, n_ctx, ctx_dim)
+        # prefix: the sos token, with shape of (n_cls, 1, ctx_dim)
+        # suffix: remaining tokens, with shape of (n_cls, *, ctx_dim)
+
+        if label is not None:
+            prefix = prefix[label]
+            suffix = suffix[label]
+
+        prompts = torch.cat(
+            [
+                prefix,  # (dim0, 1, dim)
+                ctx,  # (dim0, n_ctx, dim)
+                suffix,  # (dim0, *, dim)
+            ],
+            dim=1,
+        )
+
+        return prompts
 
     def forward(self, x, class_labels):
         with torch.no_grad():
@@ -218,9 +253,50 @@ class CLIPVision(nn.Module):
             image_features / image_features.norm(dim=-1, keepdim=True)
         # print(f'{image_features.shape}_{class_labels}')
         # cls
-        token_normal, embedding_normals, token_abnormal, embedding_abnormals = self.prompt_learner(
-            image_features[:, 0, :].squeeze(dim=1),
-            class_labels)
+        vision_features = image_features[:, 0, :].squeeze(dim=1)
+        device = vision_features.device
+        # vision_features (bs,vision_dim)
+        # return (bs,2,ctx_dim)\
+        ctx = self.prompt_learner.ctx  # (n_ctx,ctx_dim)
+        bias_vision = self.prompt_learner.meta_net(vision_features)  # (batch,ctx_dim)
+        bias_vision = bias_vision.unsqueeze(1)  # (batch,1,ctx_dim)
+        ctx = ctx.unsqueeze(0)  # (1,n_ctx,ctx_dim)
+
+        bs, _, ctx_dim = bias_vision.shape
+        _, n_ctx, _ = ctx.shape
+
+        # (1,n_ctx,ctx_dim) + (batch,1,ctx_dim) 视觉信息在每个token上加上偏置
+        ctx = ctx.expand(bs, -1, -1)  # (bs,n_ctx,ctx_dim)
+        bias_vision = bias_vision.expand(bs, n_ctx, -1)  # (bs, n_ctx, ctx_dim)
+        ctx_shifted = ctx + bias_vision
+        token_normal = []
+        token_abnormal = []
+        embedding_normals = []
+        embedding_abnormals = []
+        for idx, object in enumerate(class_labels):
+            first_prompts_normal, first_prompts_abnormal = self.text_pooling(object, self.prompt_learner.prompt_prefix)
+            firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
+            first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
+            with torch.no_grad():
+                embedding_normal = self.clip_model.token_embedding(firts_prompts_normal_tokens).type(self.dtype)
+                embedding_abnormal = self.clip_model.token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
+            normal_token_prefix = embedding_normal[:, :1, :]  # sos
+            normal_token_suffix = embedding_normal[:, 1 + self.prompt_learner.n_ctx:, :]  # init,eos
+            abnormal_token_prefix = embedding_abnormal[:, :1, :]
+            abnormal_token_suffix = embedding_abnormal[:, 1 + self.prompt_learner.n_ctx:, :]
+            normal_bs = normal_token_prefix.shape[0]
+            abnormal_bs = abnormal_token_prefix.shape[0]
+            prompts = []
+            ctx_shifted_i_normal = ctx_shifted[idx, :, :].expand(normal_bs, -1, -1)  # (n_ctx,ctx_dim)
+            ctx_shifted_i_abnormal = ctx_shifted[idx, :, :].expand(abnormal_bs, -1, -1)  # (n_ctx,ctx_dim)
+            pts_normal = self.construct_prompts(ctx_shifted_i_normal, normal_token_prefix, normal_token_suffix)
+            pts_abnormal = self.construct_prompts(ctx_shifted_i_abnormal, abnormal_token_prefix,
+                                                  abnormal_token_suffix)
+            # pts_normal (normal_bs,n,ctx_dim)
+            token_normal.append(firts_prompts_normal_tokens)
+            token_abnormal.append(first_prompts_abnormal_tokens)
+            embedding_normals.append(pts_normal)
+            embedding_abnormals.append(pts_abnormal)
         text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
         text_features / text_features.norm(dim=-1, keepdim=True)
 
