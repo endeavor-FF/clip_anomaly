@@ -56,8 +56,8 @@ def pixel_level_metrics(results, metric):
     # gt = np.array([tensor.squeeze(dim=1).numpy() for tensor in gt], dtype=object)
     gt = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
     pr = results['anomaly_maps']
-    # print(f'pr:{pr.shape}')#pr:torch.Size([117, 518, 518])
-    # print(f'gt:{gt.shape}')
+    print(f'pr:{pr.shape}')#pr:torch.Size([117, 518, 518])
+    print(f'gt:{gt.shape}')
     pr = np.array(pr)
     if metric == 'pixel-auroc':
         performance = roc_auc_score(gt.ravel(), pr.ravel())
