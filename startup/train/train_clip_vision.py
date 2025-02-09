@@ -137,6 +137,7 @@ def train(args):
 
     loss_focal = FocalLoss()
     loss_dice = BinaryDiceLoss()
+    print(model)
 
     for epoch in range(epochs):
         epoch += 1
