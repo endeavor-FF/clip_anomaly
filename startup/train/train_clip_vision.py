@@ -142,40 +142,40 @@ def train(args):
 
     for epoch in range(epochs):
         epoch += 1
-        # loss_list = []
-        # image_loss_list = []
-        # idx = 0
-        #
-        # train_tqdm = tqdm(train_dataloader)
-        # for items in train_tqdm:
-        #     idx += 1
-        #     image = items['img'].to(device)
-        #     class_name = items['cls_name']
-        #     label = items['anomaly']
-        #     anomaly_map_list, text_probs = model(image, class_name)
-        #
-        #     gt = items['img_mask'].squeeze().to(device)
-        #     gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-        #
-        #     loss_sum = 0
-        #     # print(f"text_probs:{text_probs},label:{label}")
-        #     # print(f"")
-        #     image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
-        #
-        #     image_loss_list.append(image_loss.item())
-        #     for num in range(len(anomaly_map_list)):
-        #         loss_sum += loss_focal(anomaly_map_list[num], gt)
-        #         loss_sum += loss_dice(anomaly_map_list[num][:, 0, :, :], gt)
-        #     loss_list.append(loss_sum)
-        #     loss_sum += image_loss
-        #     optimizer.zero_grad()
-        #     loss_sum.backward()
-        #     optimizer.step()
-        #     torch.cuda.empty_cache()
-        #
-        #     print(f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}')
-        #     del loss_sum, text_probs, image_loss
-        #     torch.cuda.empty_cache()
+        loss_list = []
+        image_loss_list = []
+        idx = 0
+
+        train_tqdm = tqdm(train_dataloader)
+        for items in train_tqdm:
+            idx += 1
+            image = items['img'].to(device)
+            class_name = items['cls_name']
+            label = items['anomaly']
+            anomaly_map_list, text_probs = model(image, class_name)
+
+            gt = items['img_mask'].squeeze().to(device)
+            gt[gt > 0.5], gt[gt < 0.5] = 1, 0
+
+            loss_sum = 0
+            # print(f"text_probs:{text_probs},label:{label}")
+            # print(f"")
+            image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
+
+            image_loss_list.append(image_loss.item())
+            for num in range(len(anomaly_map_list)):
+                loss_sum += loss_focal(anomaly_map_list[num], gt)
+                loss_sum += loss_dice(anomaly_map_list[num][:, 0, :, :], gt)
+            loss_list.append(loss_sum)
+            loss_sum += image_loss
+            optimizer.zero_grad()
+            loss_sum.backward()
+            optimizer.step()
+            torch.cuda.empty_cache()
+
+            print(f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}')
+            del loss_sum, text_probs, image_loss
+            torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
         if epoch == 1 or epoch % 3 == 0:
             pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
