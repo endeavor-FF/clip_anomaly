@@ -14,12 +14,15 @@ import torch
 state_level_normal_prompts = [
     '{}',
     'flawless {}',
-    'perfect {}',
-    'unblemished {}',
-    '{} without flaw',
+
     '{} without defect',
     '{} without damage'
 ]
+'''
+    'perfect {}',
+    'unblemished {}',
+    '{} without flaw',
+'''
 
 state_level_abnormal_prompts = [
     'damaged {}',
