@@ -83,7 +83,7 @@ def evaluate(val_dataloader, model, device):
         table.append(str(np.round(pixel_aupro * 100, decimals=1)))
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
-        pixel_auroc_lst.append(image_auroc * 100)
+        pixel_auroc_lst.append(pixel_auroc * 100)
         pixel_aupro_lst.append(pixel_aupro * 100)
         image_ap_lst.append(image_ap * 100)
         image_auroc_lst.append(image_auroc * 100)
