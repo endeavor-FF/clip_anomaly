@@ -57,6 +57,7 @@ def get_args():
         "--device", type=str, default="cpu", help="running on cpu only!, default=False"
     )
     parser.add_argument("--image_size", type=int, default=518, help="image size")
+    parser.add_argument("--device_id", type=int, default=0, help="image size")
     parser.add_argument('--save_path', type=str, default='../train_result')  #
 
     parser.add_argument('--learning_rate', type=float, default=0.01)
