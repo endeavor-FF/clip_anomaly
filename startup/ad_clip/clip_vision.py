@@ -196,6 +196,7 @@ class CLIPVision(nn.Module):
         super().__init__()
         img_size = args.image_size
         scales = (2, 999)
+        self.args = args
         device = args.device
         self.clip_model, self.preprocess_train, self.preprocess_val = open_clip.create_model_and_transforms(
             'ViT-L-14-336', img_size=img_size, pretrained='openai', scales=scales
