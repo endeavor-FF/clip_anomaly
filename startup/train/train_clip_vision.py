@@ -158,7 +158,7 @@ def train(args):
             loss_sum = 0
             print(f"text_probs:{text_probs},label:{label}")
             # print(f"")
-            image_loss = F.cross_entropy(text_probs, label.cuda())
+            image_loss = F.binary_cross_entropy(text_probs, label.cuda())
 
             image_loss_list.append(image_loss.item())
             for num in range(len(anomaly_map_list)):
