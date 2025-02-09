@@ -23,6 +23,7 @@ def evaluate(val_dataloader, model, device):
     content = ''
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
+    p = ''
     for idx, items in enumerate(val_dataloader_tqdm):
         img = items['img']
         gt = items['img_mask']
@@ -30,6 +31,10 @@ def evaluate(val_dataloader, model, device):
         label = items['anomaly']
         img = img.to(device)
         idx += 1
+        if p == '':
+            p = img_name[0]
+        if p != img_name[0]:
+            break
         # if model.precision == 'fp16':
         #     img = img.half()
         print(img.shape, img_name)
@@ -52,6 +57,7 @@ def evaluate(val_dataloader, model, device):
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
         results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
+
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
