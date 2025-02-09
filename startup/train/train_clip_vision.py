@@ -117,7 +117,7 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train', product_list=['bottle'])
+                                     target_transform=target_trans, mode='train')
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                     mode='train')
@@ -177,16 +177,16 @@ def train(args):
             print(f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}')
             del loss_sum, text_probs, image_loss
             torch.cuda.empty_cache()
-        # # -------------------------------Start Evaluation ------------------------------------#
-        # if epoch == 1 or epoch % 3 == 0:
-        #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
-        #     try:
-        #         pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
-        #     except:
-        #         print('1')
-        #     logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
-        #     logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
-        # # ---------------------------- End evaluation ----------------------------------------#
+        # -------------------------------Start Evaluation ------------------------------------#
+        if epoch == 1 or epoch % 3 == 0:
+            content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
+            try:
+                pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+            except:
+                print('1')
+            logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
+            logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
+        # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
             f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} img_loss:{np.mean([i for i in image_loss_list])}')
