@@ -126,7 +126,7 @@ def train(args):
 
     if val_datasets_name == 'mvtec':
         val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                   mode='test')
+                                   mode='test', product_list=['bottle'])
     elif val_datasets_name == 'visa':
         val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
                                   mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
@@ -176,12 +176,16 @@ def train(args):
             print(f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}')
             del loss_sum, text_probs, image_loss
             torch.cuda.empty_cache()
-        # -------------------------------Start Evaluation ------------------------------------#
-        if epoch == 1 or epoch % 3 == 0:
-            pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
-            logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
-            logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
-        # ---------------------------- End evaluation ----------------------------------------#
+        # # -------------------------------Start Evaluation ------------------------------------#
+        # if epoch == 1 or epoch % 3 == 0:
+        #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
+        #     try:
+        #         pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+        #     except:
+        #         print('1')
+        #     logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
+        #     logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
+        # # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
             f'epoch_{epoch}#### loss:{np.mean(loss_list.cpu().numpy())}  img_loss:{np.mean(image_loss_list.cpu().numpy())}')

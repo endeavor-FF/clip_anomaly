@@ -33,7 +33,7 @@ def evaluate(val_dataloader, model, device):
         idx += 1
         # if model.precision == 'fp16':
         #     img = img.half()
-        print(img.shape, img_name)
+        # print(img.shape, img_name)
         scores_map_lst, class_map = model(img, img_name)
 
         if isinstance(scores_map_lst, list):
