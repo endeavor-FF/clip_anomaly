@@ -24,30 +24,75 @@ def image_level_metrics(results, metric):
     return performance
 
 
+# def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
+#     # ref: https://github.com/gudovskiy/cflow-ad/blob/master/train.py
+#     binary_amaps = np.zeros_like(amaps, dtype=bool)
+#     min_th, max_th = amaps.min(), amaps.max()
+#     delta = (max_th - min_th) / max_step
+#     pros, fprs, ths = [], [], []
+#     for th in np.arange(min_th, max_th, delta):
+#         binary_amaps[amaps <= th], binary_amaps[amaps > th] = 0, 1
+#         pro = []
+#         for binary_amap, mask in zip(binary_amaps, masks):
+#             for region in measure.regionprops(measure.label(mask)):
+#                 tp_pixels = binary_amap[region.coords[:, 0], region.coords[:, 1]].sum()
+#                 pro.append(tp_pixels / region.area)
+#         inverse_masks = 1 - masks
+#         fp_pixels = np.logical_and(inverse_masks, binary_amaps).sum()
+#         fpr = fp_pixels / inverse_masks.sum()
+#         pros.append(np.array(pro).mean())
+#         fprs.append(fpr)
+#         ths.append(th)
+#     pros, fprs, ths = np.array(pros), np.array(fprs), np.array(ths)
+#     idxes = fprs < expect_fpr
+#     fprs = fprs[idxes]
+#     fprs = (fprs - fprs.min()) / (fprs.max() - fprs.min())
+#     pro_auc = auc(fprs, pros[idxes])
+#     return pro_auc
+
+
 def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
-    # ref: https://github.com/gudovskiy/cflow-ad/blob/master/train.py
+    # Initialize binary anomaly maps
     binary_amaps = np.zeros_like(amaps, dtype=bool)
     min_th, max_th = amaps.min(), amaps.max()
     delta = (max_th - min_th) / max_step
     pros, fprs, ths = [], [], []
+
     for th in np.arange(min_th, max_th, delta):
-        binary_amaps[amaps <= th], binary_amaps[amaps > th] = 0, 1
+        # Update binary anomaly map based on threshold
+        binary_amaps[amaps <= th] = 0
+        binary_amaps[amaps > th] = 1
+
         pro = []
         for binary_amap, mask in zip(binary_amaps, masks):
             for region in measure.regionprops(measure.label(mask)):
                 tp_pixels = binary_amap[region.coords[:, 0], region.coords[:, 1]].sum()
                 pro.append(tp_pixels / region.area)
+
+        # Calculate false positive rate (FPR)
         inverse_masks = 1 - masks
         fp_pixels = np.logical_and(inverse_masks, binary_amaps).sum()
         fpr = fp_pixels / inverse_masks.sum()
+
         pros.append(np.array(pro).mean())
         fprs.append(fpr)
         ths.append(th)
+
+    # Convert to numpy arrays
     pros, fprs, ths = np.array(pros), np.array(fprs), np.array(ths)
+
+    # Filter fprs based on the expected fpr threshold
     idxes = fprs < expect_fpr
     fprs = fprs[idxes]
-    fprs = (fprs - fprs.min()) / (fprs.max() - fprs.min())
-    pro_auc = auc(fprs, pros[idxes])
+    pros = pros[idxes]
+
+    # If fprs is not empty, normalize and compute AUC
+    if fprs.size > 0:  # Ensure fprs is not empty before normalization
+        fprs = (fprs - fprs.min()) / (fprs.max() - fprs.min())  # Normalize
+        pro_auc = auc(fprs, pros)
+    else:
+        pro_auc = 0  # Handle empty fprs case
+
     return pro_auc
 
 
