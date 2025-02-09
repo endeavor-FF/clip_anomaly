@@ -14,6 +14,7 @@ import tabulate
 import time
 from collections import defaultdict
 from scipy.ndimage import gaussian_filter
+from tqdm import tqdm
 
 
 def evaluate(val_dataloader, model, device):
@@ -21,7 +22,8 @@ def evaluate(val_dataloader, model, device):
     start_time = time.time()
     content = ''
     results = defaultdict(lambda: defaultdict(list))
-    for idx, items in enumerate(val_dataloader):
+    val_dataloader_tqdm = tqdm(val_dataloader)
+    for idx, items in enumerate(val_dataloader_tqdm):
         img = items['img']
         gt = items['img_mask']
         img_name = items['cls_name']
@@ -65,7 +67,7 @@ def evaluate(val_dataloader, model, device):
     for obj in obj_list:
         table = []
         table.append(obj)
-        results[obj]['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
+        results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
         image_auroc = image_level_metrics(results[obj], "image-auroc")
         image_ap = image_level_metrics(results[obj], "image-ap")
         pixel_auroc = pixel_level_metrics(results[obj], "pixel-auroc")
