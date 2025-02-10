@@ -129,7 +129,7 @@ def train(args):
                                    mode='test', product_list=['bottle'])
     elif val_datasets_name == 'visa':
         val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
+                                  mode='test', product_list=['candle'])  #, 'chewinggum', 'macaroni2', 'capsules'
     else:
         val_dataset = None
 
@@ -152,22 +152,16 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             label = items['anomaly']
-            anomaly_map_list, text_probs = model(image, class_name)
-            print(f'text_probs.shape:{text_probs.shape}')
+            anomaly_map_list, text_probs = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-
             loss_sum = 0
-            # print(f"text_probs:{text_probs},label:{label}")
-            # print(f"")
             image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
-
             image_loss_list.append(image_loss.item())
             for num in range(len(anomaly_map_list)):
                 loss_sum += loss_focal(anomaly_map_list[num], gt)
                 loss_sum += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)
-
             loss_sum += image_loss
             loss_list.append(loss_sum)
             optimizer.zero_grad()
