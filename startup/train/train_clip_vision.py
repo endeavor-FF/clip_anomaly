@@ -153,6 +153,7 @@ def train(args):
             class_name = items['cls_name']
             label = items['anomaly']
             anomaly_map_list, text_probs = model(image, class_name)
+            print(f'text_probs.shape:{text_probs.shape}')
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -165,7 +166,7 @@ def train(args):
             image_loss_list.append(image_loss.item())
             for num in range(len(anomaly_map_list)):
                 loss_sum += loss_focal(anomaly_map_list[num], gt)
-                loss_sum += loss_dice(anomaly_map_list[num][:, 0, :, :], gt)
+                loss_sum += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)
 
             loss_sum += image_loss
             loss_list.append(loss_sum)

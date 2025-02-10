@@ -194,8 +194,8 @@ class CLIPVision(nn.Module):
         text_features / text_features.norm(dim=-1, keepdim=True)
 
         text_probs = image_features @ text_features.permute(0, 2, 1)
-        print(f'text_features:{text_features.shape}')
-        print(f'text_probs:{text_probs.shape}')
+        # print(f'text_features:{text_features.shape}')
+        # print(f'text_probs:{text_probs.shape}')
         '''
         text_features:torch.Size([6, 2, 768])
         text_probs:torch.Size([6, 1370, 2])
@@ -207,8 +207,8 @@ class CLIPVision(nn.Module):
         # layers = [0, 1, 2, 3]
         anomaly_map_list = []
         # patch_tokens [b,518,518]
-        print(f'patch_tokens_0:{patch_tokens[0].shape}')
-        print(f'patch_tokens_len:{len(patch_tokens)}')
+        # print(f'patch_tokens_0:{patch_tokens[0].shape}')
+        # print(f'patch_tokens_len:{len(patch_tokens)}')
 
         '''
         patch_tokens_0:torch.Size([6, 1370, 768])
@@ -217,7 +217,7 @@ class CLIPVision(nn.Module):
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
                 patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
-                similarity, _ = self.compute_similarity(patch_feature, text_features)
+                similarity, _ = self.compute_similarity(patch_feature, text_features) # (B,1370,2)
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
@@ -274,7 +274,7 @@ class CLIPVision(nn.Module):
             2]
         feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(b, 1, n_t, c)  # 哈达玛积
         similarity = feats.sum(-1)  # (B,1370,2)
-        print(f'similarity:{similarity.shape}')
+        # print(f'similarity:{similarity.shape}') # similarity:torch.Size([b, 1370, 2])
         return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)
 
     def get_similarity_map(self, sm, shape):
