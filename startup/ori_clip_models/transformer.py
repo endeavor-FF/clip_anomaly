@@ -284,6 +284,7 @@ class Transformer(nn.Module):
             # print(idx)
             x = r(x)
             if idx in out_layers:
+                print(f'idx:{idx}:x_len:{len(x)}')
                 if len(x) == 2:
                     out_tokens.append(x[0])
                     out_tokens.append(x[1])
