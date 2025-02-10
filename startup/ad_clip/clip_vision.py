@@ -209,10 +209,15 @@ class CLIPVision(nn.Module):
         # patch_tokens [b,518,518]
         print(f'patch_tokens_0:{patch_tokens[0].shape}')
         print(f'patch_tokens_len:{len(patch_tokens)}')
+
+        '''
+        patch_tokens_0:torch.Size([6, 1370, 768])
+        patch_tokens_len:7
+        '''
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
                 patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
-                similarity, _ = self.compute_similarity(patch_feature, text_features[0])
+                similarity, _ = self.compute_similarity(patch_feature, text_features)
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
@@ -257,7 +262,15 @@ class CLIPVision(nn.Module):
         return torch.stack(bs_text_feature)
 
     def compute_similarity(self, image_features, text_features, t=2):
-        prob_1 = image_features[:, :1, :] @ text_features.t()  # (B,1,768) @ (2,768)
+        '''
+
+         image_features b 1370 768
+         text_features b 2 768
+        -------
+
+        '''
+        prob_1 = image_features[:, :1, :] @ text_features.permute(0, 2, 1)  # (B,1,768) @ (2,768)
+        print(f'prob_1:{prob_1.shape}')
         # image_features (B , 1370 ,768)
         #  prob1 (B , 1, 2)
         b, n_t, n_i, c = image_features.shape[0], text_features.shape[0], image_features.shape[1], image_features.shape[
