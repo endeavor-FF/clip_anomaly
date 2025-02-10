@@ -196,12 +196,19 @@ class CLIPVision(nn.Module):
         text_probs = image_features @ text_features.permute(0, 2, 1)
         print(f'text_features:{text_features.shape}')
         print(f'text_probs:{text_probs.shape}')
+        '''
+        text_features:torch.Size([6, 2, 768])
+        text_probs:torch.Size([6, 1370, 2])
+        '''
 
         text_probs = (text_probs / 0.07).softmax(-1)
         text_probs = text_probs[:, 0, 1]
         layers = [0, 1, 3, 5]
         # layers = [0, 1, 2, 3]
         anomaly_map_list = []
+        # patch_tokens [b,518,518]
+        print(f'patch_tokens_0:{patch_tokens[0].shape}')
+        print(f'patch_tokens_len:{len(patch_tokens)}')
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
                 patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)

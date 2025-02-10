@@ -27,4 +27,4 @@ python "$SCRIPT_DIR/train_clip_vision.py" --train_datasets_name "$train_datasets
 --train_datasets_path "$train_datasets_path" \
 --val_datasets_path "$val_datasets_path" \
 
-#nohup bash train_clip_vision.sh > output_shell.log 2>&1 &
+#nohup bash train_clip_vision.sh > debug_output_shell.log 2>&1 &
