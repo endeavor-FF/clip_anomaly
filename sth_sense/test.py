@@ -100,5 +100,5 @@ if __name__ == "__main__":
     # import numpy as np
     # a = np.array(a)
     # print(a.shape
-    text_features = torch.randn(6, 2, 768)
+    text_features = torch.randn(6, 1370, 1, 768)
     print(text_features[0].shape)

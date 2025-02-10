@@ -269,16 +269,12 @@ class CLIPVision(nn.Module):
         -------
 
         '''
-        prob_1 = image_features[:, :1, :] @ text_features.permute(0, 2, 1)  # (B,1,768) @ (2,768)
-        print(f'prob_1:{prob_1.shape}')
-        # image_features (B , 1370 ,768)
-        #  prob1 (B , 1, 2)
-        b, n_t, n_i, c = image_features.shape[0], text_features.shape[0], image_features.shape[1], image_features.shape[
+        prob_1 = image_features[:, :1, :] @ text_features.permute(0, 2, 1)  # (B,1,768) @ (b,768,2) -> b 1 2
+        b, n_t, n_i, c = image_features.shape[0], text_features.shape[1], image_features.shape[1], image_features.shape[
             2]
-        # B,2,1370,768
-        feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(1, 1, n_t, c)  # 哈达玛积
-        # feats = (B,1370,1,768)*(1,1,2,768) = (B,1370,2,768) * (B,1370,2,768) = (B,1370,2,768)
+        feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(b, 1, n_t, c)  # 哈达玛积
         similarity = feats.sum(-1)  # (B,1370,2)
+        print(f'similarity:{similarity.shape}')
         return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)
 
     def get_similarity_map(self, sm, shape):
