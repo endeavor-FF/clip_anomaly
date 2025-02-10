@@ -125,7 +125,7 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train', product_list=['bottle'])
+                                     target_transform=target_trans, mode='train')
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                     mode='train')
@@ -137,7 +137,7 @@ def train(args):
                                    mode='test')
     elif val_datasets_name == 'visa':
         val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                  mode='test', product_list=['candle'])  #
+                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
     else:
         val_dataset = None
 
@@ -188,7 +188,7 @@ def train(args):
         # -------------------------------Start Evaluation ------------------------------------#
         if epoch == 1 or epoch % 5 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
-            pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+            # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             try:
                 pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             except:
