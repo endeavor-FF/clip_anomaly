@@ -213,12 +213,12 @@ class CLIPVision(nn.Module):
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
                 patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
-                similarity, _ = self.compute_similarity(patch_feature, text_features) # (B,1370,2)
+                similarity, _ = self.compute_similarity(patch_feature, text_features)  # (B,1370,2)
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
                 anomaly_map_list.append(anomaly_map.permute(0, 3, 1, 2))
-        return anomaly_map_list, text_probs
+        return anomaly_map_list, text_probs, _
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)

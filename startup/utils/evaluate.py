@@ -35,7 +35,7 @@ def evaluate(val_dataloader, model, device):
         # if model.precision == 'fp16':
         #     img = img.half()
         # print(img.shape, img_name)
-        scores_map_lst, class_map = model(img, img_name)
+        scores_map_lst, class_map, diff_scores = model(img, img_name)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
@@ -49,7 +49,10 @@ def evaluate(val_dataloader, model, device):
         elif isinstance(scores_map_lst, np.ndarray):
             class_map = class_map.tolist()
             scores_map = scores_map_lst
-
+        if isinstance(diff_scores, list):
+            diff_score = torch.stack(diff_scores)  # 4,b,518,518
+            diff_score = diff_score.sum(dim=0)
+            diff_score = diff_score.detach().cpu()
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(img_name)
         results[img_name[0]]['imgs_masks'].append(gt)
@@ -58,7 +61,11 @@ def evaluate(val_dataloader, model, device):
 
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
-        results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
+        if not isinstance(diff_scores, None):
+            diff_score = torch.stack([torch.from_numpy(gaussian_filter(i, sigma=4)) for i in diff_score], dim=0)
+            results[img_name[0]]['anomaly_maps'].append(0.5 * scores_map + 0.5 * diff_score)  # 像素级
+        else:
+            results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
 
     end_time = time.time()
     elapsed_time = end_time - start_time

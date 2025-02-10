@@ -153,7 +153,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             label = items['anomaly']
-            anomaly_map_list, text_probs = model(image, class_name)  # torch.Size([5])
+            anomaly_map_list, text_probs,_ = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
             loss_sum = 0
@@ -202,7 +202,7 @@ if __name__ == '__main__':
     train(args)
     '''
     idx:6:x_len:1370
-idx:12:x_len:2
-idx:18:x_len:2
-idx:24:x_len:2
+    idx:12:x_len:2
+    idx:18:x_len:2
+    idx:24:x_len:2
     '''

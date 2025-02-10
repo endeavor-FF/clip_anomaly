@@ -98,7 +98,7 @@ class Vanilla(nn.Module):
         am_np_list = []
         with torch.no_grad():
             # (2,768)
-            text_features = self.build_text_feature_gallery('object')
+            text_features = self.build_text_feature_gallery(category)
             text_features / text_features.norm(dim=-1, keepdim=True)
             text_features = text_features.unsqueeze(dim=0)
             if not self.scales_switch:

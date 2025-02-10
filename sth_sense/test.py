@@ -8,6 +8,7 @@
 """
 import torch
 import torch.nn as nn
+import numpy as np
 
 '''
 reward_model
@@ -47,6 +48,155 @@ def quick_select(k, lst):
 def forward(x: torch.Tensor):
     print(type(x))
     return x
+
+
+class RepairLearner(nn.Module):
+    def __init__(self, in_channels=768):
+        super(RepairLearner, self).__init__()
+        self.attention = nn.MultiheadAttention(embed_dim=in_channels, num_heads=8)
+        self.conv1 = nn.Conv2d(in_channels, in_channels, kernel_size=1)
+
+    def forward(self, x_v, x_t):
+        # x shape: (batch_size, 768, height, width)
+        b, c, h, w = x_v.size()
+        _, n, _ = x_t.shape
+        x_v_flattened = x_v.view(b, c, -1).permute(2, 0, 1)  # Reshape to (height * width, batch_size, channels)
+        x_t_flattened = x_t.permute(1, 0, 2)
+        attn_output, _ = self.attention(x_t_flattened, x_v_flattened, x_v_flattened)
+        x_attention = attn_output.permute(1, 2, 0).view(b, c, h, w)
+        # Further refinement through convolution
+        x = self.conv1(x_attention)
+        return x
+
+
+class CrossAttention(nn.Module):
+
+    def __init__(self, dim_v, dim_t, dim_out, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0.):
+        super().__init__()
+        self.num_heads = num_heads
+        self.head_dim = dim_out // num_heads
+        self.dim_out = dim_out
+
+        self.scale = qk_scale or dim_out ** -0.5
+        self.beta_t = 1
+        self.q_proj_pre = nn.Conv1d(dim_t, dim_out, kernel_size=1)
+        self.k_proj_pre_1 = nn.Conv1d(dim_v, dim_out, kernel_size=1)
+        self.v_proj_pre_1 = nn.Conv1d(dim_v, dim_out, kernel_size=1)
+        self.proj_post_t = nn.Conv1d(dim_out, dim_out, kernel_size=1)
+
+        self._initialize_weights()
+
+    def _initialize_weights(self):
+        """Initialize the weights."""
+        for module in self.modules():
+            if isinstance(module, (nn.Linear, nn.Embedding)):
+                module.weight.data.normal_(mean=0.0, std=0.02)
+            if isinstance(module, nn.Linear) and module.bias is not None:
+                module.bias.data.zero_()
+            elif isinstance(module, nn.LayerNorm):
+                module.bias.data.zero_()
+                module.weight.data.fill_(1.0)
+
+    def forward(self, F_t, F_s):
+        B1, N1, C1 = F_t.shape
+        B2, N2, C2 = F_s.shape
+        assert B1 == B2
+        q_t = self.q_proj_pre(F_t.permute(0, 2, 1)).permute(0, 2, 1).reshape(B1, N1, self.num_heads, self.head_dim)  # 1
+        k_s = self.k_proj_pre_1(F_s.permute(0, 2, 1)).permute(0, 2, 1).reshape(B2, N2, self.num_heads,
+                                                                               self.head_dim)  # 1
+        v_s = self.v_proj_pre_1(F_s.permute(0, 2, 1)).permute(0, 2, 1).reshape(B2, N2, self.num_heads,
+                                                                               self.head_dim)  # 1
+        attn_t = torch.einsum('bnkc,bmkc->bknm', q_t, k_s) * self.beta_t
+        attn_t = attn_t.softmax(dim=-1)
+        F_t_a = torch.einsum('bknm,bmkc->bnkc', attn_t, v_s).reshape(B1, N1, self.dim_out)
+        F_t_a = self.proj_post_t(F_t_a.permute(0, 2, 1)).permute(0, 2, 1)
+        F_t_a = F_t_a / F_t_a.norm(dim=-1, keepdim=True)
+
+        return F_t_a
+
+
+class RepairLearner(nn.Module):
+    def __init__(self, in_channels=768):
+        super(RepairLearner, self).__init__()
+        self.attention1 = CrossAttention(in_channels, in_channels, in_channels)
+        self.attention2 = CrossAttention(in_channels, in_channels, in_channels)
+
+    def forward(self, x_v, x_t):
+        # x shape: (batch_size, 768, N)
+        x_v_attn = self.attention1(x_v, x_t)
+        x = self.attention2(x_v, x_v_attn)
+        return x
+
+
+class UnifiedPRepair(nn.Module):
+    def __init__(self, dim=768, num_heads=8):
+        super().__init__()
+
+        # 统一的多头注意力层
+        self.unified_attn = nn.MultiheadAttention(dim, num_heads, batch_first=True)
+
+        # 修复层
+        self.repair_mlp = nn.Sequential(
+            nn.Linear(dim * 2, dim),
+            nn.GELU(),
+            nn.Linear(dim, dim)
+        )
+        self.norm = nn.LayerNorm(dim)
+
+    def forward(self, img_feats, text_feats):
+        """
+        输入:
+            img_feats: (b,37,37,768)
+            text_feats: (b,2,768) → [异常描述, 正常描述]
+        输出:
+            repaired_feats: (b,37,37,768)
+        """
+        b, h, w, c = img_feats.shape
+        img_flat = img_feats.view(b, h * w, c)  # (b,1369,768)
+
+        # 分离并投影异常/正常文本特征
+        abnormal_text = text_feats[:, 1:2, :]  # (b,1,768)
+
+        # 统一注意力计算（图像作为Query，合并文本作为Key/Value）
+        attn_output, attn_weights = self.unified_attn(
+            query=img_flat,
+            key=text_feats,
+            value=text_feats
+        )  # attn_output: (b,1369,768), attn_weights: (b,1369,2)
+
+        # 从注意力权重中分离异常/正常响应
+        normal_attn = attn_weights[:, :, 0]  # (b,1369) → 对异常文本的注意力
+        abnormal_attn = attn_weights[:, :, 1]  # (b,1369) → 对正常文本的注意力
+
+        # 计算修复权重（对比异常与正常注意力）
+        repair_weight = torch.sigmoid(abnormal_attn - normal_attn).unsqueeze(-1)  # (b,1369,1)
+
+        # 特征修复（仅使用异常文本引导）
+        abnormal_text_expanded = abnormal_text.expand(-1, h * w, -1)  # (b,1369,768)
+        fused_feats = torch.cat([img_flat, abnormal_text_expanded], dim=-1)
+        repaired_feats_flat = self.repair_mlp(fused_feats)
+
+        # 加权融合
+        final_feats_flat = img_flat + repair_weight * repaired_feats_flat
+        return self.norm(final_feats_flat).view(b, h, w, c)
+
+    def _init_weights(self):
+        # 初始化注意力层的查询、键、值投影矩阵
+        nn.init.xavier_uniform_(self.unified_attn.in_proj_weight, gain=0.5)  # 缩小初始注意力范围
+        nn.init.zeros_(self.unified_attn.in_proj_bias)
+        nn.init.xavier_uniform_(self.unified_attn.out_proj.weight)
+        nn.init.zeros_(self.unified_attn.out_proj.bias)
+
+        # 初始化修复MLP
+        for layer in self.repair_mlp:
+            if isinstance(layer, nn.Linear):
+                nn.init.orthogonal_(layer.weight)  # 正交初始化保持特征独立性
+                nn.init.constant_(layer.bias, 0)
+
+        # 可选：如果添加了LayerNorm，初始化缩放参数为1，偏移为0
+        if hasattr(self, 'norm'):
+            nn.init.ones_(self.norm.weight)
+            nn.init.zeros_(self.norm.bias)
 
 
 if __name__ == "__main__":
@@ -100,5 +250,19 @@ if __name__ == "__main__":
     # import numpy as np
     # a = np.array(a)
     # print(a.shape
-    text_features = torch.randn(6, 1370, 1, 768)
-    print(text_features[0].shape)
+    text_features = torch.randn(6, 1370)
+    text_features2 = torch.randn(6, 1370)
+    print((0.4*text_features2+0.6*text_features).shape)
+    # text_features = text_features / text_features.norm(-1, keepdim=True)
+    # text_features = torch.norm(text_features, dim=-1)
+    # text_features2 = torch.norm(text_features2, dim=-1)
+    # text_features2 = text_features2 / text_features2.norm(-1, keepdim=True)
+    # a = (text_features - text_features2)
+    # # a = torch.sum(a, dim=-1)
+    # c = torch.sum(text_features, dim=-1)
+    # channel_weights = nn.Parameter(torch.ones(768))
+    #
+    # # 计算异常分数 [B,N]
+    # anomaly_scores = torch.sum(a * channel_weights.view(1, 1, -1), dim=2) / 768 ** 0.5  # 缩放保持数值稳定
+    # pred_mask = torch.sigmoid(anomaly_scores)  # [B,N]
+    print(1)
