@@ -40,8 +40,11 @@ def evaluate(val_dataloader, model, device):
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             if len(scores_map.shape) == 5:
+                # 4,1,2,518,518
                 scores_map = scores_map[:, :, 0, :, :].squeeze()
+                # 4 518 518
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
+            print(f'scores_map{scores_map.shape}')
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
         elif isinstance(scores_map_lst, np.ndarray):
@@ -53,6 +56,7 @@ def evaluate(val_dataloader, model, device):
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
         results[img_name[0]]['pr_sp'].extend(class_map)  # 图片级
+
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
         results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
