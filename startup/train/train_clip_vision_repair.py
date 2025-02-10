@@ -125,7 +125,7 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train')
+                                     target_transform=target_trans, mode='train', product_list=['bottle'])
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                     mode='train')
@@ -134,10 +134,10 @@ def train(args):
 
     if val_datasets_name == 'mvtec':
         val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                   mode='test', product_list=['bottle'])
+                                   mode='test')
     elif val_datasets_name == 'visa':
         val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
+                                  mode='test', product_list=['candle'])  #
     else:
         val_dataset = None
 
