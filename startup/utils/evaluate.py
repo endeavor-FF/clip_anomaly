@@ -40,9 +40,7 @@ def evaluate(val_dataloader, model, device):
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             if len(scores_map.shape) == 5:
-                print(f'scores_map:{scores_map.shape}')
                 scores_map = scores_map[:, :, 0, :, :].squeeze()
-                print(f'scores_map:{scores_map.shape}')
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
