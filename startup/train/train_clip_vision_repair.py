@@ -63,7 +63,7 @@ def get_args():
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
     parser.add_argument('--batch_size', type=int, default=6)
-    parser.add_argument('--save_freq', type=int, default=14)
+    parser.add_argument('--save_freq', type=int, default=15)
     parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
@@ -99,6 +99,7 @@ def train(args):
     model = CLIPVisionWithRepair(args)
     model.prompt_learner.meta_net.train()
     model.repair_learner.train()
+    model.channel_weights.requires_grad = True
     model.to(device)
     train_lst = []
     train_lst2 = []
@@ -185,7 +186,7 @@ def train(args):
             del loss_sum, text_probs, image_loss, loss_repair
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
-        if epoch == 1 or epoch % 3 == 0:
+        if epoch == 1 or epoch % 5 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
             try:
                 pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
@@ -204,7 +205,7 @@ def train(args):
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch) + '.pth')
             save_dict = {'meta_net': model.prompt_learner.meta_net.state_dict(),
-                         'channel_weights': model.channel_weights.state_dict(),
+                         'channel_weights': model.channel_weights.data,
                          'repair_learner': model.repair_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
