@@ -200,3 +200,9 @@ def train(args):
 if __name__ == '__main__':
     args = get_args()
     train(args)
+    '''
+    idx:6:x_len:1370
+idx:12:x_len:2
+idx:18:x_len:2
+idx:24:x_len:2
+    '''
