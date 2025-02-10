@@ -156,6 +156,7 @@ if __name__ == '__main__':
     image_size = 518
     model = CLIPVision(args)
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
+    model.to(device)
     train_preprocess, val_preprocess = model.get_transform()
     target_trans = transforms.Compose([
         transforms.Resize((image_size, image_size)),
@@ -163,7 +164,7 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test', product_list=['candle'])
+                              mode='test', product_list=['candle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
