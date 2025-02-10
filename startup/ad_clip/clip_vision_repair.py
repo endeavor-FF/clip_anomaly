@@ -300,7 +300,7 @@ class CLIPVisionWithRepair(nn.Module):
                     (patch_feature_repair[:, 1:, ] - patch_feature[:, 1:, ]) * self.channel_weights.view(1, 1, -1),
                     dim=2) / 768 ** 0.5
                 side = int(logits.shape[1] ** 0.5)
-                logits_inter = torch.nn.functional.interpolate(logits.reshape(logits.shape[0], side, side),
+                logits_inter = torch.nn.functional.interpolate(logits.reshape(logits.shape[0], 1, side, side),
                                                                self.args.image_size,
                                                                mode='bilinear').reshape(logits.shape[0], -1)
                 anomaly_diff_score.append(
