@@ -41,7 +41,7 @@ def evaluate(val_dataloader, model, device):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             if len(scores_map.shape) == 5:
                 # 4,1,2,518,518
-                scores_map = scores_map[:, :, 0, :, :].squeeze()
+                scores_map = scores_map[:, :, 0, :, :]
                 # 4 518 518
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
             print(f'scores_map{scores_map.shape}')
