@@ -62,14 +62,14 @@ def get_args():
 
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
-    parser.add_argument('--batch_size', type=int, default=1)
+    parser.add_argument('--batch_size', type=int, default=6)
     parser.add_argument('--save_freq', type=int, default=14)
     parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
     parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
     parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
-    parser.add_argument("--experiment_name", type=str, default='baseline', help="zero shot")
+    parser.add_argument("--experiment_name", type=str, default='baseline-debug', help="zero shot")
     parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa', help="zero shot")
 
     args = parser.parse_args()

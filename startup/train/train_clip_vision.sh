@@ -14,7 +14,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision"
-experiment_name="baseline"
+experiment_name="baseline-debug"
 
 python "$SCRIPT_DIR/train_clip_vision.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \

@@ -3,5 +3,5 @@
   <component name="Black">
     <option name="sdkName" value="devml" />
   </component>
-  <component name="ProjectRootManager" version="2" project-jdk-name="devml" project-jdk-type="Python SDK" />
+  <component name="ProjectRootManager" version="2" project-jdk-name="devdl" project-jdk-type="Python SDK" />
 </project>

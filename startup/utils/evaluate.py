@@ -42,7 +42,7 @@ def evaluate(val_dataloader, model, device):
             if len(scores_map.shape) == 5:
                 # 4,1,2,518,518
                 scores_map = scores_map[:, :, 0, :, :]
-                # 4 518 518
+                # 4 1 518 518
             scores_map = scores_map.sum(dim=0)  # (12,518,518)
             print(f'scores_map{scores_map.shape}')
             class_map = class_map.detach().cpu()

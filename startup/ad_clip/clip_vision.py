@@ -58,6 +58,7 @@ template_level_prompts = [
     'a photo of the small {}',
 '''
 
+
 class PromptLearner(nn.Module):
     def __init__(self, vis_dim, ctx_dim, dtype, n_ctx):
         super().__init__()
@@ -81,9 +82,6 @@ class PromptLearner(nn.Module):
         print(f'Initial context: "{self.prompt_prefix}"')
         print(f"Number of context words (tokens): {n_ctx}")
         self.ctx = nn.Parameter(ctx_vectors)
-
-
-
 
 
 class CLIPVision(nn.Module):
@@ -196,6 +194,9 @@ class CLIPVision(nn.Module):
         text_features / text_features.norm(dim=-1, keepdim=True)
 
         text_probs = image_features @ text_features.permute(0, 2, 1)
+        print(f'text_features:{text_features.shape}')
+        print(f'text_probs:{text_probs.shape}')
+
         text_probs = (text_probs / 0.07).softmax(-1)
         text_probs = text_probs[:, 0, 1]
         layers = [0, 1, 3, 5]
@@ -267,7 +268,6 @@ class CLIPVision(nn.Module):
         sm = torch.nn.functional.interpolate(sm, shape, mode='bilinear')  # (B,2,518,518)
         sm = sm.permute(0, 2, 3, 1)
         return sm  # (B,518,518,2)
-
 
 # if __name__ == '__main__':
 #     x = torch.randn(4, 2, 128, 128)
