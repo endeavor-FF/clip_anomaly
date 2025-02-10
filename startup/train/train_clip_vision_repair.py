@@ -188,6 +188,7 @@ def train(args):
         # -------------------------------Start Evaluation ------------------------------------#
         if epoch == 1 or epoch % 5 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
+            pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             try:
                 pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             except:
