@@ -15,6 +15,7 @@ import time
 from collections import defaultdict
 from scipy.ndimage import gaussian_filter
 from tqdm import tqdm
+import argparse
 
 
 def evaluate(val_dataloader, model, device):
@@ -97,3 +98,73 @@ def evaluate(val_dataloader, model, device):
     logger.info(f"指标\n%s{result}")
     content += f"指标:\n{result}"
     return np.mean(pixel_auroc_lst), np.mean(pixel_aupro_lst), np.mean(image_ap_lst), np.mean(image_auroc_lst), content
+
+
+def get_args():
+    parser = argparse.ArgumentParser(description='Anomaly detection test')
+    # parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    # parser.add_argument('--class-name', type=str, default='bottle')
+    parser.add_argument(
+        "--clip_model", type=str, default="ViT-L-14-336", help="model used"
+    )  #
+    parser.add_argument(
+        "--clip_pretrained",
+        type=str,
+        default="openai",
+        help="pretrained weight used",
+    )  #
+    parser.add_argument(
+        "--features_list",
+        type=int,
+        nargs="+",
+        default=[6, 12, 18, 24],
+        help="features used",
+    )  #
+    parser.add_argument(
+        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+    )
+    parser.add_argument("--image_size", type=int, default=518, help="image size")
+    parser.add_argument("--device_id", type=int, default=0, help="image size")
+    # parser.add_argument('--save_path', type=str, default='../train_result')  #
+    parser.add_argument('--ckp_path', type=str,
+                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision/baseline/epoch_14.pth')  #
+
+    # parser.add_argument('--learning_rate', type=float, default=0.01)
+
+    # parser.add_argument('--batch_size', type=int, default=1)
+    # parser.add_argument('--save_freq', type=int, default=14)
+    # parser.add_argument("--epochs", type=int, default=15)  #
+    parser.add_argument("--sigma", type=int, default=4, help="zero shot")
+    parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
+    # parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
+    # parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
+    # parser.add_argument("--experiment_name", type=str, default='baseline', help="zero shot")
+    parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa',
+                        help="zero shot")
+
+    args = parser.parse_args()
+
+    return args
+
+
+if __name__ == '__main__':
+    from startup.ad_clip import CLIPVision
+    from startup.utils import MVTecDataset, VisaDataset
+    import torchvision.transforms as transforms
+
+    args = get_args()
+    image_size = 518
+    model = CLIPVision(args)
+    device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
+    train_preprocess, val_preprocess = model.get_transform()
+    target_trans = transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.CenterCrop(image_size),
+        transforms.ToTensor()
+    ])
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', product_list=['candle'])
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
+    checkpoint = torch.load(args.ckp_path, map_location=device)
+    model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
+    evaluate(val_dataloader, model, device)
