@@ -55,8 +55,8 @@ def evaluate(val_dataloader, model, device):
                 # 4,b,2,518,518
                 scores_map = scores_map[:, :, 1, :, :]
                 # 4 b 518 518
-            scores_map = scores_map.sum(dim=0)  # (b,518,518)
             scores_map_mean = torch.mean(scores_map, dim=0, keepdim=False)
+            scores_map = scores_map.sum(dim=0)  # (b,518,518)
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
             scores_map_mean = scores_map_mean.detach().cpu()
@@ -72,7 +72,7 @@ def evaluate(val_dataloader, model, device):
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
-        print(f'scores_map_mean{scores_map_mean.shape}')
+        # print(f'scores_map_mean{scores_map_mean.shape}')
         pr_sp_2 = np.partition(scores_map_mean.reshape(scores_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
