@@ -113,18 +113,16 @@ def train(args):
     model.to(device)
     train_lst = []
     train_lst2 = []
-    train_lst3 = []
     for n, m in model.named_parameters():
-        if 'meta_net' in n:
-            train_lst.append(m)
-        if 'repair_learner' in n:
-            train_lst2.append(m)
-        if 'channel_linear' in n:
-            train_lst3.append(m)
+        if 'unified_attn' in n:
+            train_lst2.append(m)  # 5e-5
+        elif 'meta_net' in n or 'channel_linear' in n or 'repair_learner' in n:
+            train_lst.append(m)  # 1e-4
 
     optimizer = torch.optim.Adam(
-        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.0001},
-         {'params': train_lst3, 'lr': 0.0001}], lr=args.learning_rate,
+        [{'params': train_lst, 'lr': 1e-4, 'weight_decay': 0.007},
+         {'params': train_lst2, 'lr': 1e-5, 'weight_decay': 0.007}],
+        lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
     train_preprocess, val_preprocess = model.get_transform()
