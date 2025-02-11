@@ -192,6 +192,6 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
-    model.channel_weights.data = checkpoint['channel_weights']
+    # model.channel_weights.data = checkpoint['channel_weights']
     model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)

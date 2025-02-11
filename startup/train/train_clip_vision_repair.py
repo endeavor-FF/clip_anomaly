@@ -6,6 +6,7 @@
 @Date   : 2025/1/19 13:08
 @Desc   :
 """
+import random
 import numpy as np
 import torch.nn.functional as F
 from startup.ad_clip import CLIPVisionWithRepair
@@ -63,7 +64,7 @@ def get_args():
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
     parser.add_argument('--batch_size', type=int, default=6)
-    parser.add_argument('--save_freq', type=int, default=15)
+    parser.add_argument('--save_freq', type=int, default=5)
     parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
@@ -75,6 +76,15 @@ def get_args():
     args = parser.parse_args()
 
     return args
+
+
+def setup_seed(seed):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def train(args):
@@ -99,7 +109,7 @@ def train(args):
     model = CLIPVisionWithRepair(args)
     model.prompt_learner.meta_net.train()
     model.repair_learner.train()
-    model.channel_weights.requires_grad = True
+    model.channel_linear.train()
     model.to(device)
     train_lst = []
     train_lst2 = []
@@ -109,7 +119,7 @@ def train(args):
             train_lst.append(m)
         if 'repair_learner' in n:
             train_lst2.append(m)
-        if 'channel_weights' in n:
+        if 'channel_linear' in n:
             train_lst2.append(m)
 
     optimizer = torch.optim.Adam(
@@ -189,7 +199,7 @@ def train(args):
             del loss_sum, text_probs, image_loss, loss_repair
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
-        if epoch == 1 or epoch % 5 == 0:
+        if epoch == 1 or epoch % 15 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
             # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             try:
@@ -209,7 +219,7 @@ def train(args):
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch) + '.pth')
             save_dict = {'meta_net': model.prompt_learner.meta_net.state_dict(),
-                         'channel_weights': model.channel_weights.data,
+                         'channel_linear': model.channel_linear.state_dict(),
                          'repair_learner': model.repair_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
@@ -218,6 +228,7 @@ def train(args):
 
 if __name__ == '__main__':
     args = get_args()
+    setup_seed(444)
     train(args)
     '''
     idx:6:x_len:1370

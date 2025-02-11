@@ -64,11 +64,11 @@ class UnifiedPRepair(nn.Module):
 
         # 统一的多头注意力层
         self.unified_attn = nn.MultiheadAttention(dim, num_heads, batch_first=True)
-
         # 修复层
         self.repair_mlp = nn.Sequential(
             nn.Linear(dim * 2, dim),
             nn.GELU(),
+            nn.LayerNorm(dim),
             nn.Linear(dim, dim)
         )
         self.norm = nn.LayerNorm(dim)
@@ -174,8 +174,8 @@ class CLIPVisionWithRepair(nn.Module):
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
         self.repair_learner = UnifiedPRepair(768)
-        self.channel_weights = nn.Parameter(torch.randn(768) * 0.01)
-        # torch.nn.init.xavier_normal_(self.channel_weights)
+        self.channel_linear = nn.Linear(in_features=768, out_features=1)
+        nn.init.xavier_uniform_(self.channel_linear.weight)
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
@@ -290,21 +290,21 @@ class CLIPVisionWithRepair(nn.Module):
         anomaly_diff_score = []
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
-                patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
-                similarity, _ = self.compute_similarity(patch_feature, text_features)  # (B,1370,2)
+                patch_feature_norm = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
+
+                similarity, _ = self.compute_similarity(patch_feature_norm, text_features)  # (B,1370,2)
+
                 patch_feature_repair = self.repair_learner(patch_feature, text_features)
+
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
                 anomaly_map_list.append(anomaly_map.permute(0, 3, 1, 2))
-                # logits = torch.sum(
-                #     (patch_feature_repair[:, 1:, ] - patch_feature[:, 1:, ]) * self.channel_weights.view(1, 1, -1),
-                #     dim=2) / 768 ** 0.5
+
                 diff_logits = patch_feature_repair[:, 1:, :] - patch_feature[:, 1:, :]
-                scores = torch.einsum('bnc,c->bn', diff_logits, self.channel_weights)
-                # scores = (diff_logits @ self.channel_weights).squeeze()
-                scores = scores / (diff_logits.shape[-1] ** 0.5)  # 归一化
-                # debug_logits = torch.sum(debug_logits, dim=2)
+
+                scores = self.channel_linear(diff_logits).squeeze(-1)
+
                 side = int(scores.shape[1] ** 0.5)
                 logits_inter = torch.nn.functional.interpolate(scores.reshape(scores.shape[0], 1, side, side),
                                                                self.args.image_size,
