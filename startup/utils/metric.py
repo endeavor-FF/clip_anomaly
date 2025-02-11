@@ -13,15 +13,19 @@ from skimage import measure
 
 def image_level_metrics(results, metric):
     gt = results['gt_sp']
-    pr = results['pr_sp']
+    pr1 = results['pr_sp1']
+    pr2 = results['pr_sp2']
     gt = np.array(gt)
-    pr = np.array(pr)
+    pr1 = np.array(pr1)
+    pr2 = np.array(pr2)
     if metric == 'image-auroc':
-        performance = roc_auc_score(gt, pr)
+        performance1 = roc_auc_score(gt, pr1)
+        performance2 = roc_auc_score(gt, pr2)
     elif metric == 'image-ap':
-        performance = average_precision_score(gt, pr)
+        performance1 = average_precision_score(gt, pr1)
+        performance2 = average_precision_score(gt, pr2)
 
-    return performance
+    return performance1, performance2
 
 
 def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
@@ -101,15 +105,21 @@ def pixel_level_metrics(results, metric):
     # gt = np.array([tensor.squeeze(dim=1).numpy() for tensor in gt], dtype=object)
     gt = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
     pr = results['anomaly_maps']  # (200,2,518,518)
+    pr2 = results['anomaly_maps1']
     # print(f'pr:{pr.shape}')  # pr:torch.Size([117, 518, 518])
     # print(f'gt:{gt.shape}')
     pr = np.array(pr)
+    pr2 = np.array(pr2)
     if metric == 'pixel-auroc':
-        performance = roc_auc_score(gt.ravel(), pr.ravel())
+        performance1 = roc_auc_score(gt.ravel(), pr.ravel())
+        performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
     elif metric == 'pixel-aupro':
         if len(gt.shape) == 4:
             gt = gt.squeeze(1)
         if len(pr.shape) == 4:
             pr = pr.squeeze(1)
-        performance = cal_pro_score(gt, pr)
-    return performance
+            pr2 = pr2.squeeze(1)
+
+        performance1 = cal_pro_score(gt, pr)
+        performance2 = cal_pro_score(gt, pr2)
+    return performance1, performance2

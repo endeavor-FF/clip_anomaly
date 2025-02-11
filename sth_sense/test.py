@@ -252,7 +252,7 @@ if __name__ == "__main__":
     # print(a.shape
     text_features = torch.randn(6, 1370)
     text_features2 = torch.randn(6, 1370)
-    print((0.4*text_features2+0.6*text_features).shape)
+    print((0.4 * text_features2 + 0.6 * text_features).shape)
     # text_features = text_features / text_features.norm(-1, keepdim=True)
     # text_features = torch.norm(text_features, dim=-1)
     # text_features2 = torch.norm(text_features2, dim=-1)
@@ -266,3 +266,12 @@ if __name__ == "__main__":
     # anomaly_scores = torch.sum(a * channel_weights.view(1, 1, -1), dim=2) / 768 ** 0.5  # 缩放保持数值稳定
     # pred_mask = torch.sigmoid(anomaly_scores)  # [B,N]
     print(1)
+    pr_px_1 = torch.randn(6, 518, 518)
+    pr_px_2 = torch.randn(6, 518, 518)
+    can_k = -2000
+    pr_sp_1 = np.partition(pr_px_1.reshape(pr_px_1.shape[0], -1), kth=can_k)[:, can_k:]
+    pr_sp_2 = np.partition(pr_px_2.reshape(pr_px_2.shape[0], -1), kth=can_k)[:, can_k:]
+    pr_sp_tmp = np.mean(pr_sp_1, axis=1) + np.mean(pr_sp_2, axis=1)
+    pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
+    pr_sp = pr_sp_tmp
+

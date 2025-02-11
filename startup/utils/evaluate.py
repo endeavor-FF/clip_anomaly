@@ -17,6 +17,17 @@ from scipy.ndimage import gaussian_filter
 from tqdm import tqdm
 import argparse
 import random
+from sklearn.metrics import auc, roc_auc_score, average_precision_score
+
+
+def normalize(pred, max_value=None, min_value=None):
+    if max_value is None or min_value is None:
+        if (pred.max() - pred.min()) == 0:
+            return np.zeros_like(pred)
+        else:
+            return (pred - pred.min()) / (pred.max() - pred.min())
+    else:
+        return (pred - min_value) / (max_value - min_value)
 
 
 def evaluate(val_dataloader, model, device):
@@ -45,20 +56,34 @@ def evaluate(val_dataloader, model, device):
                 scores_map = scores_map[:, :, 1, :, :]
                 # 4 b 518 518
             scores_map = scores_map.sum(dim=0)  # (b,518,518)
+            scores_map_mean = torch.mean(scores_map, dim=0, keepdim=False)
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
+            scores_map_mean = scores_map_mean.detach.cpu()
         elif isinstance(scores_map_lst, np.ndarray):
-            class_map = class_map.tolist()
+            # class_map = class_map.tolist()
             scores_map = scores_map_lst
         if isinstance(diff_scores, list):
             diff_score = torch.stack(diff_scores)  # 4,b,518,518
             diff_score = diff_score.sum(dim=0)
+            diff_score_mean = torch.mean(diff_score, dim=0, keepdim=False)
+            diff_score_mean = diff_score_mean.detach().cpu()
             diff_score = diff_score.detach().cpu()
+
+        can_k = -2000
+        # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
+        pr_sp_2 = np.partition(scores_map_mean.reshape(scores_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
+        pr_sp_tmp = np.mean(pr_sp_2, axis=1)
+        pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
+        pr_sp = pr_sp_tmp
+        pr_px = normalize(gaussian_filter(scores_map_mean, sigma=4, axes=(1, 2)))
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(img_name)
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
-        results[img_name[0]]['pr_sp'].extend(class_map)  # 图片级
+        results[img_name[0]]['pr_sp1'].extend(class_map)  # 图片级
+        results[img_name[0]]['pr_sp2'].extend(pr_sp)  # 图片级
+        results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
 
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
@@ -75,7 +100,7 @@ def evaluate(val_dataloader, model, device):
     start_time = time.time()
     # 指标汇总
     table_ls = []
-
+    table_ls_2 = []
     obj_list = list(results.keys())
     pixel_auroc_lst = []
     pixel_aupro_lst = []
@@ -83,32 +108,51 @@ def evaluate(val_dataloader, model, device):
     image_auroc_lst = []
     for obj in obj_list:
         table = []
+        table2 = []
         table.append(obj)
+        table2.append(obj)
         results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
-        image_auroc = image_level_metrics(results[obj], "image-auroc")
-        image_ap = image_level_metrics(results[obj], "image-ap")
-        pixel_auroc = pixel_level_metrics(results[obj], "pixel-auroc")
-        pixel_aupro = pixel_level_metrics(results[obj], "pixel-aupro")
-        table.append(str(np.round(pixel_auroc * 100, decimals=1)))
-        table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-        table.append(str(np.round(image_auroc * 100, decimals=1)))
-        table.append(str(np.round(image_ap * 100, decimals=1)))
-        pixel_auroc_lst.append(pixel_auroc * 100)
-        pixel_aupro_lst.append(pixel_aupro * 100)
-        image_ap_lst.append(image_ap * 100)
-        image_auroc_lst.append(image_auroc * 100)
+        results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1']).detach().cpu()
+
+        image_auroc1, image_auroc2 = image_level_metrics(results[obj], "image-auroc")
+        image_ap1, image_ap2 = image_level_metrics(results[obj], "image-ap")
+
+        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
+        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+
+        table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
+        table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
+        table.append(str(np.round(image_auroc1 * 100, decimals=1)))
+        table.append(str(np.round(image_ap1 * 100, decimals=1)))
+
+        table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
+        table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
+        table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
+        table2.append(str(np.round(image_ap2 * 100, decimals=1)))
+
+        pixel_auroc_lst.append(pixel_auroc1 * 100)
+        pixel_aupro_lst.append(pixel_aupro1 * 100)
+        image_ap_lst.append(image_ap1 * 100)
+        image_auroc_lst.append(image_auroc1 * 100)
+
         table_ls.append(table)
+        table_ls_2.append(table2)
+
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
     result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
                       tablefmt="pipe")
+    result_2 = tabulate(table_ls_2, headers=['objects', 'pixel_auroc2', 'pixel_aupro2', 'image_auroc2', 'image_ap2'],
+                        tablefmt="pipe")
+
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
     content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
     logger.info(f"指标\n%s{result}")
+    logger.info(f"指标\n%s{result_2}")
     content += f"指标:\n{result}"
     return np.mean(pixel_auroc_lst), np.mean(pixel_aupro_lst), np.mean(image_ap_lst), np.mean(image_auroc_lst), content
 
@@ -140,7 +184,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/epoch_5.pth')  #
+                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-211/epoch_4.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -148,11 +192,11 @@ def get_args():
     # parser.add_argument('--save_freq', type=int, default=14)
     # parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
-    parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
+    parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
     # parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
     # parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
     # parser.add_argument("--experiment_name", type=str, default='baseline', help="zero shot")
-    parser.add_argument("--val_datasets_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
+    parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa',
                         help="zero shot")
 
     args = parser.parse_args()
@@ -187,8 +231,8 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test', product_list=['bottle'])
+    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', product_list=['candle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])

@@ -136,8 +136,6 @@ def train(args):
             train_lst.append(m)
         if 'repair_learner' in n:
             train_lst2.append(m)
-        if 'channel_weights' in n:
-            train_lst2.append(m)
         if 'channel_linear' in n:
             train_lst3.append(m)
 
@@ -196,10 +194,9 @@ def train(args):
             anomaly_map_list, text_probs, diff_score = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            loss_sum = 0
             loss_repair = 0
-            image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
-            image_loss_list.append(image_loss.item())
+            # image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
+            # image_loss_list.append(image_loss.item())
             # 4 b 2 h w
             loss_base = 0
             for num in range(len(anomaly_map_list)):
@@ -207,7 +204,7 @@ def train(args):
                 loss_base += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
             for num in range(len(diff_score)):
                 loss_repair += loss_dice(diff_score[num], gt)
-            loss_sum = image_loss + loss_base + loss_repair
+            loss_sum = loss_base + loss_repair
 
             loss_list.append(loss_sum)
             diff_loss_list.append(loss_repair)
@@ -215,9 +212,9 @@ def train(args):
             loss_sum.backward()
             optimizer.step()
             print(
-                f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()} img_loss:{image_loss.item()}  loss_repair:{loss_repair.item()}\n')
-            contents += f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()} img_loss:{image_loss.item()}  loss_repair:{loss_repair.item()}\n'
-            del loss_sum, text_probs, image_loss, loss_repair
+                f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
+            contents += f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
+            del loss_sum, text_probs, loss_repair
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
         if epoch % 15 == 0:
