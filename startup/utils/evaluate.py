@@ -16,6 +16,7 @@ from collections import defaultdict
 from scipy.ndimage import gaussian_filter
 from tqdm import tqdm
 import argparse
+import random
 
 
 def evaluate(val_dataloader, model, device):
@@ -139,7 +140,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision/baseline/epoch_14.pth')  #
+                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-210/epoch_15.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -159,14 +160,24 @@ def get_args():
     return args
 
 
+def setup_seed(seed):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
 if __name__ == '__main__':
-    from startup.ad_clip import CLIPVision
+    from startup.ad_clip import CLIPVision, CLIPVisionWithRepair
     from startup.utils import MVTecDataset, VisaDataset
     import torchvision.transforms as transforms
 
+    setup_seed(444)
     args = get_args()
     image_size = 518
-    model = CLIPVision(args)
+    model = CLIPVisionWithRepair(args)
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
     model.to(device)
     train_preprocess, val_preprocess = model.get_transform()
@@ -175,9 +186,11 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                              mode='test', product_list=['candle'])
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
+    model.channel_weights.data = checkpoint['channel_weights']
+    model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)
