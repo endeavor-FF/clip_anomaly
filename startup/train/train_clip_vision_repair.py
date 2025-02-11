@@ -64,7 +64,7 @@ def get_args():
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
     parser.add_argument('--batch_size', type=int, default=6)
-    parser.add_argument('--save_freq', type=int, default=5)
+    parser.add_argument('--save_freq', type=int, default=2)
     parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
@@ -113,17 +113,18 @@ def train(args):
     model.to(device)
     train_lst = []
     train_lst2 = []
-    # train_lst3 = []
+    train_lst3 = []
     for n, m in model.named_parameters():
         if 'meta_net' in n:
             train_lst.append(m)
         if 'repair_learner' in n:
             train_lst2.append(m)
         if 'channel_linear' in n:
-            train_lst2.append(m)
+            train_lst3.append(m)
 
     optimizer = torch.optim.Adam(
-        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.01}], lr=args.learning_rate,
+        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.0001},
+         {'params': train_lst3, 'lr': 0.0001}], lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
     train_preprocess, val_preprocess = model.get_transform()
@@ -194,12 +195,12 @@ def train(args):
             loss_sum.backward()
             optimizer.step()
             print(
-                f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}_diff-loss:{loss_repair.item()}')
+                f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}_diff-loss:{loss_repair.item()}\n')
             contents += f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}_diff-loss:{loss_repair.item()}'
             del loss_sum, text_probs, image_loss, loss_repair
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
-        if epoch == 1 or epoch % 15 == 0:
+        if epoch % 15 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
             # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             try:

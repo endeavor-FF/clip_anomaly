@@ -140,7 +140,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/epoch_15.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/epoch_5.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -192,6 +192,6 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
-    # model.channel_weights.data = checkpoint['channel_weights']
+    # model.channel_linear.load_state_dict(checkpoint['channel_linear'])
     model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)
