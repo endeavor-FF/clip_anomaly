@@ -6,7 +6,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
-batch_size=6
+batch_size=10
 epochs=15
 learning_rate=1e-2
 train_datasets_name='mvtec'
@@ -27,4 +27,4 @@ python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_d
 --train_datasets_path "$train_datasets_path" \
 --val_datasets_path "$val_datasets_path" \
 
-#nohup bash train_clip_vision_repair.sh > repair_debug_output_shell.log 2>&1 &
+#nohup bash train_clip_vision_repair_4090_211.sh > repair_debug_output_shell.log 2>&1 &
