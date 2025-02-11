@@ -64,7 +64,7 @@ def evaluate(val_dataloader, model, device):
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
         if isinstance(diff_scores, list):
             diff_score = torch.stack([torch.from_numpy(gaussian_filter(i, sigma=4)) for i in diff_score], dim=0)
-            results[img_name[0]]['anomaly_maps'].append(0.2 * scores_map + 0.8 * diff_score)  # 像素级
+            results[img_name[0]]['anomaly_maps'].append(0.8 * scores_map + 0.2 * diff_score)  # 像素级
         else:
             results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
 
