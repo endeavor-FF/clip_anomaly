@@ -64,7 +64,7 @@ def evaluate(val_dataloader, model, device):
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
         if isinstance(diff_scores, list):
             diff_score = torch.stack([torch.from_numpy(gaussian_filter(i, sigma=4)) for i in diff_score], dim=0)
-            results[img_name[0]]['anomaly_maps'].append(0.5 * scores_map + 0.5 * diff_score)  # 像素级
+            results[img_name[0]]['anomaly_maps'].append(0.2 * scores_map + 0.8 * diff_score)  # 像素级
         else:
             results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
 
@@ -177,7 +177,7 @@ if __name__ == '__main__':
     setup_seed(444)
     args = get_args()
     image_size = 518
-    model = CLIPVision(args)
+    model = CLIPVisionWithRepair(args)
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
     print(f'device:{device}')
     model.to(device)
@@ -192,6 +192,6 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
-    # model.channel_weights.data = checkpoint['channel_weights']
-    # model.repair_learner.load_state_dict(checkpoint['repair_learner'])
+    model.channel_weights.data = checkpoint['channel_weights']
+    model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)
