@@ -59,7 +59,7 @@ def evaluate(val_dataloader, model, device):
             scores_map_mean = torch.mean(scores_map, dim=0, keepdim=False)
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
-            scores_map_mean = scores_map_mean.detach.cpu()
+            scores_map_mean = scores_map_mean.detach().cpu()
         elif isinstance(scores_map_lst, np.ndarray):
             # class_map = class_map.tolist()
             scores_map = scores_map_lst
