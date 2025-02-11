@@ -14,13 +14,13 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair"
-experiment_name="baseline-210"
+experiment_name="baseline-211"
 
 python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \
 --learning_rate "$learning_rate" \
 --batch_size "$batch_size" \
---device "cuda" \
+--device "cpu" \
 --save_path "$save_path" \
 --experiment_name "$experiment_name" \
 --val_datasets_name "$val_datasets_name" \
