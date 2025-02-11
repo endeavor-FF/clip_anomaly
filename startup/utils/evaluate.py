@@ -134,7 +134,7 @@ def get_args():
         help="features used",
     )  #
     parser.add_argument(
-        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+        "--device", type=str, default="cuda", help="running on cpu only!, default=False"
     )
     parser.add_argument("--image_size", type=int, default=518, help="image size")
     parser.add_argument("--device_id", type=int, default=0, help="image size")
@@ -179,6 +179,7 @@ if __name__ == '__main__':
     image_size = 518
     model = CLIPVisionWithRepair(args)
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
+    print(f'device:{device}')
     model.to(device)
     train_preprocess, val_preprocess = model.get_transform()
     target_trans = transforms.Compose([
@@ -186,8 +187,8 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test')
+    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                              mode='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
