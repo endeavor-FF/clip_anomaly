@@ -100,7 +100,7 @@ def train(args):
     model.prompt_learner.meta_net.train()
     model.repair_learner.train()
     model.channel_weights.requires_grad = True
-    # model.to(device)
+    model.to(device)
     train_lst = []
     train_lst2 = []
     # train_lst3 = []
