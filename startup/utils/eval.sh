@@ -4,4 +4,4 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 python "$SCRIPT_DIR/evaluate.py"
 
-#nohup bash eval.sh > repair-baseline210-evaluation.log 2>&1 &
+#nohup bash eval.sh > baseline210-evaluation.log 2>&1 &

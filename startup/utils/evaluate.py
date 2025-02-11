@@ -140,7 +140,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-210/epoch_15.pth')  #
+                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision/baseline-210/epoch_14.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -177,7 +177,7 @@ if __name__ == '__main__':
     setup_seed(444)
     args = get_args()
     image_size = 518
-    model = CLIPVisionWithRepair(args)
+    model = CLIPVision(args)
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
     print(f'device:{device}')
     model.to(device)
@@ -192,6 +192,6 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
-    model.channel_weights.data = checkpoint['channel_weights']
-    model.repair_learner.load_state_dict(checkpoint['repair_learner'])
+    # model.channel_weights.data = checkpoint['channel_weights']
+    # model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)
