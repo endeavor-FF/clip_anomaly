@@ -140,7 +140,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-210/epoch_14.pth')  #
+                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-210/epoch_15.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
