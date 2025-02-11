@@ -103,10 +103,13 @@ def train(args):
     # model.to(device)
     train_lst = []
     train_lst2 = []
+    # train_lst3 = []
     for n, m in model.named_parameters():
         if 'meta_net' in n:
             train_lst.append(m)
         if 'repair_learner' in n:
+            train_lst2.append(m)
+        if 'channel_weights' in n:
             train_lst2.append(m)
 
     optimizer = torch.optim.Adam(

@@ -140,7 +140,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/baseline-210/epoch_15.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/epoch_15.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -148,11 +148,11 @@ def get_args():
     # parser.add_argument('--save_freq', type=int, default=14)
     # parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
-    parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
+    parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
     # parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
     # parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
     # parser.add_argument("--experiment_name", type=str, default='baseline', help="zero shot")
-    parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa',
+    parser.add_argument("--val_datasets_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
                         help="zero shot")
 
     args = parser.parse_args()
@@ -187,8 +187,8 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                              mode='test')
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', product_list=['bottle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])

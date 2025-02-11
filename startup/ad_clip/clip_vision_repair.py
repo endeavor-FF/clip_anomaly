@@ -174,7 +174,8 @@ class CLIPVisionWithRepair(nn.Module):
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
         self.repair_learner = UnifiedPRepair(768)
-        self.channel_weights = nn.Parameter(torch.ones(768))
+        self.channel_weights = nn.Parameter(torch.randn(768, 1) * 0.01)
+        torch.nn.init.xavier_normal_(self.channel_weights)
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
@@ -296,13 +297,17 @@ class CLIPVisionWithRepair(nn.Module):
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
                 anomaly_map_list.append(anomaly_map.permute(0, 3, 1, 2))
-                logits = torch.sum(
-                    (patch_feature_repair[:, 1:, ] - patch_feature[:, 1:, ]) * self.channel_weights.view(1, 1, -1),
-                    dim=2) / 768 ** 0.5
-                side = int(logits.shape[1] ** 0.5)
-                logits_inter = torch.nn.functional.interpolate(logits.reshape(logits.shape[0], 1, side, side),
+                # logits = torch.sum(
+                #     (patch_feature_repair[:, 1:, ] - patch_feature[:, 1:, ]) * self.channel_weights.view(1, 1, -1),
+                #     dim=2) / 768 ** 0.5
+                diff_logits = patch_feature_repair[:, 1:, :] - patch_feature[:, 1:, :]
+                scores = torch.einsum('bnc,c->bn', diff_logits, self.channel_weights)
+                scores = scores / (diff_logits.shape[-1] ** 0.5)  # 归一化
+                # debug_logits = torch.sum(debug_logits, dim=2)
+                side = int(scores.shape[1] ** 0.5)
+                logits_inter = torch.nn.functional.interpolate(scores.reshape(scores.shape[0], 1, side, side),
                                                                self.args.image_size,
-                                                               mode='bilinear').reshape(logits.shape[0], -1)
+                                                               mode='bilinear').reshape(scores.shape[0], -1)
                 anomaly_diff_score.append(
                     torch.sigmoid(logits_inter).reshape(logits_inter.shape[0], self.args.image_size,
                                                         self.args.image_size))
