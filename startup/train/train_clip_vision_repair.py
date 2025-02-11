@@ -111,9 +111,9 @@ def train(args):
     model.repair_learner.train()
     model.channel_linear.train()
     model.to(device)
-    train_lst = []
-    train_lst2 = []
-    train_lst3 = []
+    # train_lst = []
+    # train_lst2 = []
+    # train_lst3 = []
     # for n, m in model.named_parameters():
     #     if 'unified_attn' in n:
     #         train_lst2.append(m)  # 5e-5
@@ -201,21 +201,22 @@ def train(args):
             image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
             image_loss_list.append(image_loss.item())
             # 4 b 2 h w
+            loss_base = 0
             for num in range(len(anomaly_map_list)):
-                loss_sum += loss_focal(anomaly_map_list[num], gt)
-                loss_sum += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
+                loss_base += loss_focal(anomaly_map_list[num], gt)
+                loss_base += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
             for num in range(len(diff_score)):
                 loss_repair += loss_dice(diff_score[num], gt)
-            loss_sum += image_loss
-            loss_sum += loss_repair
+            loss_sum = image_loss + loss_base + loss_repair
+
             loss_list.append(loss_sum)
             diff_loss_list.append(loss_repair)
             optimizer.zero_grad()
             loss_sum.backward()
             optimizer.step()
             print(
-                f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}_diff-loss:{loss_repair.item()}\n')
-            contents += f'epoch:{epoch}_batch:{idx}_loss:{loss_sum.item()}_img-loss:{image_loss.item()}_diff-loss:{loss_repair.item()}'
+                f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()} img_loss:{image_loss.item()}  loss_repair:{loss_repair.item()}\n')
+            contents += f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()} img_loss:{image_loss.item()}  loss_repair:{loss_repair.item()}\n'
             del loss_sum, text_probs, image_loss, loss_repair
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
