@@ -113,7 +113,8 @@ def evaluate(val_dataloader, model, device):
         table.append(obj)
         table2.append(obj)
         results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
-        results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1']).detach().cpu()
+        # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
+        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
 
         image_auroc1, image_auroc2 = image_level_metrics(results[obj], "image-auroc")
         image_ap1, image_ap2 = image_level_metrics(results[obj], "image-ap")
