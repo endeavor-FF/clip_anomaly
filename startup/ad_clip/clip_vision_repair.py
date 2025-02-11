@@ -174,8 +174,8 @@ class CLIPVisionWithRepair(nn.Module):
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
         self.repair_learner = UnifiedPRepair(768)
-        self.channel_weights = nn.Parameter(torch.randn(768, 1) * 0.01)
-        torch.nn.init.xavier_normal_(self.channel_weights)
+        self.channel_weights = nn.Parameter(torch.randn(768) * 0.01)
+        # torch.nn.init.xavier_normal_(self.channel_weights)
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
@@ -302,6 +302,7 @@ class CLIPVisionWithRepair(nn.Module):
                 #     dim=2) / 768 ** 0.5
                 diff_logits = patch_feature_repair[:, 1:, :] - patch_feature[:, 1:, :]
                 scores = torch.einsum('bnc,c->bn', diff_logits, self.channel_weights)
+                # scores = (diff_logits @ self.channel_weights).squeeze()
                 scores = scores / (diff_logits.shape[-1] ** 0.5)  # 归一化
                 # debug_logits = torch.sum(debug_logits, dim=2)
                 side = int(scores.shape[1] ** 0.5)
