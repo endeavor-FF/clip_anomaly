@@ -122,7 +122,6 @@ def train(args):
     optimizer = torch.optim.Adam(
         [{'params': train_lst, 'lr': 1e-4, 'weight_decay': 0.007},
          {'params': train_lst2, 'lr': 1e-5, 'weight_decay': 0.007}],
-        lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
     train_preprocess, val_preprocess = model.get_transform()
