@@ -20,7 +20,7 @@ python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_d
 --epochs "$epochs" \
 --learning_rate "$learning_rate" \
 --batch_size "$batch_size" \
---device "cpu" \
+--device "cuda" \
 --save_path "$save_path" \
 --experiment_name "$experiment_name" \
 --val_datasets_name "$val_datasets_name" \
