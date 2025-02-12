@@ -124,7 +124,8 @@ def loss_function(pre_f, post_f, target):
     cos_loss = torch.nn.CosineSimilarity()
     # 异常 并修复  两者的相似度为0
     if bool(target == 1):
-        loss = torch.mean(cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
+        loss = torch.mean(1 + cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
     else:
+        # 正常  两者的相似度为1
         loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
     return loss

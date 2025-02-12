@@ -27,4 +27,4 @@ python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_d
 --train_datasets_path "$train_datasets_path" \
 --val_datasets_path "$val_datasets_path" \
 
-#nohup bash train_clip_vision_repair.sh > repair_debug_output_shell_3090_212.log 2>&1 &
+#nohup bash train_clip_vision_repair.sh > repair_cos_output_shell_2080_212.log 2>&1 &

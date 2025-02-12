@@ -357,10 +357,15 @@ if __name__ == "__main__":
     # pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
     # pr_sp = pr_sp_tmp
     import torch.nn.functional as F
+
     n = torch.randn(6, 1370, 768)
-    fs = torch.randn(6, 64, 37, 37)
-    ft = torch.randn(6, 64, 37, 37)
-    ft_norm = F.normalize(ft, p=2)
-    a = 1 - F.cosine_similarity(fs, ft)
-    a_map = torch.unsqueeze(a, dim=1)
-    print(1)
+
+    cos_loss = torch.nn.CosineSimilarity()
+    for _ in range(60):
+        fs = torch.randn(1, 1000)
+        ft = torch.randn(1, 1000)
+        print(torch.mean(cos_loss(fs, ft)))
+    # ft_norm = F.normalize(ft, p=2)
+    # a = 1 - F.cosine_similarity(fs, ft)
+    # a_map = torch.unsqueeze(a, dim=1)
+    # print(1)
