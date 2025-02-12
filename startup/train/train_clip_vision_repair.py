@@ -10,7 +10,7 @@ import random
 import numpy as np
 import torch.nn.functional as F
 from startup.ad_clip import CLIPVisionWithRepair
-from startup.utils import MVTecDataset, VisaDataset, FocalLoss, BinaryDiceLoss, evaluate
+from startup.utils import MVTecDataset, VisaDataset, FocalLoss, BinaryDiceLoss, evaluate, loss_function
 import torch
 import os
 from tqdm import tqdm
@@ -151,7 +151,7 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train')
+                                     target_transform=target_trans, mode='train',product_list=['bottle'])
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                     mode='train')
@@ -185,8 +185,8 @@ def train(args):
             idx += 1
             image = items['img'].to(device)
             class_name = items['cls_name']
-            label = items['anomaly']
-            anomaly_map_list, text_probs, diff_score = model(image, class_name)  # torch.Size([5])
+            labels = items['anomaly']
+            anomaly_map_list, text_probs, pair_feats = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
             loss_repair = 0
@@ -197,8 +197,10 @@ def train(args):
             for num in range(len(anomaly_map_list)):
                 loss_base += loss_focal(anomaly_map_list[num], gt)
                 loss_base += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
-            for num in range(len(diff_score)):
-                loss_repair += loss_dice(diff_score[num], gt)
+            pre_feats, post_feats = pair_feats
+            for idx, label in enumerate(labels):
+                loss_repair += loss_function(pre_feats[idx, 1:, :], post_feats[idx, 1:, :], label)
+
             loss_sum = loss_base + loss_repair
             loss_bases.append(loss_base)
             loss_list.append(loss_sum)

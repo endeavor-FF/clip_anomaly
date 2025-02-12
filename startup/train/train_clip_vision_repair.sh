@@ -14,7 +14,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair"
-experiment_name="baseline-212"
+experiment_name="cosine-212"
 
 python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \

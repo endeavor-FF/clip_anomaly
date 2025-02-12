@@ -356,8 +356,11 @@ if __name__ == "__main__":
     # pr_sp_tmp = np.mean(pr_sp_1, axis=1) + np.mean(pr_sp_2, axis=1)
     # pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
     # pr_sp = pr_sp_tmp
-
-    loss = FocalLoss()
-    t = torch.randn(6, 518, 518)
-    gt = torch.randn(6, 518, 518)
-    a = loss(t,gt)
+    import torch.nn.functional as F
+    n = torch.randn(6, 1370, 768)
+    fs = torch.randn(6, 64, 37, 37)
+    ft = torch.randn(6, 64, 37, 37)
+    ft_norm = F.normalize(ft, p=2)
+    a = 1 - F.cosine_similarity(fs, ft)
+    a_map = torch.unsqueeze(a, dim=1)
+    print(1)

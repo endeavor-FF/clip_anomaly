@@ -75,7 +75,6 @@ class UnifiedPRepair(nn.Module):
         self.channel_linear = nn.Linear(in_features=768, out_features=1)
         nn.init.xavier_uniform_(self.channel_linear.weight)
 
-
     def forward(self, img_feats, text_feats):
         """
         输入:
@@ -177,7 +176,6 @@ class CLIPVisionWithRepair(nn.Module):
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
         self.repair_learner = UnifiedPRepair(768)
-
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
@@ -290,36 +288,35 @@ class CLIPVisionWithRepair(nn.Module):
         patch_tokens_len:7
         '''
         anomaly_diff_score = []
+        patch_token_selected = []
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
+                patch_token_selected.append(patch_feature)
                 patch_feature_norm = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
 
                 similarity, _ = self.compute_similarity(patch_feature_norm, text_features)  # (B,1370,2)
-
-                patch_feature_repair = self.repair_learner(patch_feature, text_features)
 
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
                 anomaly_map_list.append(anomaly_map.permute(0, 3, 1, 2))
-                # patch_feature_mean = torch.mean(patch_feature, dim=-1)
-                # patch_feature_std = torch.std(patch_feature, dim=-1)
-                #
-                # patch_feature_repair_mean = torch.mean(patch_feature_repair, dim=-1)
-                # patch_feature_repair_std = torch.std(patch_feature_repair, dim=-1)
-                diff_logits = patch_feature_repair[:, 1:, :] - patch_feature[:, 1:, :]
+
                 # diff_logits_mean = torch.mean(diff_logits, dim=-1)
                 # diff_logits_std = torch.std(diff_logits, dim=-1)
-                scores = self.repair_learner.channel_linear(diff_logits).squeeze(-1)
+                # scores = self.repair_learner.channel_linear(diff_logits).squeeze(-1)
+                #
+                # side = int(scores.shape[1] ** 0.5)
+                # logits_inter = torch.nn.functional.interpolate(scores.reshape(scores.shape[0], 1, side, side),
+                #                                                self.args.image_size,
+                #                                                mode='bilinear').reshape(scores.shape[0], -1)
+                # anomaly_diff_score.append(
+                #     torch.sigmoid(logits_inter).reshape(logits_inter.shape[0], self.args.image_size,
+                #                                         self.args.image_size))
 
-                side = int(scores.shape[1] ** 0.5)
-                logits_inter = torch.nn.functional.interpolate(scores.reshape(scores.shape[0], 1, side, side),
-                                                               self.args.image_size,
-                                                               mode='bilinear').reshape(scores.shape[0], -1)
-                anomaly_diff_score.append(
-                    torch.sigmoid(logits_inter).reshape(logits_inter.shape[0], self.args.image_size,
-                                                        self.args.image_size))
-        return anomaly_map_list, text_probs, anomaly_diff_score
+        mean_patch_feature = torch.mean(torch.stack(patch_token_selected), dim=0, keepdim=False)
+        patch_feature_repair = self.repair_learner(mean_patch_feature, text_features)
+        pair_feats = (mean_patch_feature, patch_feature_repair)  # (b,1370,768)
+        return anomaly_map_list, text_probs, pair_feats
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)

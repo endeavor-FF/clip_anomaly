@@ -4,6 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from math import exp
 
+
 class FocalLoss(nn.Module):
     """
     copy from: https://github.com/Hsuxu/Loss_ToolBox-PyTorch/blob/master/FocalLoss/FocalLoss.py
@@ -18,7 +19,7 @@ class FocalLoss(nn.Module):
     :param size_average: (bool, optional) By default, the losses are averaged over each loss element in the batch.
     """
 
-    def __init__(self, apply_nonlin=None, alpha= None, gamma=2, balance_index=1, smooth=1e-5, size_average=True):
+    def __init__(self, apply_nonlin=None, alpha=None, gamma=2, balance_index=1, smooth=1e-5, size_average=True):
         super(FocalLoss, self).__init__()
         self.apply_nonlin = apply_nonlin
         self.alpha = alpha
@@ -105,3 +106,25 @@ class BinaryDiceLoss(nn.Module):
         # 计算一个批次中平均每张图的损失
         loss = 1 - N_dice_eff.sum() / N
         return loss
+
+
+def loss_function(pre_f, post_f, target):
+    '''
+
+    Parameters
+    ----------
+    pre_f (dim,w,h)
+    post_f(dim,w,h)
+    target 0 / 1
+
+    Returns
+    -------
+
+    '''
+    cos_loss = torch.nn.CosineSimilarity()
+    # 异常 并修复  两者的相似度为0
+    if bool(target == 1):
+        loss = torch.mean(cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
+    else:
+        loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
+    return loss
