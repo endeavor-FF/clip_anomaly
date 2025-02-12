@@ -109,7 +109,6 @@ def train(args):
     model = CLIPVisionWithRepair(args)
     model.prompt_learner.meta_net.train()
     model.repair_learner.train()
-    model.channel_linear.train()
     model.to(device)
     # train_lst = []
     # train_lst2 = []
