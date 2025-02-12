@@ -227,7 +227,7 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
+            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
         contents += f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch) + '.pth')
