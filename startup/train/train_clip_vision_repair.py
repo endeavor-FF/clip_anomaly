@@ -198,8 +198,8 @@ def train(args):
                 loss_base += loss_focal(anomaly_map_list[num], gt)
                 loss_base += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
             pre_feats, post_feats = pair_feats
-            for idx, label in enumerate(labels):
-                loss_repair += loss_function(pre_feats[idx, 1:, :], post_feats[idx, 1:, :], label)
+            for i, label in enumerate(labels):
+                loss_repair += loss_function(pre_feats[i, 1:, :], post_feats[i, 1:, :], label)
 
             loss_sum = loss_base + loss_repair
             loss_bases.append(loss_base)
