@@ -112,7 +112,7 @@ def pixel_level_metrics(results, metric):
     pr2 = np.array(pr2)
     if metric == 'pixel-auroc':
         performance1 = roc_auc_score(gt.ravel(), pr.ravel())
-        # performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
+        performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
     elif metric == 'pixel-aupro':
         if len(gt.shape) == 4:
             gt = gt.squeeze(1)
@@ -121,5 +121,5 @@ def pixel_level_metrics(results, metric):
             pr2 = pr2.squeeze(1)
 
         performance1 = cal_pro_score(gt, pr)
-        # performance2 = cal_pro_score(gt, pr2)
-    return performance1
+        performance2 = cal_pro_score(gt, pr2)
+    return performance1, performance2

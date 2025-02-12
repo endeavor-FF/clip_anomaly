@@ -7,6 +7,7 @@
 @Desc   : 
 """
 import torch
+import torch.nn.functional as F
 import numpy as np
 from loguru import logger
 from startup.utils import image_level_metrics, pixel_level_metrics
@@ -69,6 +70,17 @@ def evaluate(val_dataloader, model, device):
             diff_score_mean = torch.mean(diff_score, dim=0, keepdim=False)
             diff_score_mean = diff_score_mean.detach().cpu()
             diff_score = diff_score.detach().cpu()
+        if isinstance(diff_scores, tuple):
+            fs, ft = diff_scores  # b 1370 768
+            fs = fs[:, 1:, :].permute(0, 2, 1)
+            ft = ft[:, 1:, :].permute(0, 2, 1)
+            a_map = 1 - F.cosine_similarity(fs, ft)
+            a_map = torch.unsqueeze(a_map, dim=1)  # b 1 1369
+            patch_size = int(a_map.shape[-1] ** 0.5)
+            a_map = a_map.reshape(-1, 1, patch_size, patch_size)
+            a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
+            a_map = a_map[0, 0, :, :].detach().cpu()
+            results[img_name[0]]['anomaly_maps1'].append(a_map)
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
@@ -83,7 +95,7 @@ def evaluate(val_dataloader, model, device):
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
         results[img_name[0]]['pr_sp1'].extend(class_map)  # 图片级
         results[img_name[0]]['pr_sp2'].extend(pr_sp)  # 图片级
-        results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
+        # results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
 
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
@@ -119,11 +131,13 @@ def evaluate(val_dataloader, model, device):
         image_auroc2 = image_level_metrics(results[obj], "image-auroc")
         image_ap2 = image_level_metrics(results[obj], "image-ap")
 
-        pixel_auroc1 = pixel_level_metrics(results[obj], "pixel-auroc")
-        pixel_aupro1 = pixel_level_metrics(results[obj], "pixel-aupro")
+        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
+        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
 
         table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
+        table.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
         table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
+        table.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
         table.append(str(np.round(image_auroc2 * 100, decimals=1)))
         table.append(str(np.round(image_ap2 * 100, decimals=1)))
 
@@ -133,18 +147,22 @@ def evaluate(val_dataloader, model, device):
         # table2.append(str(np.round(image_ap2 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc1 * 100)
+        pixel_auroc_lst.append(pixel_auroc2 * 100)
         pixel_aupro_lst.append(pixel_aupro1 * 100)
+        pixel_aupro_lst.append(pixel_aupro2 * 100)
         image_ap_lst.append(image_ap2 * 100)
         image_auroc_lst.append(image_auroc2 * 100)
 
         table_ls.append(table)
         # table_ls_2.append(table2)
 
-    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
+    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)), '',
+                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)), '',
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
-    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+    result = tabulate(table_ls,
+                      headers=['objects', 'pixel_auroc', 'pixel_auroc2', 'pixel_aupro', 'pixel_aupro2', 'image_auroc',
+                               'image_ap'],
                       tablefmt="pipe")
 
     end_time = time.time()
@@ -183,7 +201,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/epoch_8.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/212-cos/epoch_8.pth')  #
 
     # parser.add_argument('--learning_rate', type=float, default=0.01)
 
