@@ -8,6 +8,7 @@
 """
 import random
 import numpy as np
+import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPVisionWithRepair
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, BinaryDiceLoss, evaluate, loss_function
@@ -60,6 +61,7 @@ def get_args():
     parser.add_argument("--image_size", type=int, default=518, help="image size")
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     parser.add_argument('--save_path', type=str, default='../train_result')  #
+    parser.add_argument('--resume_ckp', type=str, default='')  #
 
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
@@ -110,6 +112,16 @@ def train(args):
     model.prompt_learner.meta_net.train()
     model.repair_learner.train()
     model.to(device)
+    cur_epoch = 0
+    if args.resume_ckp != '':
+        match = re.search(r'epoch_(\d+)', args.resume_ckp)
+        if match:
+            epoch_number = int(match.group(1))
+            cur_epoch = epoch_number
+        resume_ckp = torch.load(args.resume_ckp)
+        model.prompt_learner.meta_net.load_state_dict(resume_ckp['meta_net'])
+        model.repair_learner.load_state_dict(resume_ckp['repair_learner'])
+        print(f'继续训练：{cur_epoch}')
     # train_lst = []
     # train_lst2 = []
     # train_lst3 = []
@@ -209,8 +221,8 @@ def train(args):
             loss_sum.backward()
             optimizer.step()
             print(
-                f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
-            contents += f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
+                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
+            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
             del loss_sum, text_probs, loss_repair, loss_base
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
@@ -229,10 +241,10 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
-        contents += f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
+            f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
+        contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
         if epoch % args.save_freq == 0:
-            ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch) + '.pth')
+            ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'meta_net': model.prompt_learner.meta_net.state_dict(),
                          'repair_learner': model.repair_learner.state_dict()}
             torch.save(save_dict, ckp_path)
