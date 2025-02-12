@@ -147,8 +147,8 @@ def train(args):
         if 'repair_learner' in n:
             train_lst2.append(m)
 
-    optimizer = torch.optim.Adam(
-        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.001}], lr=args.learning_rate,
+    optimizer = torch.optim.AdamW(
+        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 1e-4}], lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
     train_preprocess, val_preprocess = model.get_transform()

@@ -14,8 +14,9 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair"
-experiment_name="cosine-212"
-resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-212/epoch_8.pth"
+experiment_name="cosine-212-new"
+#resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-212/epoch_8.pth"
+resume_ckp=''
 python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \
 --learning_rate "$learning_rate" \
@@ -28,4 +29,4 @@ python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_d
 --val_datasets_path "$val_datasets_path" \
 --resume_ckp "$resume_ckp" \
 
-#nohup bash train_clip_vision_repair.sh > resume_repair_cos_output_shell_2080_212.log 2>&1 &
+#nohup bash train_clip_vision_repair.sh > new_repair_cos_output_shell_2080_212.log 2>&1 &

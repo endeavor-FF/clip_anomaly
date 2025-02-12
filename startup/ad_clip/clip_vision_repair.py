@@ -66,14 +66,12 @@ class UnifiedPRepair(nn.Module):
         self.unified_attn = nn.MultiheadAttention(dim, num_heads, batch_first=True)
         # 修复层
         self.repair_mlp = nn.Sequential(
+            nn.Linear(dim, dim * 2),
+            nn.ReLU(inplace=True),
             nn.Linear(dim * 2, dim),
-            nn.GELU(),
-            nn.LayerNorm(dim),
-            nn.Linear(dim, dim)
+            nn.ReLU(inplace=True),
         )
         self.norm = nn.LayerNorm(dim)
-        self.channel_linear = nn.Linear(in_features=768, out_features=1)
-        nn.init.xavier_uniform_(self.channel_linear.weight)
 
     def forward(self, img_feats, text_feats):
         """
@@ -91,13 +89,13 @@ class UnifiedPRepair(nn.Module):
         abnormal_text = text_feats[:, 1:2, :]  # (b,1,768)
 
         # 合并文本特征为 (b,2,768)
-        combined_text = torch.cat([normal_text, abnormal_text], dim=1)
+        # combined_text = torch.cat([normal_text, abnormal_text], dim=1)
 
         # 统一注意力计算（图像作为Query，合并文本作为Key/Value）
         attn_output, attn_weights = self.unified_attn(
             query=img_flat,
-            key=combined_text,
-            value=combined_text
+            key=abnormal_text,
+            value=abnormal_text
         )  # attn_output: (b,1369,768), attn_weights: (b,1369,2)
 
         # 从注意力权重中分离异常/正常响应
@@ -105,16 +103,16 @@ class UnifiedPRepair(nn.Module):
         abnormal_attn = attn_weights[:, :, 1]  # (b,1369) → 对正常文本的注意力
 
         # 计算修复权重（对比异常与正常注意力）
-        repair_weight = torch.sigmoid(abnormal_attn - normal_attn).unsqueeze(-1)  # (b,1369,1)
+        # repair_weight = torch.sigmoid(abnormal_attn - normal_attn).unsqueeze(-1)  # (b,1369,1)
 
         # 特征修复（仅使用异常文本引导）
         abnormal_text_expanded = abnormal_text.expand(-1, n, -1)  # (b,1369,768)
         fused_feats = torch.cat([img_flat, abnormal_text_expanded], dim=-1)
-        repaired_feats_flat = self.repair_mlp(fused_feats)
+        repaired_feats_flat = self.repair_mlp(attn_output)
 
         # 加权融合
-        final_feats_flat = img_flat + repair_weight * repaired_feats_flat
-        return self.norm(final_feats_flat).view(b, n, c)
+        # final_feats_flat = img_flat + repair_weight * repaired_feats_flat
+        return self.norm(repaired_feats_flat).view(b, n, c)
 
     def _init_weights(self):
         # 初始化注意力层的查询、键、值投影矩阵
