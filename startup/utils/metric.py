@@ -19,13 +19,13 @@ def image_level_metrics(results, metric):
     pr1 = np.array(pr1)
     pr2 = np.array(pr2)
     if metric == 'image-auroc':
-        performance1 = roc_auc_score(gt, pr1)
+        # performance1 = roc_auc_score(gt, pr1)
         performance2 = roc_auc_score(gt, pr2)
     elif metric == 'image-ap':
-        performance1 = average_precision_score(gt, pr1)
+        # performance1 = average_precision_score(gt, pr1)
         performance2 = average_precision_score(gt, pr2)
 
-    return performance1, performance2
+    return performance2
 
 
 def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):
@@ -112,7 +112,7 @@ def pixel_level_metrics(results, metric):
     pr2 = np.array(pr2)
     if metric == 'pixel-auroc':
         performance1 = roc_auc_score(gt.ravel(), pr.ravel())
-        performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
+        # performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
     elif metric == 'pixel-aupro':
         if len(gt.shape) == 4:
             gt = gt.squeeze(1)
@@ -121,5 +121,5 @@ def pixel_level_metrics(results, metric):
             pr2 = pr2.squeeze(1)
 
         performance1 = cal_pro_score(gt, pr)
-        performance2 = cal_pro_score(gt, pr2)
-    return performance1, performance2
+        # performance2 = cal_pro_score(gt, pr2)
+    return performance1

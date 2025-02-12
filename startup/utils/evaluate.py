@@ -72,10 +72,9 @@ def evaluate(val_dataloader, model, device):
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
-        print(f'scores_map_mean{scores_map_mean.shape}')
         pr_sp_2 = np.partition(scores_map_mean.reshape(scores_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
-        # pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
+
         pr_sp = pr_sp_tmp
         pr_px = normalize(gaussian_filter(scores_map_mean, sigma=4, axes=(1, 2)))
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
@@ -101,7 +100,6 @@ def evaluate(val_dataloader, model, device):
     start_time = time.time()
     # 指标汇总
     table_ls = []
-    table_ls_2 = []
     obj_list = list(results.keys())
     pixel_auroc_lst = []
     pixel_aupro_lst = []
@@ -115,30 +113,32 @@ def evaluate(val_dataloader, model, device):
         results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
         # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
         results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        pr_sp_tmp = np.array(results[obj]['pr_sp2'])
+        pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
+        results[obj]['pr_sp2'] = pr_sp_tmp
+        image_auroc2 = image_level_metrics(results[obj], "image-auroc")
+        image_ap2 = image_level_metrics(results[obj], "image-ap")
 
-        image_auroc1, image_auroc2 = image_level_metrics(results[obj], "image-auroc")
-        image_ap1, image_ap2 = image_level_metrics(results[obj], "image-ap")
-
-        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
-        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+        pixel_auroc1 = pixel_level_metrics(results[obj], "pixel-auroc")
+        pixel_aupro1 = pixel_level_metrics(results[obj], "pixel-aupro")
 
         table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
         table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
-        table.append(str(np.round(image_auroc1 * 100, decimals=1)))
-        table.append(str(np.round(image_ap1 * 100, decimals=1)))
+        table.append(str(np.round(image_auroc2 * 100, decimals=1)))
+        table.append(str(np.round(image_ap2 * 100, decimals=1)))
 
-        table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
-        table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
-        table2.append(str(np.round(image_ap2 * 100, decimals=1)))
+        # table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
+        # table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
+        # table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
+        # table2.append(str(np.round(image_ap2 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc1 * 100)
         pixel_aupro_lst.append(pixel_aupro1 * 100)
-        image_ap_lst.append(image_ap1 * 100)
-        image_auroc_lst.append(image_auroc1 * 100)
+        image_ap_lst.append(image_ap2 * 100)
+        image_auroc_lst.append(image_auroc2 * 100)
 
         table_ls.append(table)
-        table_ls_2.append(table2)
+        # table_ls_2.append(table2)
 
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
@@ -146,15 +146,12 @@ def evaluate(val_dataloader, model, device):
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
     result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
                       tablefmt="pipe")
-    result_2 = tabulate(table_ls_2, headers=['objects', 'pixel_auroc2', 'pixel_aupro2', 'image_auroc2', 'image_ap2'],
-                        tablefmt="pipe")
 
     end_time = time.time()
     elapsed_time = end_time - start_time
     logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
     content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
     logger.info(f"指标\n%s{result}")
-    logger.info(f"指标\n%s{result_2}")
     content += f"指标:\n{result}"
     return np.mean(pixel_auroc_lst), np.mean(pixel_aupro_lst), np.mean(image_ap_lst), np.mean(image_auroc_lst), content
 

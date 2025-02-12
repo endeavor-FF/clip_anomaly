@@ -130,18 +130,14 @@ def train(args):
     # )
     train_lst = []
     train_lst2 = []
-    train_lst3 = []
     for n, m in model.named_parameters():
         if 'meta_net' in n:
             train_lst.append(m)
         if 'repair_learner' in n:
             train_lst2.append(m)
-        if 'channel_linear' in n:
-            train_lst3.append(m)
 
     optimizer = torch.optim.Adam(
-        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.01},
-         {'params': train_lst3, 'lr': 1e-4}], lr=args.learning_rate,
+        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 0.001}], lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
     train_preprocess, val_preprocess = model.get_transform()
@@ -182,7 +178,7 @@ def train(args):
     for epoch in range(epochs):
         epoch += 1
         loss_list = []
-        image_loss_list = []
+        loss_bases = []
         diff_loss_list = []
         idx = 0
         train_tqdm = tqdm(train_dataloader)
@@ -205,7 +201,7 @@ def train(args):
             for num in range(len(diff_score)):
                 loss_repair += loss_dice(diff_score[num], gt)
             loss_sum = loss_base + loss_repair
-
+            loss_bases.append(loss_base)
             loss_list.append(loss_sum)
             diff_loss_list.append(loss_repair)
             optimizer.zero_grad()
@@ -214,7 +210,7 @@ def train(args):
             print(
                 f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
             contents += f'epoch:{epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
-            del loss_sum, text_probs, loss_repair
+            del loss_sum, text_probs, loss_repair, loss_base
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
         if epoch % 15 == 0:
@@ -232,12 +228,11 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} img_loss:{np.mean([i for i in image_loss_list])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
-        contents += f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} img_loss:{np.mean([i for i in image_loss_list])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
+            f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
+        contents += f'epoch_{epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch) + '.pth')
             save_dict = {'meta_net': model.prompt_learner.meta_net.state_dict(),
-                         'channel_linear': model.channel_linear.state_dict(),
                          'repair_learner': model.repair_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
