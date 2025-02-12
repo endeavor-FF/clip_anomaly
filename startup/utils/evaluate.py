@@ -79,7 +79,7 @@ def evaluate(val_dataloader, model, device):
             patch_size = int(a_map.shape[-1] ** 0.5)
             a_map = a_map.reshape(-1, 1, patch_size, patch_size)
             a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
-            a_map = a_map[0, 0, :, :].detach().cpu()
+            a_map = a_map[:, 0, :, :].detach().cpu()
             results[img_name[0]]['anomaly_maps1'].append(a_map)
 
         can_k = -2000
