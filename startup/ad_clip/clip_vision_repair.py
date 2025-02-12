@@ -99,8 +99,8 @@ class UnifiedPRepair(nn.Module):
         )  # attn_output: (b,1369,768), attn_weights: (b,1369,2)
 
         # 从注意力权重中分离异常/正常响应
-        normal_attn = attn_weights[:, :, 0]  # (b,1369) → 对异常文本的注意力
-        abnormal_attn = attn_weights[:, :, 1]  # (b,1369) → 对正常文本的注意力
+        # normal_attn = attn_weights[:, :, 0]  # (b,1369) → 对异常文本的注意力
+        # abnormal_attn = attn_weights[:, :, 1]  # (b,1369) → 对正常文本的注意力
 
         # 计算修复权重（对比异常与正常注意力）
         # repair_weight = torch.sigmoid(abnormal_attn - normal_attn).unsqueeze(-1)  # (b,1369,1)
