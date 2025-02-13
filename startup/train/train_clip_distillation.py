@@ -90,6 +90,7 @@ def setup_seed(seed):
 
 
 def train(args):
+    torch.autograd.set_detect_anomaly(True)
     torch.cuda.empty_cache()
     image_size = args.image_size
     epochs = args.epochs
