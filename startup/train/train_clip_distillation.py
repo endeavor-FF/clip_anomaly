@@ -143,6 +143,7 @@ def train(args):
     # )
     train_lst = []
     train_lst2 = []
+    accumulation_steps = 4
     for n, m in model.named_parameters():
         if 'meta_net' in n:
             train_lst.append(m)
@@ -201,21 +202,24 @@ def train(args):
             pair_feats = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            loss_sum = 0
-            # 4 b 2 h w
+
+            loss = 0
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
-                    loss_sum += loss_function_2(en_f[i, :, :], de_f[i, :, :])
-            loss_list.append(loss_sum)
-            diff_loss_list.append(loss_sum)
-            optimizer.zero_grad()
-            loss_sum.backward()
-            optimizer.step()
-            print(
-                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()}\n')
-            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()}\n'
-            del loss_sum
-            torch.cuda.empty_cache()
+                    loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
+
+            loss.backward()  # 计算梯度
+
+            if idx % accumulation_steps == 0:
+                optimizer.step()
+                optimizer.zero_grad()
+                loss_list.append(loss)
+                print(f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss.item()}\n'
+                del loss
+                torch.cuda.empty_cache()
+            else:
+                print(f'epoch:{epoch}_batch_{idx}   accumulating')
         # -------------------------------Start Evaluation ------------------------------------#
         # if epoch % 15 == 0:
         #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''

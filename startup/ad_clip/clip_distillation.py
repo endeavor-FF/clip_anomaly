@@ -410,6 +410,7 @@ class CLIPDistill4AD(nn.Module):
         text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
         for en_f, de_f in result:
             # en_f (1370,b,1024)
+
             en_f_1 = self.clip_model.visual.ln_post(en_f) @ self.clip_model.visual.proj
             de_f_1 = self.clip_model.visual.ln_post(de_f) @ self.clip_model.visual.proj  # 1370 b 768
 
@@ -420,8 +421,6 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = en_f_1.unsqueeze(dim=2)
             # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)
-            # print(f'text_feature:{text_feature.shape}')  # 6 1 2 768
-            # print(f'en_f_1:{en_f_1.shape}')  # 6 1370 1 768
 
             en_map = en_f_1 * text_feature
             de_map = de_f_1 * text_feature
