@@ -388,9 +388,9 @@ class CLIPDistill4AD(nn.Module):
             if num in selected_layer:
                 fusion_features.append(ori_patch_tokens[num])  # 1370 b 1024
         fusion_feature = torch.concat(fusion_features, dim=-1)
-        fusion_feature = self.linear_fusion(fusion_feature)
+        fusion_feat = self.linear_fusion(fusion_feature)
 
-        r_x, r_patch_tokens = self.decoder(fusion_feature)
+        r_x, r_patch_tokens = self.decoder(fusion_feat)
 
         de_features = []
         # 1,3,5,7
@@ -427,8 +427,10 @@ class CLIPDistill4AD(nn.Module):
             de_map = de_f_1 * text_feature
             en_similarity = en_map.sum(-1)  # (B,1370,2)
             de_similarity = de_map.sum(-1)  # (B,1370,2)
-            en_similarity_1 = (en_similarity[:, :, 0] - en_similarity[:, :, 1]).unsqueeze(-1)  # (b,1370,1)
-            de_similarity_1 = (de_similarity[:, :, 0] - de_similarity[:, :, 1]).unsqueeze(-1)
+            en_similarity_1 = (en_similarity[:, :, 0] - en_similarity[:, :, 1])  # (b,1370,1)
+            en_similarity_1 = en_similarity_1.unsqueeze(-1)
+            de_similarity_1 = (de_similarity[:, :, 0] - de_similarity[:, :, 1])
+            de_similarity_1 = de_similarity_1.unsqueeze(-1)
             en_f = en_f + en_similarity_1
             de_f = de_f + de_similarity_1
             final.append((en_f, de_f))  # b 1370 1024
