@@ -168,10 +168,10 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train')
+                                     target_transform=target_trans, mode='train', train_data='train')
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                                    mode='train')
+                                    mode='train', train_data='train')
     else:
         train_dataset = None
 
@@ -209,7 +209,6 @@ def train(args):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
 
             loss.backward()  # 计算梯度
-
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
@@ -236,12 +235,12 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
-        contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
+            f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}')
+        contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}'
         if epoch % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
-                         'linear_fusion': model.repair_learner.state_dict(),
+                         'linear_fusion': model.linear_fusion.state_dict(),
                          'decoder': model.decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:

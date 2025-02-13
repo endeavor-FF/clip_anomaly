@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+@File   : semi-evaluate.py
+@Author : WangFeng
+@Date   : 2025/2/13 23:59
+@Desc   : 用于无监督学习的测试脚本
+"""
+import torch
+import torch.nn.functional as F
+import numpy as np
+from loguru import logger
+from startup.utils import image_level_metrics, pixel_level_metrics
+from tabulate import tabulate
+import time
+from collections import defaultdict
+from scipy.ndimage import gaussian_filter
+from tqdm import tqdm
+import argparse
+import random
+from sklearn.metrics import auc, roc_auc_score, average_precision_score
+
+
+def normalize(pred, max_value=None, min_value=None):
+    if max_value is None or min_value is None:
+        if (pred.max() - pred.min()) == 0:
+            return np.zeros_like(pred)
+        else:
+            return (pred - pred.min()) / (pred.max() - pred.min())
+    else:
+        return (pred - min_value) / (max_value - min_value)
+
+
+def evaluate(val_dataloader, model, device):
+    model.eval()
+    start_time = time.time()
+    content = ''
+    results = defaultdict(lambda: defaultdict(list))
+    val_dataloader_tqdm = tqdm(val_dataloader)
+    p = ''
+    for idx, items in enumerate(val_dataloader_tqdm):
+        img = items['img']
+        gt = items['img_mask']
+        img_name = items['cls_name']
+        label = items['anomaly']
+        img = img.to(device)
+        idx += 1
+        # if model.precision == 'fp16':
+        #     img = img.half()
+        # print(img.shape, img_name)
+        pair_feat_lst = model(img, img_name)
+        # b 1370 1024
+        a_map_list = []
+        for en_f, de_f in pair_feat_lst:
+            side = int(en_f[:, 1:, :].shape[1] ** 0.5)
+            b = en_f.shape[0]
+            en_f = en_f.permute(0, 2, 1).view(b, -1, side, side)
+            de_f = de_f.permute(0, 2, 1).view(b, -1, side, side)
+            a_map = 1 - F.cosine_similarity(en_f, de_f)  #
+            a_map = torch.unsqueeze(a_map, dim=1)
+            a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
+            a_map = a_map[:, 0, :, :].to('cpu').detach().numpy()  # (b,518,518)
+            a_map_list.append(a_map)
+        score_map = np.stack(a_map_list)
+        score_map = np.mean(score_map, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps1'].append(score_map)
+
+        can_k = -2000
+        # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
+        pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
+        pr_sp_tmp = np.mean(pr_sp_2, axis=1)
+
+        pr_sp = pr_sp_tmp
+        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        # print(img_name)
+        results[img_name[0]]['imgs_masks'].append(gt)
+        results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
+        results[img_name[0]]['pr_sp2'].extend(pr_sp)  # 图片级
+        # results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
+
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
+    content += f"推理时间:{elapsed_time:.2f} seconds\n%s"
+    start_time = time.time()
+    # 指标汇总
+    table_ls = []
+    obj_list = list(results.keys())
+    pixel_auroc_lst = []
+    pixel_aupro_lst = []
+    image_ap_lst = []
+    image_auroc_lst = []
+    for obj in obj_list:
+        table = []
+        table2 = []
+        table.append(obj)
+        table2.append(obj)
+        results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
+        # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
+        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        pr_sp_tmp = np.array(results[obj]['pr_sp2'])
+        pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
+        results[obj]['pr_sp2'] = pr_sp_tmp
+        image_auroc2 = image_level_metrics(results[obj], "image-auroc")
+        image_ap2 = image_level_metrics(results[obj], "image-ap")
+
+        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
+        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+
+        table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
+        table.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
+        table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
+        table.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
+        table.append(str(np.round(image_auroc2 * 100, decimals=1)))
+        table.append(str(np.round(image_ap2 * 100, decimals=1)))
+
+        # table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
+        # table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
+        # table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
+        # table2.append(str(np.round(image_ap2 * 100, decimals=1)))
+
+        pixel_auroc_lst.append(pixel_auroc1 * 100)
+        pixel_aupro_lst.append(pixel_aupro1 * 100)
+        image_ap_lst.append(image_ap2 * 100)
+        image_auroc_lst.append(image_auroc2 * 100)
+
+        table_ls.append(table)
+        # table_ls_2.append(table2)
+
+    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)), '',
+                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)), '',
+                     str(np.round(np.mean(image_auroc_lst), decimals=1)),
+                     str(np.round(np.mean(image_ap_lst), decimals=1))])
+    result = tabulate(table_ls,
+                      headers=['objects', 'pixel_auroc', 'pixel_auroc2', 'pixel_aupro', 'pixel_aupro2', 'image_auroc',
+                               'image_ap'],
+                      tablefmt="pipe")
+
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
+    content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
+    logger.info(f"指标\n%s{result}")
+    content += f"指标:\n{result}"
+    return np.mean(pixel_auroc_lst), np.mean(pixel_aupro_lst), np.mean(image_ap_lst), np.mean(image_auroc_lst), content
+
+
+def get_args():
+    parser = argparse.ArgumentParser(description='Anomaly detection test')
+    # parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    # parser.add_argument('--class-name', type=str, default='bottle')
+    parser.add_argument(
+        "--clip_model", type=str, default="ViT-L-14-336", help="model used"
+    )  #
+    parser.add_argument(
+        "--clip_pretrained",
+        type=str,
+        default="openai",
+        help="pretrained weight used",
+    )  #
+    parser.add_argument(
+        "--features_list",
+        type=int,
+        nargs="+",
+        default=[6, 12, 18, 24],
+        help="features used",
+    )  #
+    parser.add_argument(
+        "--device", type=str, default="cuda", help="running on cpu only!, default=False"
+    )
+    parser.add_argument("--image_size", type=int, default=518, help="image size")
+    parser.add_argument("--device_id", type=int, default=0, help="image size")
+    # parser.add_argument('--save_path', type=str, default='../train_result')  #
+    parser.add_argument('--ckp_path', type=str,
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/212-cos/epoch_8.pth')  #
+
+    parser.add_argument("--sigma", type=int, default=4, help="zero shot")
+    parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
+    parser.add_argument("--val_datasets_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
+                        help="zero shot")
+
+    args = parser.parse_args()
+
+    return args
+
+
+def setup_seed(seed):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+if __name__ == '__main__':
+    from startup.ad_clip import CLIPVision, CLIPVisionWithRepair, CLIPDistill4AD
+    from startup.utils import MVTecDataset, VisaDataset
+    import torchvision.transforms as transforms
+
+    setup_seed(444)
+    args = get_args()
+    image_size = 518
+    model = CLIPDistill4AD(args)
+    device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
+    print(f'device:{device}')
+    model.to(device)
+    train_preprocess, val_preprocess = model.get_transform()
+    target_trans = transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.CenterCrop(image_size),
+        transforms.ToTensor()
+    ])
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', train_data='test')
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
+    checkpoint = torch.load(args.ckp_path, map_location=device)
+    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
+    model.decoder.load_state_dict(checkpoint['decoder'])
+    evaluate(val_dataloader, model, device)

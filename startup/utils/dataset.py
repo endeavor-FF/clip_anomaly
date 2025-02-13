@@ -20,7 +20,7 @@ import torchvision.transforms as transforms
 
 class MVTecDataset(data.Dataset):
     def __init__(self, root, transform, target_transform, aug_rate=0, mode='train', train_mode='zero', aug=True,
-                 dataset="mvtec", product_list=None):
+                 dataset="mvtec", product_list=None, train_data='test'):
         self.root = root
         self.transform = transform
         self.target_transform = target_transform
@@ -31,7 +31,7 @@ class MVTecDataset(data.Dataset):
         self.data_all = []
         meta_info = json.load(open(f'{self.root}/meta_{dataset}.json', 'r'))
         # meta_info = meta_info["test"]
-        meta_info = meta_info["train"]
+        meta_info = meta_info[train_data]
 
         if train_mode == "zero" and product_list is not None:
             keys = meta_info.keys()
@@ -158,7 +158,7 @@ class MVTecDataset(data.Dataset):
 
 class VisaDataset(data.Dataset):
     def __init__(self, root, transform, target_transform, mode='train', train_mode='zero', aug=True, product_list=None,
-                 dataset="visa"):
+                 dataset="visa",train_data='test'):
         self.root = root
         self.transform = transform
         self.target_transform = target_transform
@@ -169,7 +169,7 @@ class VisaDataset(data.Dataset):
         self.data_all = []
         meta_info = json.load(open(f'{self.root}/meta_{dataset}.json', 'r'))
         # meta_info = meta_info["test"]
-        meta_info = meta_info["train"]
+        meta_info = meta_info[train_data]
 
         if train_mode == "zero" and product_list is not None:
             keys = meta_info.keys()
