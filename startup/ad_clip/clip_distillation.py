@@ -56,8 +56,8 @@ class LayerNorm(nn.LayerNorm):
 
     def forward(self, x: torch.Tensor):
         orig_type = x.dtype
-        x = F.layer_norm(x, self.normalized_shape, self.weight, self.bias, self.eps)
-        return x.to(orig_type)
+        x_norm = F.layer_norm(x, self.normalized_shape, self.weight, self.bias, self.eps)
+        return x_norm.to(orig_type)
 
 
 class Attention(nn.Module):
@@ -475,7 +475,7 @@ class CLIPDistill4AD(nn.Module):
         )
 
         return prompts
-
+#
 # if __name__ == '__main__':
 #     model = CLIPDistill4AD(1)
 #     print(model)
