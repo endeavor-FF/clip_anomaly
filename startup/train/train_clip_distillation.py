@@ -211,9 +211,9 @@ def train(args):
             loss_sum.backward()
             optimizer.step()
             print(
-                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_repair.item()}\n')
-            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_repair.item()}\n'
-            del loss_sum, loss_repair
+                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()}\n')
+            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()}\n'
+            del loss_sum
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
         # if epoch % 15 == 0:

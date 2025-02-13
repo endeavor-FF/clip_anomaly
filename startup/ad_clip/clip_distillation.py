@@ -427,10 +427,10 @@ class CLIPDistill4AD(nn.Module):
             de_map = de_f_1 * text_feature
             en_similarity = en_map.sum(-1)  # (B,1370,2)
             de_similarity = de_map.sum(-1)  # (B,1370,2)
-            en_similarity = (en_similarity[:, :, 0] - en_similarity[:, :, 1]).unsqueeze(-1)  # (b,1370,1)
-            de_similarity = (de_similarity[:, :, 0] - de_similarity[:, :, 1]).unsqueeze(-1)
-            en_f = en_f + en_similarity
-            de_f = de_f + de_similarity
+            en_similarity_1 = (en_similarity[:, :, 0] - en_similarity[:, :, 1]).unsqueeze(-1)  # (b,1370,1)
+            de_similarity_1 = (de_similarity[:, :, 0] - de_similarity[:, :, 1]).unsqueeze(-1)
+            en_f = en_f + en_similarity_1
+            de_f = de_f + de_similarity_1
             final.append((en_f, de_f))  # b 1370 1024
         return final
 
