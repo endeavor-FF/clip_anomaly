@@ -147,5 +147,6 @@ def loss_function_2(pre_f, post_f):
     '''
     cos_loss = torch.nn.CosineSimilarity()
     # 异常 并修复  两者的相似度为0
+    print(f'pre_f:{pre_f.shape}')
     loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
     return loss

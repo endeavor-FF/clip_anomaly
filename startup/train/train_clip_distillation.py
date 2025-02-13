@@ -200,14 +200,13 @@ def train(args):
             pair_feats = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            loss_repair = 0
+            loss_sum = 0
             # 4 b 2 h w
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
-                    loss_repair += loss_function_2(en_f[i, :, :], de_f[i, :, :])
-            loss_sum = loss_repair
+                    loss_sum += loss_function_2(en_f[i, :, :], de_f[i, :, :])
             loss_list.append(loss_sum)
-            diff_loss_list.append(loss_repair)
+            diff_loss_list.append(loss_sum)
             optimizer.zero_grad()
             loss_sum.backward()
             optimizer.step()
