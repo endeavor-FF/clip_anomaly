@@ -171,12 +171,12 @@ class ResidualAttentionBlock(nn.Module):
         # dual paths for blocks deeper than "d"
         if isinstance(self.attn, Attention):
             if isinstance(x, list):
-                x, x_ori = x
+                x_new, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
-                x_res, x_ori_res = x_res
-                x_ori += x_ori_res
+                x_res_new, x_ori_res = x_res
+                x_ori = x_ori + x_ori_res
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x += x_res  # skip ffn for the new path
+                x = x + x_res_new  # skip ffn for the new path
                 return [x, x_ori]
 
             # start of dual path
