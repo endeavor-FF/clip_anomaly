@@ -30,7 +30,8 @@ class MVTecDataset(data.Dataset):
         self.aug = aug
         self.data_all = []
         meta_info = json.load(open(f'{self.root}/meta_{dataset}.json', 'r'))
-        meta_info = meta_info["test"]
+        # meta_info = meta_info["test"]
+        meta_info = meta_info["train"]
 
         if train_mode == "zero" and product_list is not None:
             keys = meta_info.keys()
@@ -167,7 +168,8 @@ class VisaDataset(data.Dataset):
 
         self.data_all = []
         meta_info = json.load(open(f'{self.root}/meta_{dataset}.json', 'r'))
-        meta_info = meta_info["test"]
+        # meta_info = meta_info["test"]
+        meta_info = meta_info["train"]
 
         if train_mode == "zero" and product_list is not None:
             keys = meta_info.keys()

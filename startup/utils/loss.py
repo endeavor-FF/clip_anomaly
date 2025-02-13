@@ -129,3 +129,23 @@ def loss_function(pre_f, post_f, target):
         # 正常  两者的相似度为1
         loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
     return loss
+
+
+def loss_function_2(pre_f, post_f):
+    '''
+
+    Parameters
+    ----------
+    pre_f (dim,w,h)
+    post_f(dim,w,h)
+    target 0 / 1
+
+    Returns
+    -------
+    b =
+
+    '''
+    cos_loss = torch.nn.CosineSimilarity()
+    # 异常 并修复  两者的相似度为0
+    loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
+    return loss

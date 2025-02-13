@@ -640,20 +640,21 @@ class VisionTransformer(nn.Module):
             pooled = self.ln_post(pooled)
             # patch_pooled, patch_tokens = self._global_pool(patch_tokens)
             # tokens = self.ln_post(tokens)
-
+        post_tokens = []
+        patch_token_list = []
         if self.proj is not None:
-            patch_token_list = []
+
             pooled = pooled @ self.proj
             for num in range(len(patch_tokens)):
                 patch_token = self.ln_post(patch_tokens[num]) @ self.proj
                 patch_token_list.append(patch_token)
-            patch_tokens = patch_token_list
+            post_tokens = patch_token_list
             # patch_tokens = patch_tokens @ self.proj  # 不知道能不能行
             # tokens = tokens @ self.proj
         if self.output_tokens:
             return pooled, patch_tokens
 
-        return pooled, patch_tokens
+        return pooled, post_tokens, patch_tokens
 
 
 class TextTransformer(nn.Module):
