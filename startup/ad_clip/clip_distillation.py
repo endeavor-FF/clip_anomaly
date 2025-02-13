@@ -323,7 +323,7 @@ class CLIPDistill4AD(nn.Module):
         with torch.no_grad():
             image_features, post_patch_tokens, ori_patch_tokens = self.clip_model.encode_image(x,
                                                                                                self.args.features_list)
-            image_features / image_features.norm(dim=-1, keepdim=True)
+            # image_features = image_features / image_features.norm(dim=-1, keepdim=True)
         # print(f'{image_features.shape}_{class_labels}')
         # cls
         vision_features = image_features[:, 0, :].squeeze(dim=1)
@@ -371,7 +371,7 @@ class CLIPDistill4AD(nn.Module):
             embedding_normals.append(pts_normal)
             embedding_abnormals.append(pts_abnormal)
         text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
-        text_features / text_features.norm(dim=-1, keepdim=True)
+        text_features = text_features / text_features.norm(dim=-1, keepdim=True)
         '''
             ori_patch_tokens[0] : layer_6_ori  ✅
             ori_patch_tokens[1] : layer_12_new  ✅
