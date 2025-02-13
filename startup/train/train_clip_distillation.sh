@@ -29,4 +29,4 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --val_datasets_path "$val_datasets_path" \
 --resume_ckp "$resume_ckp" \
 
-#nohup bash train_clip_vision_repair.sh > new_repair_cos_output_shell_2080_212.log 2>&1 &
+#nohup bash train_clip_distillation.sh > distillation_output_shell_213.log 2>&1 &
