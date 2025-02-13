@@ -206,7 +206,7 @@ class Decoder(nn.Module):
         self.resblocks = nn.ModuleList([
             ResidualAttentionBlock(
                 1024, 16, None, 4.0, ls_init_value=None, act_layer=nn.GELU,
-                norm_layer=LayerNorm,
+                norm_layer=nn.LayerNorm,
                 idx=idx)
             for idx in range(layers)
         ])
