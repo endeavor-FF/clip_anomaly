@@ -118,7 +118,7 @@ class ResidualAttentionBlock(nn.Module):
             mlp_ratio: float = 4.0,
             ls_init_value: float = None,
             act_layer: Callable = nn.GELU,
-            norm_layer: Callable = LayerNorm,
+            norm_layer: Callable = nn.LayerNorm,
             is_cross_attention: bool = False,
             idx: int = 12,
     ):
