@@ -416,12 +416,12 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = en_f_1 / en_f_1.norm(dim=-1, keepdim=True)
             de_f_1 = de_f_1 / de_f_1.norm(dim=-1, keepdim=True)
 
-            en_f_1 = en_f_1.permute(1, 0, 2)  # b 1370 768
+            # en_f_1 = en_f_1.permute(1, 0, 2)  # b 1370 768
             en_f_1 = en_f_1.unsqueeze(dim=2)
-            de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
+            # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)
-            print(f'text_feature:{text_feature.shape}')
-            print(f'en_f_1:{en_f_1.shape}')
+            # print(f'text_feature:{text_feature.shape}')  # 6 1 2 768
+            # print(f'en_f_1:{en_f_1.shape}')  # 6 1370 1 768
             en_map = en_f_1 * text_feature
             de_map = de_f_1 * text_feature
             en_similarity = en_map.sum(-1)  # (B,1370,2)
