@@ -182,13 +182,13 @@ class ResidualAttentionBlock(nn.Module):
             # start of dual path
             else:
                 x_res = self.attention(self.ln_1(x))
-
                 if isinstance(x_res, list):
-                    x_res, x_ori_res = x_res
+                    x_res_new, x_ori_res = x_res
                     x_ori = x + x_ori_res
                     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                    x += x_res
+                    x = x + x_res_new
                     return [x, x_ori]
+
 
         # singl path before "d"
         else:
