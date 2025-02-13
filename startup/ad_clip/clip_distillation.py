@@ -176,8 +176,8 @@ class ResidualAttentionBlock(nn.Module):
                 x_res_new, x_ori_res = x_res
                 x_ori = x_ori + x_ori_res
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x = x + x_res_new  # skip ffn for the new path
-                return [x, x_ori]
+                x_fin = x_new + x_res_new  # skip ffn for the new path
+                return [x_fin, x_ori]
 
             # start of dual path
             else:
