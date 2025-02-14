@@ -63,7 +63,7 @@ def evaluate(val_dataloader, model, device):
             a_map_list.append(a_map)
         score_map = np.stack(a_map_list)
         score_map = np.mean(score_map, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps1'].append(score_map)
+        results[img_name[0]]['anomaly_maps1'].append(score_map)  # (b,518,518)
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
@@ -95,7 +95,7 @@ def evaluate(val_dataloader, model, device):
         table2 = []
         table.append(obj)
         table2.append(obj)
-        results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
+        # results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
         # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
         results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp2'])
@@ -211,7 +211,7 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
                                mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
