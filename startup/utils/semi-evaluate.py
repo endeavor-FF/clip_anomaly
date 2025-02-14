@@ -95,8 +95,6 @@ def evaluate(val_dataloader, model, device):
         table2 = []
         table.append(obj)
         table2.append(obj)
-        # results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
-        # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
         results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp2'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
@@ -104,23 +102,17 @@ def evaluate(val_dataloader, model, device):
         image_auroc2 = image_level_metrics(results[obj], "image-auroc")
         image_ap2 = image_level_metrics(results[obj], "image-ap")
 
-        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
-        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+        _, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
+        _, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
 
-        table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
         table.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
         table.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
         table.append(str(np.round(image_auroc2 * 100, decimals=1)))
         table.append(str(np.round(image_ap2 * 100, decimals=1)))
 
-        # table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        # table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
-        # table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
-        # table2.append(str(np.round(image_ap2 * 100, decimals=1)))
 
-        pixel_auroc_lst.append(pixel_auroc1 * 100)
-        pixel_aupro_lst.append(pixel_aupro1 * 100)
+        pixel_auroc_lst.append(pixel_auroc2 * 100)
+        pixel_aupro_lst.append(pixel_aupro2 * 100)
         image_ap_lst.append(image_ap2 * 100)
         image_auroc_lst.append(image_auroc2 * 100)
 
@@ -132,7 +124,7 @@ def evaluate(val_dataloader, model, device):
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
     result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_auroc2', 'pixel_aupro', 'pixel_aupro2', 'image_auroc',
+                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc',
                                'image_ap'],
                       tablefmt="pipe")
 
@@ -212,7 +204,7 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                              mode='test', train_data='test', product_list=['candle'])
+                              mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
