@@ -10,6 +10,7 @@ import torch.nn as nn
 from startup import open_clip
 from collections import OrderedDict
 import torch
+import torch.nn.functional as F
 
 state_level_normal_prompts = [
     '{}',
@@ -266,7 +267,7 @@ class CLIPVisionWithRepair(nn.Module):
             embedding_normals.append(pts_normal)
             embedding_abnormals.append(pts_abnormal)
         text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
-        text_features / text_features.norm(dim=-1, keepdim=True)
+        # text_features / text_features.norm(dim=-1, keepdim=True)
 
         text_probs = image_features @ text_features.permute(0, 2, 1)
 
@@ -290,9 +291,9 @@ class CLIPVisionWithRepair(nn.Module):
         for idx, patch_feature in enumerate(patch_tokens):
             if idx in layers:
                 patch_token_selected.append(patch_feature)
-                patch_feature_norm = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
+                # patch_feature_norm = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
 
-                similarity, _ = self.compute_similarity(patch_feature_norm, text_features)  # (B,1370,2)
+                similarity, _ = self.compute_similarity(patch_feature, text_features)  # (B,1370,2)
 
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                 # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
@@ -312,9 +313,32 @@ class CLIPVisionWithRepair(nn.Module):
                 #                                         self.args.image_size))
 
         mean_patch_feature = torch.mean(torch.stack(patch_token_selected), dim=0, keepdim=False)
+        '''
+        clip 视觉特征在预训练阶段已经和文本对齐，
+        目前阶段：
+             -正常：多层特征与异常特征相似度为0 正常特征相似度为1
+             -异常：多层也正与异常特征向思维为1 异常特征相似度为0
+        修复阶段:
+             -正常：
+               -修复前：视觉特征与文本特征的相似度 （b 1370 2）
+               -修复后：视觉特征
+             -异常：
+               -修复前：
+               -修复后：
+        '''
+
         patch_feature_repair = self.repair_learner(mean_patch_feature, text_features)
         pair_feats = (mean_patch_feature, patch_feature_repair)  # (b,1370,768)
-        return anomaly_map_list, text_probs, pair_feats
+        patch_map = self.compute_similarity_embedding(mean_patch_feature, text_features)
+        repair_patch_map = self.compute_similarity_embedding(patch_feature_repair, text_features)
+        feat_orig_norm = F.normalize(patch_map, p=2, dim=-1)
+        feat_rec_norm = F.normalize(repair_patch_map, p=2, dim=-1)
+        cos_sim = torch.sum(feat_orig_norm * feat_rec_norm, dim=-1)[:, 1:]  # 点积 (b 1370)
+        side = int(cos_sim.shape[-1] ** 0.5)
+        cos_sim = cos_sim.reshape(-1, 1, side, side)
+        cos_sim_map = torch.nn.functional.interpolate(cos_sim, self.args.image_size, mode='bilinear')
+        cos_sim_map = cos_sim_map.squeeze(dim=1)  # 异常区域的相似度为 -1 正常区域的相似度为 1
+        return anomaly_map_list, text_probs, cos_sim_map
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)
@@ -376,6 +400,20 @@ class CLIPVisionWithRepair(nn.Module):
         sm = torch.nn.functional.interpolate(sm, shape, mode='bilinear')  # (B,2,518,518)
         sm = sm.permute(0, 2, 3, 1)
         return sm  # (B,518,518,2)
+
+    def compute_similarity_embedding(self, image_features, text_features, t=2):
+        '''
+
+         image_features b 1370 768
+         text_features b 2 768
+        -------
+        '''
+        b, n_t, n_i, c = image_features.shape[0], text_features.shape[1], image_features.shape[1], image_features.shape[
+            2]
+        feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(b, 1, n_t, c)  # 哈达玛积
+        similarity = feats[:, :, 1, :]  # (B,1370,768)
+        # print(f'similarity:{similarity.shape}') # similarity:torch.Size([b, 1370, 2])
+        return similarity  # [b,1370,768]
 
 # if __name__ == '__main__':
 #     x = torch.randn(4, 2, 128, 128)

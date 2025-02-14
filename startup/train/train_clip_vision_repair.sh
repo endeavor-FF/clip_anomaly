@@ -8,13 +8,13 @@ echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=6
 epochs=15
-learning_rate=1e-2
+learning_rate=1e-4
 train_datasets_name='mvtec'
 val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair"
-experiment_name="cosine-212-new"
+experiment_name="cosine-214-cos"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-212/epoch_8.pth"
 resume_ckp=''
 python "$SCRIPT_DIR/train_clip_vision_repair.py" --train_datasets_name "$train_datasets_name" \

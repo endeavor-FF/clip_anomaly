@@ -109,7 +109,7 @@ def train(args):
         contents += f'{arg}: {getattr(args, arg)}'
 
     model = CLIPVisionWithRepair(args)
-    model.prompt_learner.meta_net.train()
+    model.prompt_learner.train()
     model.repair_learner.train()
     model.to(device)
     cur_epoch = 0
@@ -119,7 +119,7 @@ def train(args):
             epoch_number = int(match.group(1))
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
-        model.prompt_learner.meta_net.load_state_dict(resume_ckp['meta_net'])
+        model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
         model.repair_learner.load_state_dict(resume_ckp['repair_learner'])
         print(f'继续训练：{cur_epoch}')
     # train_lst = []
@@ -163,10 +163,11 @@ def train(args):
 
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train')
+                                     target_transform=target_trans, mode='train', train_data='test',
+                                     product_list=['bottle'])
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                                    mode='train')
+                                    mode='train', train_data='test')
     else:
         train_dataset = None
 
@@ -198,10 +199,11 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            anomaly_map_list, text_probs, pair_feats = model(image, class_name)  # torch.Size([5])
+            anomaly_map_list, text_probs, sim_map = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            loss_repair = 0
+            target_sim = torch.where(gt.bool(), -1, 1)
+            loss_repair = F.mse_loss(sim_map, target_sim)
             # image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
             # image_loss_list.append(image_loss.item())
             # 4 b 2 h w
@@ -209,9 +211,9 @@ def train(args):
             for num in range(len(anomaly_map_list)):
                 loss_base += loss_focal(anomaly_map_list[num], gt)
                 loss_base += loss_dice(anomaly_map_list[num][:, 1, :, :], gt)  # b,518,518
-            pre_feats, post_feats = pair_feats
-            for i, label in enumerate(labels):
-                loss_repair += loss_function(pre_feats[i, 1:, :], post_feats[i, 1:, :], label)
+            # pre_feats, post_feats = pair_feats
+            # for i, label in enumerate(labels):
+            #     loss_repair += loss_function(pre_feats[i, 1:, :], post_feats[i, 1:, :], label)
 
             loss_sum = loss_base + loss_repair
             loss_bases.append(loss_base)
@@ -226,7 +228,7 @@ def train(args):
             del loss_sum, text_probs, loss_repair, loss_base
             torch.cuda.empty_cache()
         # -------------------------------Start Evaluation ------------------------------------#
-        if epoch % 15 == 0:
+        if (epoch + cur_epoch) % 15 == 0:
             content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
             # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
             try:
@@ -243,9 +245,9 @@ def train(args):
         logger.info(
             f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
         contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
-        if epoch % args.save_freq == 0:
+        if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
-            save_dict = {'meta_net': model.prompt_learner.meta_net.state_dict(),
+            save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
                          'repair_learner': model.repair_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
