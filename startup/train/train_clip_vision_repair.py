@@ -227,8 +227,8 @@ def train(args):
                 loss_bases.append(loss_base)
                 diff_loss_list.append(loss_repair)
                 print(
-                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_bases.item()} loss_repair:{loss_repair.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_bases.item()} loss_repair:{loss_repair.item()}\n'
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_base.item()} loss_repair:{loss_repair.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_base.item()} loss_repair:{loss_repair.item()}\n'
                 del loss_sum, loss_base, loss_repair
                 torch.cuda.empty_cache()
             else:
