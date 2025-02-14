@@ -3,7 +3,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 python "$SCRIPT_DIR/semi-evaluate.py" --val_datasets_path "/root/autodl-tmp/Visa" \
---val_datasets_name "visa" \
---ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/baseline-213/epoch_4.pth"
+--val_datasets_name "mvtec" \
+--ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/baseline-213/epoch_10.pth"
 
 #nohup bash eval.sh > 28-repair-baseline210-evaluation.log 2>&1 &

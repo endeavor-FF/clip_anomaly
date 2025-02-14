@@ -110,7 +110,6 @@ def evaluate(val_dataloader, model, device):
         table.append(str(np.round(image_auroc2 * 100, decimals=1)))
         table.append(str(np.round(image_ap2 * 100, decimals=1)))
 
-
         pixel_auroc_lst.append(pixel_auroc2 * 100)
         pixel_aupro_lst.append(pixel_aupro2 * 100)
         image_ap_lst.append(image_ap2 * 100)
@@ -203,8 +202,8 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                              mode='test', train_data='test')
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
