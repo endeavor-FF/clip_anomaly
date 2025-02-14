@@ -2,7 +2,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 # 设置 PYTHONPATH 为项目的根目录（根据项目结构调整路径）
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
-python "$SCRIPT_DIR/semi-evaluate.py" --val_datasets_path "/root/autodl-tmp/Visa" \
+python "$SCRIPT_DIR/semi-evaluate.py" --val_datasets_path "/root/autodl-tmp/Mvtec" \
 --val_datasets_name "mvtec" \
 --ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/baseline-213/epoch_10.pth"
 
