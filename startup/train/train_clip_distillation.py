@@ -121,26 +121,10 @@ def train(args):
             epoch_number = int(match.group(1))
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
-        model.prompt_learner.meta_net.load_state_dict(resume_ckp['meta_net'])
-        model.repair_learner.load_state_dict(resume_ckp['repair_learner'])
+        model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
+        model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
+        model.decoder.load_state_dict(resume_ckp['decoder'])
         print(f'继续训练：{cur_epoch}')
-    # train_lst = []
-    # train_lst2 = []
-    # train_lst3 = []
-    # for n, m in model.named_parameters():
-    #     if 'unified_attn' in n:
-    #         train_lst2.append(m)  # 5e-5
-    #     elif 'channel_linear' in n or 'repair_learner' in n:
-    #         train_lst.append(m)  # 1e-4
-    #     elif 'meta_net' in n:
-    #         train_lst3.append(m)
-    #
-    # optimizer = torch.optim.Adam(
-    #     [{'params': train_lst, 'lr': 1e-4, 'weight_decay': 0.007},
-    #      {'params': train_lst2, 'lr': 1e-5, 'weight_decay': 0.007},
-    #      {'params': train_lst3, 'lr': 1e-2, 'weight_decay': 0.001}],
-    #     betas=(0.5, 0.999)
-    # )
     train_lst = []
     train_lst2 = []
     accumulation_steps = 4
@@ -188,10 +172,9 @@ def train(args):
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
 
-    for epoch in range(epochs):
+    for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
-        diff_loss_list = []
         idx = 0
         train_tqdm = tqdm(train_dataloader)
         for items in train_tqdm:
@@ -218,7 +201,7 @@ def train(args):
                 del loss
                 torch.cuda.empty_cache()
             else:
-                print(f'epoch:{epoch}_batch_{idx}   accumulating')
+                print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
         # -------------------------------Start Evaluation ------------------------------------#
         # if epoch % 15 == 0:
         #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
@@ -237,7 +220,7 @@ def train(args):
         logger.info(
             f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}')
         contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}'
-        if epoch % args.save_freq == 0:
+        if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
                          'linear_fusion': model.linear_fusion.state_dict(),

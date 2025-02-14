@@ -7,7 +7,7 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=5
-epochs=20
+epochs=10
 learning_rate=1e-4
 train_datasets_name='mvtec'
 val_datasets_name='visa'
@@ -15,8 +15,8 @@ train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation"
 experiment_name="baseline-213"
-#resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-212/epoch_8.pth"
-resume_ckp=''
+resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/baseline-213/epoch_4.pth"
+#resume_ckp=''
 python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \
 --learning_rate "$learning_rate" \
