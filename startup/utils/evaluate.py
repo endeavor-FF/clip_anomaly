@@ -78,9 +78,9 @@ def evaluate(val_dataloader, model, device):
             a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
             a_map = a_map[:, 0, :, :].detach().cpu()
             results[img_name[0]]['anomaly_maps1'].append(a_map)
-        if isinstance(diff_scores, torch.TensorType):
-            diff_scores = diff_scores.detach().cpu()
-            results[img_name[0]]['anomaly_maps1'].append(diff_scores)
+
+        diff_scores = diff_scores.detach().cpu()
+        results[img_name[0]]['anomaly_maps1'].append(diff_scores)
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
