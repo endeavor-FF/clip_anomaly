@@ -375,7 +375,7 @@ class CLIPVisionWithRepair(nn.Module):
                -修复后：
         '''
 
-        fusion_feature = self.repair_learner(mean_patch_feature, text_features)
+        _, fusion_feature = self.repair_learner(mean_patch_feature, text_features)
         patch_feature_repair = self.repair_decoder(fusion_feature)
         # pair_feats = (mean_patch_feature, patch_feature_repair)  # (b,1370,768)
         patch_map = self.compute_similarity_embedding(mean_patch_feature, text_features)
