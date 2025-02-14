@@ -218,7 +218,7 @@ class CLIPVisionWithRepair(nn.Module):
 
     def forward(self, x, class_labels):
         with torch.no_grad():
-            image_features, patch_tokens = self.clip_model.encode_image(x, self.args.features_list)
+            image_features, patch_tokens, _ = self.clip_model.encode_image(x, self.args.features_list)
             image_features / image_features.norm(dim=-1, keepdim=True)
         # print(f'{image_features.shape}_{class_labels}')
         # cls
