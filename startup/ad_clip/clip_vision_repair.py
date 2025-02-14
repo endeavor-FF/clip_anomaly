@@ -12,7 +12,7 @@ from collections import OrderedDict
 import torch
 import torch.nn.functional as F
 import numpy as np
-from clip_distillation import Decoder
+from startup.ad_clip import Decoder
 
 state_level_normal_prompts = [
     '{}',
