@@ -188,7 +188,7 @@ def train(args):
     loss_focal = FocalLoss()
     loss_dice = BinaryDiceLoss()
     print(model)
-
+    accumulation_steps = 4
     for epoch in range(epochs):
         epoch += 1
         loss_list = []
@@ -219,35 +219,38 @@ def train(args):
             #     loss_repair += loss_function(pre_feats[i, 1:, :], post_feats[i, 1:, :], label)
 
             loss_sum = loss_base + loss_repair
-            loss_bases.append(loss_base)
-            loss_list.append(loss_sum)
-            diff_loss_list.append(loss_repair)
-            loss_sum.backward()
-            optimizer.step()
-            optimizer.zero_grad()
-            print(
-                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
-            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
-            del loss_sum, text_probs, loss_repair, loss_base
-            torch.cuda.empty_cache()
-        # -------------------------------Start Evaluation ------------------------------------#
-        if (epoch + cur_epoch) % 15 == 0:
-            content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
-            # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
-            try:
-                pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
-            except:
-                print('1')
 
-            logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
-            contents += f'#########Evaluation_{epoch}#########:\n{content}'
-            logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
-            contents += f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}'
-        # ---------------------------- End evaluation ----------------------------------------#
+            loss_sum.backward()
+            if idx % accumulation_steps == 0:
+                optimizer.step()
+                optimizer.zero_grad()
+                loss_bases.append(loss_base)
+                diff_loss_list.append(loss_repair)
+                print(
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_bases.item()} loss_repair:{loss_repair.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_bases:{loss_bases.item()} loss_repair:{loss_repair.item()}\n'
+                del loss_sum, loss_base, loss_repair
+                torch.cuda.empty_cache()
+            else:
+                print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
+        # # -------------------------------Start Evaluation ------------------------------------#
+        # if (epoch + cur_epoch) % 15 == 0:
+        #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
+        #     # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+        #     try:
+        #         pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+        #     except:
+        #         print('1')
+        #
+        #     logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
+        #     contents += f'#########Evaluation_{epoch}#########:\n{content}'
+        #     logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
+        #     contents += f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}'
+        # # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}')
-        contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])} base_loss:{np.mean([i.detach().cpu() for i in loss_bases])} diff_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}'
+            f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_bases])} repair_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}\n ')
+        contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_bases])} repair_loss:{np.mean([i.detach().cpu() for i in diff_loss_list])}\n '
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
