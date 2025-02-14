@@ -181,7 +181,7 @@ class RepairLearner(nn.Module):
         F_t_a = torch.einsum('bknm,bmkc->bnkc', attn_t, v_s).reshape(B1, N1, self.dim_out)
         F_t_a = self.proj_post_t(F_t_a.permute(0, 2, 1)).permute(0, 2, 1)
         F_t_a = F_t_a / F_t_a.norm(dim=-1, keepdim=True)
-        return F_t_a, F_t_a
+        return F_t_a
 
 
 class PromptLearner(nn.Module):
