@@ -54,6 +54,7 @@ def evaluate(val_dataloader, model, device):
         for en_f, de_f in pair_feat_lst:
             side = int(en_f[:, 1:, :].shape[1] ** 0.5)
             b = en_f.shape[0]
+            print(f'en_f:{en_f.shape}')
             en_f = en_f.permute(0, 2, 1).view(b, 1, side, side)
             de_f = de_f.permute(0, 2, 1).view(b, 1, side, side)
             a_map = 1 - F.cosine_similarity(en_f, de_f)  #
