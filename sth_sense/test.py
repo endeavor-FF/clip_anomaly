@@ -370,6 +370,8 @@ if __name__ == "__main__":
     # a_map = torch.unsqueeze(a, dim=1)
     # print(1)
 
-    n = torch.Tensor([0, 1, 1])  # 1 -1 -1
+    n = torch.randn(6, 518, 518)
+    b = torch.randn(6, 518, 518)
+    loss_repair = F.mse_loss(n, b)
     target = torch.where(n.bool(), -1, 1)
     print(target)

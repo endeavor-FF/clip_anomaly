@@ -202,8 +202,9 @@ def train(args):
             anomaly_map_list, text_probs, sim_map = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            target_sim = torch.where(gt.bool(), -1, 1)
+            target_sim = torch.where(gt.bool(), -1.0, 1.0)
             loss_repair = F.mse_loss(sim_map, target_sim)
+
             # image_loss = F.binary_cross_entropy(text_probs, label.float().cuda())
             # image_loss_list.append(image_loss.item())
             # 4 b 2 h w
@@ -219,9 +220,9 @@ def train(args):
             loss_bases.append(loss_base)
             loss_list.append(loss_sum)
             diff_loss_list.append(loss_repair)
-            optimizer.zero_grad()
             loss_sum.backward()
             optimizer.step()
+            optimizer.zero_grad()
             print(
                 f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n')
             contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss_sum.item()} loss_base:{loss_base.item()}  loss_repair:{loss_repair.item()}\n'
