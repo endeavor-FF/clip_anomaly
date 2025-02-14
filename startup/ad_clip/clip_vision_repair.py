@@ -11,6 +11,8 @@ from startup import open_clip
 from collections import OrderedDict
 import torch
 import torch.nn.functional as F
+import numpy as np
+from clip_distillation import Decoder
 
 state_level_normal_prompts = [
     '{}',
@@ -77,7 +79,7 @@ class UnifiedPRepair(nn.Module):
     def forward(self, img_feats, text_feats):
         """
         输入:
-            img_feats: (b,37,37,768)
+            img_feats: (b,1370,768)
             text_feats: (b,2,768) → [异常描述, 正常描述]
         输出:
             repaired_feats: (b,37,37,768)
@@ -134,6 +136,54 @@ class UnifiedPRepair(nn.Module):
             nn.init.zeros_(self.norm.bias)
 
 
+class RepairLearner(nn.Module):
+
+    def __init__(self, dim_v, dim_t, dim_out, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0.):
+        super().__init__()
+        self.num_heads = num_heads
+        self.head_dim = dim_out // num_heads
+        self.dim_out = dim_out
+
+        self.scale = qk_scale or dim_out ** -0.5
+
+        self.q_proj_pre = nn.Conv1d(dim_t, dim_out, kernel_size=1)
+        self.k_proj_pre_1 = nn.Conv1d(dim_v, dim_out, kernel_size=1)
+        self.v_proj_pre_1 = nn.Conv1d(dim_v, dim_out, kernel_size=1)
+        self.proj_post_t = nn.Conv1d(dim_out, dim_out, kernel_size=1)
+
+        self.prompt_temp_l1 = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
+        self.beta_t = 1
+
+        self._initialize_weights()
+
+    def _initialize_weights(self):
+        """Initialize the weights."""
+        for module in self.modules():
+            if isinstance(module, (nn.Linear, nn.Embedding)):
+                module.weight.data.normal_(mean=0.0, std=0.02)
+            if isinstance(module, nn.Linear) and module.bias is not None:
+                module.bias.data.zero_()
+            elif isinstance(module, nn.LayerNorm):
+                module.bias.data.zero_()
+                module.weight.data.fill_(1.0)
+
+    def forward(self, F_t, F_s):
+        B1, N1, C1 = F_t.shape  # 文本
+        B2, N2, C2 = F_s.shape  # 多层视觉中其中一层
+        assert B1 == B2
+        q_t = self.q_proj_pre(F_t.permute(0, 2, 1)).permute(0, 2, 1).reshape(B1, N1, self.num_heads, self.head_dim)  # 1
+        k_s = self.k_proj_pre_1(F_s.permute(0, 2, 1)).permute(0, 2, 1).reshape(B2, N2, self.num_heads,
+                                                                               self.head_dim)  # 1
+        v_s = self.v_proj_pre_1(F_s.permute(0, 2, 1)).permute(0, 2, 1).reshape(B2, N2, self.num_heads,
+                                                                               self.head_dim)  # 1
+        attn_t = torch.einsum('bnkc,bmkc->bknm', q_t, k_s) * self.beta_t
+        attn_t = attn_t.softmax(dim=-1)
+        F_t_a = torch.einsum('bknm,bmkc->bnkc', attn_t, v_s).reshape(B1, N1, self.dim_out)
+        F_t_a = self.proj_post_t(F_t_a.permute(0, 2, 1)).permute(0, 2, 1)
+        F_t_a = F_t_a / F_t_a.norm(dim=-1, keepdim=True)
+        return F_t_a, F_t_a
+
+
 class PromptLearner(nn.Module):
     def __init__(self, vis_dim, ctx_dim, dtype, n_ctx):
         super().__init__()
@@ -174,7 +224,8 @@ class CLIPVisionWithRepair(nn.Module):
         self.device = device
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
         self.dtype = self.clip_model.dtype
-        self.repair_learner = UnifiedPRepair(768)
+        self.repair_learner = RepairLearner(768, 768, 768)
+        self.repair_decoder = Decoder(1, 768)
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
@@ -292,11 +343,8 @@ class CLIPVisionWithRepair(nn.Module):
             if idx in layers:
                 patch_token_selected.append(patch_feature)
                 # patch_feature_norm = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
-
                 similarity, _ = self.compute_similarity(patch_feature, text_features)  # (B,1370,2)
-
                 similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
-                # anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h h 2
                 anomaly_map_list.append(anomaly_map.permute(0, 3, 1, 2))
 
@@ -327,10 +375,12 @@ class CLIPVisionWithRepair(nn.Module):
                -修复后：
         '''
 
-        patch_feature_repair = self.repair_learner(mean_patch_feature, text_features)
-        pair_feats = (mean_patch_feature, patch_feature_repair)  # (b,1370,768)
+        fusion_feature = self.repair_learner(mean_patch_feature, text_features)
+        patch_feature_repair = self.repair_decoder(fusion_feature)
+        # pair_feats = (mean_patch_feature, patch_feature_repair)  # (b,1370,768)
         patch_map = self.compute_similarity_embedding(mean_patch_feature, text_features)
         repair_patch_map = self.compute_similarity_embedding(patch_feature_repair, text_features)
+
         feat_orig_norm = F.normalize(patch_map, p=2, dim=-1)
         feat_rec_norm = F.normalize(repair_patch_map, p=2, dim=-1)
         cos_sim = torch.sum(feat_orig_norm * feat_rec_norm, dim=-1)[:, 1:]  # 点积 (b 1370)

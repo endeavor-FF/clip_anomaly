@@ -10,7 +10,7 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from loguru import logger
-from startup.utils import image_level_metrics, pixel_level_metrics
+from startup.utils import image_level_metrics, pixel_level_metrics, cal_pro_score
 from tabulate import tabulate
 import time
 from collections import defaultdict
@@ -37,12 +37,13 @@ def evaluate(val_dataloader, model, device):
     content = ''
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
-    p = ''
+    can_k = -2000
     for idx, items in enumerate(val_dataloader_tqdm):
         img = items['img']
         gt = items['img_mask']
         img_name = items['cls_name']
         label = items['anomaly']
+        path = items['img_path']
         img = img.to(device)
         idx += 1
         scores_map_lst, class_map, diff_scores = model(img, img_name)
@@ -56,53 +57,19 @@ def evaluate(val_dataloader, model, device):
             scores_map = scores_map.sum(dim=0)  # (b,518,518)
             class_map = class_map.detach().cpu()
             scores_map = scores_map.detach().cpu()
+            scores_map = torch.stack(
+                [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
+            results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
             scores_map_mean = scores_map_mean.detach().cpu()
-        elif isinstance(scores_map_lst, np.ndarray):
-            # class_map = class_map.tolist()
-            scores_map = scores_map_lst
-        if isinstance(diff_scores, list):
-            diff_score = torch.stack(diff_scores)  # 4,b,518,518
-            diff_score = diff_score.sum(dim=0)
-            diff_score_mean = torch.mean(diff_score, dim=0, keepdim=False)
-            diff_score_mean = diff_score_mean.detach().cpu()
-            diff_score = diff_score.detach().cpu()
-        if isinstance(diff_scores, tuple):
-            fs, ft = diff_scores  # b 1370 768
-            fs = fs[:, 1:, :].permute(0, 2, 1)
-            ft = ft[:, 1:, :].permute(0, 2, 1)
-            a_map = 1 - F.cosine_similarity(fs, ft)
-            a_map = torch.unsqueeze(a_map, dim=1)  # b 1 1369
-            patch_size = int(a_map.shape[-1] ** 0.5)
-            a_map = a_map.reshape(-1, 1, patch_size, patch_size)
-            a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
-            a_map = a_map[:, 0, :, :].detach().cpu()
-            results[img_name[0]]['anomaly_maps1'].append(a_map)
+            pr_sp_2 = np.partition(scores_map_mean.reshape(scores_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
+            pr_sp_tmp = np.mean(pr_sp_2, axis=1)
+            pr_sp = pr_sp_tmp
+            results[img_name[0]]['pr_sp'].extend(pr_sp)  # 图片级
 
-        diff_scores = diff_scores.detach().cpu()
-        results[img_name[0]]['anomaly_maps1'].append(diff_scores)
-
-        can_k = -2000
-        # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
-        pr_sp_2 = np.partition(scores_map_mean.reshape(scores_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
-        pr_sp_tmp = np.mean(pr_sp_2, axis=1)
-
-        pr_sp = pr_sp_tmp
-        pr_px = normalize(gaussian_filter(scores_map_mean, sigma=4, axes=(1, 2)))
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        # print(img_name)
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
         results[img_name[0]]['pr_sp1'].extend(class_map)  # 图片级
-        results[img_name[0]]['pr_sp2'].extend(pr_sp)  # 图片级
-        # results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
-
-        scores_map = torch.stack(
-            [torch.from_numpy(gaussian_filter(i, sigma=4)) for i in scores_map], dim=0)
-        if isinstance(diff_scores, list):
-            diff_score = torch.stack([torch.from_numpy(gaussian_filter(i, sigma=4)) for i in diff_score], dim=0)
-            results[img_name[0]]['anomaly_maps'].append(0.8 * scores_map + 0.2 * diff_score)  # 像素级
-        else:
-            results[img_name[0]]['anomaly_maps'].append(scores_map)  # 像素级
 
     end_time = time.time()
     elapsed_time = end_time - start_time
@@ -116,51 +83,64 @@ def evaluate(val_dataloader, model, device):
     pixel_aupro_lst = []
     image_ap_lst = []
     image_auroc_lst = []
+    header = ['objects']
     for obj in obj_list:
         table = []
         table2 = []
         table.append(obj)
         table2.append(obj)
+
         results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu()
-        # results[obj]['anomaly_maps1'] = torch.cat(results[obj]['anomaly_maps1'])
-        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
-        pr_sp_tmp = np.array(results[obj]['pr_sp2'])
+
+        pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
-        results[obj]['pr_sp2'] = pr_sp_tmp
-        image_auroc2 = image_level_metrics(results[obj], "image-auroc")
-        image_ap2 = image_level_metrics(results[obj], "image-ap")
+        results[obj]['pr_sp'] = pr_sp_tmp
 
-        pixel_auroc1, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
-        pixel_aupro1, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+        # ------
+        # pixel
+        gt_cal = results[obj]['imgs_masks']
+        gt_cal = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt_cal], axis=0)
+        pr_cal = np.array(results[obj]['anomaly_maps'])
+        pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro = cal_pro_score(gt_cal, pr_cal)
+        # ------
 
-        table.append(str(np.round(pixel_auroc1 * 100, decimals=1)))
-        table.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        table.append(str(np.round(pixel_aupro1 * 100, decimals=1)))
-        table.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
-        table.append(str(np.round(image_auroc2 * 100, decimals=1)))
-        table.append(str(np.round(image_ap2 * 100, decimals=1)))
+        # ------
+        # image
+        gt_sp_cal = np.array(results[obj]['gt_sp'])
+        pr_sp_cal = np.array(results[obj]['pr_sp'])
 
-        # table2.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        # table2.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
-        # table2.append(str(np.round(image_auroc2 * 100, decimals=1)))
-        # table2.append(str(np.round(image_ap2 * 100, decimals=1)))
+        image_auroc = roc_auc_score(gt_sp_cal, pr_sp_cal)
+        image_ap = average_precision_score(gt_sp_cal, pr_sp_cal)
 
-        pixel_auroc_lst.append(pixel_auroc1 * 100)
-        pixel_aupro_lst.append(pixel_aupro1 * 100)
-        image_ap_lst.append(image_ap2 * 100)
-        image_auroc_lst.append(image_auroc2 * 100)
+        # ------
+
+        table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+        header.append('pixel_auroc')
+        table.append(str(np.round(pro * 100, decimals=1)))
+        header.append('pixel_aupro')
+        table.append(str(np.round(image_auroc * 100, decimals=1)))
+        header.append('image_auroc')
+        table.append(str(np.round(image_ap * 100, decimals=1)))
+        header.append('image_ap')
+
+        pixel_auroc_lst.append(pixel_auroc * 100)
+        pixel_aupro_lst.append(pro * 100)
+        image_auroc_lst.append(image_auroc * 100)
+        image_ap_lst.append(image_ap * 100)
 
         table_ls.append(table)
-        # table_ls_2.append(table2)
 
-    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)), '',
-                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)), '',
+    table_ls.append(['mean',
+                     str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
+                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
-    result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_auroc2', 'pixel_aupro', 'pixel_aupro2', 'image_auroc',
-                               'image_ap'],
-                      tablefmt="pipe")
+    result = tabulate(table_ls, headers=header, tablefmt="pipe")
 
     end_time = time.time()
     elapsed_time = end_time - start_time
@@ -245,10 +225,10 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                              mode='test', product_list=['candle'])
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                               mode='test', product_list=['bottle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    checkpoint = torch.load(args.ckp_path, map_location=device)
-    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
-    model.repair_learner.load_state_dict(checkpoint['repair_learner'])
+    # checkpoint = torch.load(args.ckp_path, map_location=device)
+    # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    # model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)

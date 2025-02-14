@@ -111,6 +111,7 @@ def train(args):
     model = CLIPVisionWithRepair(args)
     model.prompt_learner.train()
     model.repair_learner.train()
+    model.repair_decoder.train()
     model.to(device)
     cur_epoch = 0
     if args.resume_ckp != '':
@@ -142,10 +143,12 @@ def train(args):
     train_lst = []
     train_lst2 = []
     for n, m in model.named_parameters():
-        if 'meta_net' in n:
+        if 'prompt_learner' in n:
             train_lst.append(m)
         if 'repair_learner' in n:
             train_lst2.append(m)
+        if 'repair_decoder' in n:
+            train_lst.append(m)
 
     optimizer = torch.optim.AdamW(
         [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 1e-4}], lr=args.learning_rate,
@@ -248,7 +251,8 @@ def train(args):
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
-                         'repair_learner': model.repair_learner.state_dict()}
+                         'repair_learner': model.repair_learner.state_dict(),
+                         'repair_decoder': model.repair_decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(contents)

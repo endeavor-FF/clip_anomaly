@@ -10,7 +10,10 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from loguru import logger
-from startup.utils import image_level_metrics, pixel_level_metrics
+from sklearn.metrics import auc, roc_auc_score, average_precision_score, f1_score, precision_recall_curve, pairwise
+import numpy as np
+from skimage import measure
+from startup.utils import image_level_metrics, pixel_level_metrics, cal_pro_score
 from tabulate import tabulate
 import time
 from collections import defaultdict
@@ -19,6 +22,7 @@ from tqdm import tqdm
 import argparse
 import random
 from sklearn.metrics import auc, roc_auc_score, average_precision_score
+from visualization import visual_util
 
 
 def normalize(pred, max_value=None, min_value=None):
@@ -31,18 +35,18 @@ def normalize(pred, max_value=None, min_value=None):
         return (pred - min_value) / (max_value - min_value)
 
 
-def evaluate(val_dataloader, model, device):
+def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
     content = ''
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
-    p = ''
     for idx, items in enumerate(val_dataloader_tqdm):
         img = items['img']
         gt = items['img_mask']
         img_name = items['cls_name']
         label = items['anomaly']
+        path = str(items['img_path'])
         img = img.to(device)
         idx += 1
 
@@ -60,21 +64,21 @@ def evaluate(val_dataloader, model, device):
             a_map = a_map[:, 0, :, :].to('cpu').detach().numpy()  # (b,518,518)
             a_map_list.append(a_map)
         score_map = np.stack(a_map_list)
-        score_map = np.mean(score_map, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps1'].append(score_map)  # (b,518,518)
+        score_map_mean = np.mean(score_map, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
+
+        if save_path is not None: visual_util(score_map.detach().cpu().numpy(), path, gt.detach().cpu().numpy(),
+                                              str(img_name), save_path)
 
         can_k = -2000
-        # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
-
         pr_sp = pr_sp_tmp
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        # print(img_name)
+
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
-        results[img_name[0]]['pr_sp2'].extend(pr_sp)  # 图片级
-        # results[img_name[0]]['anomaly_maps1'].append(pr_px)  # 像素级
+        results[img_name[0]]['pr_sp'].extend(pr_sp)  # 图片级
 
     end_time = time.time()
     elapsed_time = end_time - start_time
@@ -93,25 +97,42 @@ def evaluate(val_dataloader, model, device):
         table2 = []
         table.append(obj)
         table2.append(obj)
-        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
-        pr_sp_tmp = np.array(results[obj]['pr_sp2'])
+
+        results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
+        pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
-        results[obj]['pr_sp2'] = pr_sp_tmp
-        image_auroc2 = image_level_metrics(results[obj], "image-auroc")
-        image_ap2 = image_level_metrics(results[obj], "image-ap")
+        results[obj]['pr_sp'] = pr_sp_tmp
 
-        _, pixel_auroc2 = pixel_level_metrics(results[obj], "pixel-auroc")
-        _, pixel_aupro2 = pixel_level_metrics(results[obj], "pixel-aupro")
+        # ------
+        gt_cal = results[obj]['imgs_masks']
+        gt_cal = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt_cal], axis=0)
+        pr_cal = np.array(results[obj]['anomaly_maps'])
+        pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro = cal_pro_score(gt_cal, pr_cal)
+        # ------
 
-        table.append(str(np.round(pixel_auroc2 * 100, decimals=1)))
-        table.append(str(np.round(pixel_aupro2 * 100, decimals=1)))
-        table.append(str(np.round(image_auroc2 * 100, decimals=1)))
-        table.append(str(np.round(image_ap2 * 100, decimals=1)))
+        # ------
+        gt_sp_cal = np.array(results[obj]['gt_sp'])
+        pr_sp_cal = np.array(results[obj]['pr_sp'])
 
-        pixel_auroc_lst.append(pixel_auroc2 * 100)
-        pixel_aupro_lst.append(pixel_aupro2 * 100)
-        image_ap_lst.append(image_ap2 * 100)
-        image_auroc_lst.append(image_auroc2 * 100)
+        image_auroc = roc_auc_score(gt_sp_cal, pr_sp_cal)
+        image_ap = average_precision_score(gt_sp_cal, pr_sp_cal)
+
+        # ------
+
+        table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+        table.append(str(np.round(pro * 100, decimals=1)))
+        table.append(str(np.round(image_auroc * 100, decimals=1)))
+        table.append(str(np.round(image_ap * 100, decimals=1)))
+
+        pixel_auroc_lst.append(pixel_auroc * 100)
+        pixel_aupro_lst.append(pro * 100)
+        image_ap_lst.append(image_ap * 100)
+        image_auroc_lst.append(image_auroc * 100)
 
         table_ls.append(table)
         # table_ls_2.append(table2)
@@ -120,9 +141,7 @@ def evaluate(val_dataloader, model, device):
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)), '',
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
-    result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc',
-                               'image_ap'],
+    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
                       tablefmt="pipe")
 
     end_time = time.time()
@@ -167,6 +186,8 @@ def get_args():
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
     parser.add_argument("--val_datasets_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
                         help="zero shot")
+    parser.add_argument("--vis_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
+                        help="zero shot")
 
     args = parser.parse_args()
 
@@ -207,4 +228,4 @@ if __name__ == '__main__':
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
-    evaluate(val_dataloader, model, device)
+    evaluate(val_dataloader, model, device, args.vis_path)

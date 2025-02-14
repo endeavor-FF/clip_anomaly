@@ -201,11 +201,11 @@ class ResidualAttentionBlock(nn.Module):
 
 
 class Decoder(nn.Module):
-    def __init__(self, layers):
+    def __init__(self, layers, dim=1024):
         super().__init__()
         self.resblocks = nn.ModuleList([
             ResidualAttentionBlock(
-                1024, 16, None, 4.0, ls_init_value=None, act_layer=nn.GELU,
+                dim, 16, None, 4.0, ls_init_value=None, act_layer=nn.GELU,
                 norm_layer=LayerNorm,
                 idx=idx)
             for idx in range(layers)
