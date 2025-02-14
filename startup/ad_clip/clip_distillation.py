@@ -371,7 +371,7 @@ class CLIPDistill4AD(nn.Module):
             embedding_normals.append(pts_normal)
             embedding_abnormals.append(pts_abnormal)
         text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
-        text_features = text_features / text_features.norm(dim=-1, keepdim=True)
+        # text_features = text_features / text_features.norm(dim=-1, keepdim=True)
         '''
             ori_patch_tokens[0] : layer_6_ori  ✅
             ori_patch_tokens[1] : layer_12_new  ✅
@@ -414,8 +414,8 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = self.clip_model.visual.ln_post(en_f) @ self.clip_model.visual.proj
             de_f_1 = self.clip_model.visual.ln_post(de_f) @ self.clip_model.visual.proj  # 1370 b 768
 
-            en_f_1 = en_f_1 / en_f_1.norm(dim=-1, keepdim=True)
-            de_f_1 = de_f_1 / de_f_1.norm(dim=-1, keepdim=True)
+            # en_f_1 = en_f_1 / en_f_1.norm(dim=-1, keepdim=True)
+            # de_f_1 = de_f_1 / de_f_1.norm(dim=-1, keepdim=True)
 
             # en_f_1 = en_f_1.permute(1, 0, 2)  # b 1370 768
             en_f_1 = en_f_1.unsqueeze(dim=2)

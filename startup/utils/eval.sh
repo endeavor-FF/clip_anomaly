@@ -4,6 +4,6 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 python "$SCRIPT_DIR/evaluate.py" --val_datasets_path "/root/autodl-tmp/Visa" \
 --val_datasets_name "visa" \
---ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-212/epoch_8.pth"
+--ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_vision_repair/cosine-214-cos/epoch_10.pth"
 
 #nohup bash eval.sh > 28-repair-baseline210-evaluation.log 2>&1 &

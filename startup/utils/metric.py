@@ -104,22 +104,22 @@ def pixel_level_metrics(results, metric):
     gt = results['imgs_masks']
     # gt = np.array([tensor.squeeze(dim=1).numpy() for tensor in gt], dtype=object)
     gt = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt], axis=0)
-    # pr = results['anomaly_maps']  # (200,2,518,518)
+    pr = results['anomaly_maps']  # (200,2,518,518)
     pr2 = results['anomaly_maps1']
     # print(f'pr:{pr.shape}')  # pr:torch.Size([117, 518, 518])
     # print(f'gt:{gt.shape}')
     # pr = np.array(pr)
     pr2 = np.array(pr2)
     if metric == 'pixel-auroc':
-        # performance1 = roc_auc_score(gt.ravel(), pr.ravel())
+        performance1 = roc_auc_score(gt.ravel(), pr.ravel())
         performance2 = roc_auc_score(gt.ravel(), pr2.ravel())
     elif metric == 'pixel-aupro':
         if len(gt.shape) == 4:
             gt = gt.squeeze(1)
         if len(pr2.shape) == 4:
-            # pr = pr.squeeze(1)
+            pr = pr.squeeze(1)
             pr2 = pr2.squeeze(1)
 
-        # performance1 = cal_pro_score(gt, pr)
+        performance1 = cal_pro_score(gt, pr)
         performance2 = cal_pro_score(gt, pr2)
-    return 1, performance2
+    return performance1, performance2

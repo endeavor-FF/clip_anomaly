@@ -45,9 +45,6 @@ def evaluate(val_dataloader, model, device):
         label = items['anomaly']
         img = img.to(device)
         idx += 1
-        # if model.precision == 'fp16':
-        #     img = img.half()
-        # print(img.shape, img_name)
         scores_map_lst, class_map, diff_scores = model(img, img_name)
 
         if isinstance(scores_map_lst, list):
@@ -81,6 +78,9 @@ def evaluate(val_dataloader, model, device):
             a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
             a_map = a_map[:, 0, :, :].detach().cpu()
             results[img_name[0]]['anomaly_maps1'].append(a_map)
+        if isinstance(diff_scores, torch.TensorType):
+            diff_scores = diff_scores.detach().cpu()
+            results[img_name[0]]['anomaly_maps1'].append(diff_scores)
 
         can_k = -2000
         # pr_sp_1 = np.partition(diff_score_mean.reshape(diff_score_mean.shape[0], -1), kth=can_k)[:, can_k:]
@@ -246,11 +246,10 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test', product_list=['bottle'])
+    val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                              mode='test', product_list=['candle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
-    model.prompt_learner.meta_net.load_state_dict(checkpoint['meta_net'])
-    # model.channel_linear.load_state_dict(checkpoint['channel_linear'])
+    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.repair_learner.load_state_dict(checkpoint['repair_learner'])
     evaluate(val_dataloader, model, device)

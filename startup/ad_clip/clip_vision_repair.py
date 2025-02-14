@@ -338,7 +338,7 @@ class CLIPVisionWithRepair(nn.Module):
         cos_sim = cos_sim.reshape(-1, 1, side, side)
         cos_sim_map = torch.nn.functional.interpolate(cos_sim, self.args.image_size, mode='bilinear')
         cos_sim_map = cos_sim_map.squeeze(dim=1)  # 异常区域的相似度为 -1 正常区域的相似度为 1
-        return anomaly_map_list, text_probs, cos_sim_map
+        return anomaly_map_list, text_probs, cos_sim_map  # (b 518 518)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)
