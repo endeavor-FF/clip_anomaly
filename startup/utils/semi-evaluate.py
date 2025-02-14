@@ -45,9 +45,7 @@ def evaluate(val_dataloader, model, device):
         label = items['anomaly']
         img = img.to(device)
         idx += 1
-        # if model.precision == 'fp16':
-        #     img = img.half()
-        # print(img.shape, img_name)
+
         pair_feat_lst = model(img, img_name)
         # b 1370 1024
         a_map_list = []

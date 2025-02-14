@@ -46,7 +46,6 @@ def evaluate(val_dataloader, model, device):
         img = img.to(device)
         idx += 1
         scores_map_lst, class_map, diff_scores = model(img, img_name)
-
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
             if len(scores_map.shape) == 5:
