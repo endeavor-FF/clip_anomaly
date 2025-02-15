@@ -60,7 +60,7 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
         vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap).astype(np.uint8)
         vis_map = cv2.cvtColor(vis_map, cv2.COLOR_BGR2RGB)
         result.append(vis_map)
-    result.append(gt_img)
+    result.append(gt_img_rgb)
     res = he_cheng(result)
     filename = raw_img_path.split('/')[-1]  # 提取文件名 088.png
     number = filename.split('.')[0]  # 提取文件名中的数字部分 088
