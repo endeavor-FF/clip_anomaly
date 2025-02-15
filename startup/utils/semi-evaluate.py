@@ -53,7 +53,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-
         pair_feat_lst = model(img, img_name)
         # b 1370 1024
         a_map_list = []
@@ -78,7 +77,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
         pr_sp = pr_sp_tmp
-
 
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
@@ -122,6 +120,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # ------
         gt_sp_cal = np.array(results[obj]['gt_sp'])
         pr_sp_cal = np.array(results[obj]['pr_sp'])
+        print(f'gt_sp_cal:{gt_sp_cal.shape}')
+        print(f'pr_sp_cal:{pr_sp_cal.shape}')
 
         image_auroc = roc_auc_score(gt_sp_cal, pr_sp_cal)
         image_ap = average_precision_score(gt_sp_cal, pr_sp_cal)
@@ -226,10 +226,10 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test', train_data='test')
+                               mode='test', train_data='test',product_list=['bottle'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
-    evaluate(val_dataloader, model, device, args.vis_path)
+    evaluate(val_dataloader, model, device)
