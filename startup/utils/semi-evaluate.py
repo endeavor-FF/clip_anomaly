@@ -46,7 +46,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt = items['img_mask']
         img_name = items['cls_name']
         label = items['anomaly']
-        path = str(items['img_path'])
+        path = items['img_path'][0]
+        class_name = items['cls_name'][0]
         img = img.to(device)
         idx += 1
 
@@ -68,7 +69,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 
         if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(),
-                                              str(img_name), save_path)
+                                              class_name, save_path)
 
         can_k = -2000
         pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
