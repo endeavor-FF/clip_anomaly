@@ -38,8 +38,8 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     raw_img = cv2.resize(cv2.imread(raw_img_path), (518, 518))
     raw_img = cv2.cvtColor(raw_img, cv2.COLOR_BGR2RGB)
     raw_img = np.asarray(raw_img, dtype=float)
-    gt_img = cv2.cvtColor(gt, cv2.COLOR_BGR2RGB)
-    gt_img = np.asarray(gt_img, dtype=float)
+    gt_img = np.asarray(gt, dtype=np.uint8)
+    gt_img = gt_img * 255
     # print(f'raw_img:{raw_img.shape}')
     # print(f'gt_img:{gt_img.shape}')
     result.append(raw_img)
