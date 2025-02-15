@@ -212,8 +212,8 @@ def train(args):
             normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
             anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
             for vision in visions:
-                print(f'anomaly_text{anomaly_text.shape}')
-                print(f'vision{vision.shape}')
+                print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+                print(f'vision{vision.shape}')  # b 1370 1 768
                 contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
 
             (contrast_loss + loss).backward()  # 计算梯度
