@@ -40,9 +40,9 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     raw_img = np.asarray(raw_img, dtype=float)
     gt_img = np.asarray(gt, dtype=np.uint8)
     gt_img = gt_img * 255
-    # print(f'raw_img:{raw_img.shape}')
-    print(f'gt_img:{gt_img.shape}')
-
+    # # print(f'raw_img:{raw_img.shape}')
+    # print(f'gt_img:{gt_img.shape}')
+    gt_img_rgb = np.stack([gt_img] * 3, axis=-1)  # 518 518 -> 518 518 3
     result.append(raw_img)
     if len(anomaly_map.shape) == 4:
         for i in range(anomaly_map.shape[0]):
