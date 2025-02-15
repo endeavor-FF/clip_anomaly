@@ -67,7 +67,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         score_map_mean = np.mean(score_map, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 
-        if save_path is not None: visual_util(score_map.detach().cpu().numpy(), path, gt.detach().cpu().numpy(),
+        if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(),
                                               str(img_name), save_path)
 
         can_k = -2000
