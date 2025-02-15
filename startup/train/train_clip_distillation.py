@@ -186,7 +186,7 @@ def train(args):
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
-    triplet_loss = TripletLoss()
+    triplet_loss = TripletLoss(0.6)
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
