@@ -33,15 +33,15 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     path = os.path.join(save_path, class_name)
     if not os.path.exists(path):
         os.makedirs(path)
-
+    gt = gt.squeeze()  # b 1 518 518 -> b 518 518
     result = []
     raw_img = cv2.resize(cv2.imread(raw_img_path), (518, 518))
     raw_img = cv2.cvtColor(raw_img, cv2.COLOR_BGR2RGB)
     raw_img = np.asarray(raw_img, dtype=float)
     gt_img = cv2.cvtColor(gt, cv2.COLOR_BGR2RGB)
     gt_img = np.asarray(gt_img, dtype=float)
-    print(f'raw_img:{raw_img.shape}')
-    print(f'gt_img:{gt_img.shape}')
+    # print(f'raw_img:{raw_img.shape}')
+    # print(f'gt_img:{gt_img.shape}')
     result.append(raw_img)
     if len(anomaly_map.shape) == 4:
         for i in range(anomaly_map.shape[0]):
