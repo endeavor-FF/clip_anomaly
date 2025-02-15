@@ -41,7 +41,8 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     gt_img = np.asarray(gt, dtype=np.uint8)
     gt_img = gt_img * 255
     # print(f'raw_img:{raw_img.shape}')
-    # print(f'gt_img:{gt_img.shape}')
+    print(f'gt_img:{gt_img.shape}')
+
     result.append(raw_img)
     if len(anomaly_map.shape) == 4:
         for i in range(anomaly_map.shape[0]):
