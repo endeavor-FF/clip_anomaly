@@ -40,6 +40,8 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     raw_img = np.asarray(raw_img, dtype=float)
     gt_img = cv2.cvtColor(gt, cv2.COLOR_BGR2RGB)
     gt_img = np.asarray(gt_img, dtype=float)
+    print(f'raw_img:{raw_img.shape}')
+    print(f'gt_img:{gt_img.shape}')
     result.append(raw_img)
     if len(anomaly_map.shape) == 4:
         for i in range(anomaly_map.shape[0]):
@@ -48,6 +50,7 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
             heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
             vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap).astype(np.uint8)
             vis_map = cv2.cvtColor(vis_map, cv2.COLOR_BGR2RGB)
+            print(f'vis_map:{vis_map.shape}')
             result.append(vis_map)
     else:
         normed_map = norm_map(anomaly_map)
