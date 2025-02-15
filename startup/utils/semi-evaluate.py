@@ -139,8 +139,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table_ls.append(table)
         # table_ls_2.append(table2)
 
-    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)), '',
-                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)), '',
+    table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
+                     str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
     result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
