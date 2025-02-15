@@ -50,6 +50,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         class_name = items['cls_name'][0]
         img = img.to(device)
         idx += 1
+        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
 
         pair_feat_lst = model(img, img_name)
         # b 1370 1024
@@ -75,7 +76,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
         pr_sp = pr_sp_tmp
-        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+
 
         results[img_name[0]]['imgs_masks'].append(gt)
         results[img_name[0]]['gt_sp'].extend(label.detach().cpu())
