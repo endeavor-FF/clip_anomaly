@@ -74,7 +74,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
                                               class_name, save_path)
 
         can_k = -2000
-        pr_sp_2 = np.partition(score_map.reshape(score_map.shape[0], -1), kth=can_k)[:, can_k:]
+        pr_sp_2 = np.partition(score_map_mean.reshape(score_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
         pr_sp_tmp = np.mean(pr_sp_2, axis=1)
         pr_sp = pr_sp_tmp
 
