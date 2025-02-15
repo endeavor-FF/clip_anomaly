@@ -186,7 +186,7 @@ def train(args):
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
-    triplet_loss = TripletLoss(0.6)
+    triplet_loss = TripletLoss(0.4)
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
@@ -215,7 +215,7 @@ def train(args):
                 # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
                 # print(f'vision{vision.shape}')  # b 1370 1 768
                 contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            contrast_loss = contrast_loss * 40
+            contrast_loss = contrast_loss * 20
             (contrast_loss + loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
