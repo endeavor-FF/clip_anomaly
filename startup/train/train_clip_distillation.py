@@ -11,7 +11,7 @@ import numpy as np
 import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPDistill4AD
-from startup.utils import MVTecDataset, VisaDataset, FocalLoss, BinaryDiceLoss, evaluate, loss_function_2
+from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2
 import torch
 import os
 from tqdm import tqdm
@@ -55,6 +55,13 @@ def get_args():
         default=[6, 12, 18, 24],
         help="features used",
     )  #
+    parser.add_argument(
+        "--class_list",
+        type=str,
+        nargs="+",
+        default=[],
+        help="features used",
+    )
     parser.add_argument(
         "--device", type=str, default="cpu", help="running on cpu only!, default=False"
     )
@@ -149,10 +156,18 @@ def train(args):
 
     val_datasets_name = args.val_datasets_name
     train_datasets_name = args.train_datasets_name
-
+    class_ckp = ''
+    if len(args.class_list) == 0:
+        product_list = None
+    else:
+        product_list = args.class_list
+        print(f'训练：{product_list}')
+        for c in product_list:
+            class_ckp += (c + '_')
     if train_datasets_name == 'mvtec':
         train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
-                                     target_transform=target_trans, mode='train', train_data='train')
+                                     target_transform=target_trans, mode='train', train_data='train',
+                                     product_list=product_list)
     elif train_datasets_name == 'visa':
         train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                     mode='train', train_data='train')
@@ -171,10 +186,11 @@ def train(args):
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
-
+    triplet_loss = TripletLoss()
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
+        contrast_loss_lst = []
         idx = 0
         train_tqdm = tqdm(train_dataloader)
         for items in train_tqdm:
@@ -182,23 +198,34 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats = model(image, class_name)  # torch.Size([5])
+            pair_feats, text_feature, visions = model(image, class_name)  # torch.Size([5])
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
 
             loss = 0
+            contrast_loss = 0
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
+            text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
+                                                      text_feature.shape[3])
+            normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
+            anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
+            for vision in visions:
+                print(f'anomaly_text{anomaly_text.shape}')
+                print(f'vision{vision.shape}')
+                contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
 
-            loss.backward()  # 计算梯度
+            (contrast_loss + loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss)
-                print(f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_sum:{loss.item()}\n'
-                del loss
+                contrast_loss_lst.append(contrast_loss)
+                print(
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
+                del loss, contrast_loss
                 torch.cuda.empty_cache()
             else:
                 print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
@@ -218,10 +245,10 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
 
         logger.info(
-            f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}')
-        contents += f'epoch_{epoch + cur_epoch}#### loss:{np.mean([i.detach().cpu() for i in loss_list])}'
+            f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n')
+        contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n'
         if (epoch + cur_epoch) % args.save_freq == 0:
-            ckp_path = os.path.join(save_path_new, 'epoch_' + str(epoch + cur_epoch) + '.pth')
+            ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
                          'linear_fusion': model.linear_fusion.state_dict(),
                          'decoder': model.decoder.state_dict()}

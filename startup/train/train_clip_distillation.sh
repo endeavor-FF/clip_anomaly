@@ -14,7 +14,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation"
-experiment_name="baseline-214"
+experiment_name="contrast-215"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/baseline-213/epoch_4.pth"
 #resume_ckp=''
 python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_datasets_name" \
@@ -28,5 +28,6 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --train_datasets_path "$train_datasets_path" \
 --val_datasets_path "$val_datasets_path" \
 --resume_ckp "$resume_ckp" \
+--class_list "cable"\
 
 #nohup bash train_clip_distillation.sh > distillation_1792_output_shell_214.log 2>&1 &

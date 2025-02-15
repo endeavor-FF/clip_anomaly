@@ -408,6 +408,7 @@ class CLIPDistill4AD(nn.Module):
         '''
         final = []
         text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
+        vision = []
         for en_f, de_f in result:
             # en_f (1370,b,1024)
 
@@ -420,13 +421,13 @@ class CLIPDistill4AD(nn.Module):
             # en_f_1 = en_f_1.permute(1, 0, 2)  # b 1370 768
             en_f_1 = en_f_1.unsqueeze(dim=2)
             # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
-            de_f_1 = de_f_1.unsqueeze(dim=2)
+            de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
             en_map = en_f_1 * text_feature
             de_map = de_f_1 * text_feature
             # en_similarity = en_map.sum(-1)  # (b,1370,2,768)->(B,1370,2) 1
             # de_similarity = de_map.sum(-1)  # (B,1370,2) 1
-            en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)
+            en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
             # en_similarity_1 = en_similarity_1.unsqueeze(-1) 1
             de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
             # de_similarity_1 = de_similarity_1.unsqueeze(-1)   1
@@ -434,8 +435,9 @@ class CLIPDistill4AD(nn.Module):
             # de_f = de_f + de_similarity_1
             en_f = torch.concat([en_f, en_similarity_1], dim=-1)
             de_f = torch.concat([de_f, de_similarity_1], dim=-1)
+            vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
-        return final
+        return final, text_feature, vision
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val

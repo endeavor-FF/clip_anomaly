@@ -53,7 +53,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst = model(img, img_name)
+        pair_feat_lst, _, _ = model(img, img_name)
         # b 1370 1024
         a_map_list = []
         for en_f, de_f in pair_feat_lst:

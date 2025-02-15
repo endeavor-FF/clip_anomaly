@@ -150,3 +150,18 @@ def loss_function_2(pre_f, post_f):
     # print(f'pre_f:{pre_f.shape}')
     loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
     return loss
+
+
+class TripletLoss(nn.Module):
+    def __init__(self, alpha=0.2):
+        super().__init__()
+        self.alpha = alpha
+
+    def forward(self, img, normal, abnormal):
+        # img （b,1370,1,768）
+        # norm (b,1370,1,768)
+        b = img.shape[0]
+        d_normal = 1 - torch.cosine_similarity(img.reshape(b, -1), normal.reshape(b, -1))  # b
+        d_abnormal = 1 - torch.cosine_similarity(img.reshape(b, -1), abnormal.reshape(b, -1))
+        loss = torch.relu(d_normal - d_abnormal + self.alpha)
+        return loss.mean()
