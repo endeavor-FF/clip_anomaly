@@ -120,8 +120,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # ------
         gt_sp_cal = np.array(results[obj]['gt_sp'])
         pr_sp_cal = np.array(results[obj]['pr_sp'])
-        print(f'gt_sp_cal:{gt_sp_cal.shape}')
-        print(f'pr_sp_cal:{pr_sp_cal.shape}')
 
         image_auroc = roc_auc_score(gt_sp_cal, pr_sp_cal)
         image_ap = average_precision_score(gt_sp_cal, pr_sp_cal)
