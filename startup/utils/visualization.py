@@ -50,7 +50,7 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
             heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
             vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap).astype(np.uint8)
             vis_map = cv2.cvtColor(vis_map, cv2.COLOR_BGR2RGB)
-            print(f'vis_map:{vis_map.shape}')
+            # print(f'vis_map:{vis_map.shape}')  # 518 518 3
             result.append(vis_map)
     else:
         normed_map = norm_map(anomaly_map)
