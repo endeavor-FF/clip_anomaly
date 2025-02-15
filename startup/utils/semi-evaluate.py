@@ -64,7 +64,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
             a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
             a_map = a_map[:, 0, :, :].to('cpu').detach().numpy()  # (b,518,518)
             a_map_list.append(a_map)
-        score_map = np.stack(a_map_list)
+        score_map = np.stack(a_map_list)  # (4,1,518,518)
         score_map_mean = np.mean(score_map, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 

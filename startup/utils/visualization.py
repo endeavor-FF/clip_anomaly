@@ -41,9 +41,9 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     gt_img = cv2.cvtColor(gt, cv2.COLOR_BGR2RGB)
     gt_img = np.asarray(gt_img, dtype=float)
     result.append(raw_img)
-    if len(anomaly_map.shape) == 3:
+    if len(anomaly_map.shape) == 4:
         for i in range(anomaly_map.shape[0]):
-            normed_map = norm_map(anomaly_map[i, :, :])
+            normed_map = norm_map(anomaly_map[i, 0, :, :])
             heatmap = cv2.applyColorMap(normed_map, cv2.COLORMAP_JET)
             heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
             vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap).astype(np.uint8)
