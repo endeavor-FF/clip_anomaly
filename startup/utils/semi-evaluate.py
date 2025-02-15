@@ -51,6 +51,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         img = img.to(device)
         idx += 1
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        print(f'gtgt:{gt.shape}')
+
 
         pair_feat_lst = model(img, img_name)
         # b 1370 1024
