@@ -224,7 +224,7 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                               mode='test', train_data='test',product_list=['bottle'])
+                               mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
