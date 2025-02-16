@@ -211,11 +211,11 @@ def train(args):
                                                       text_feature.shape[3])
             normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
             anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
-            for vision in visions:
-                # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
-                # print(f'vision{vision.shape}')  # b 1370 1 768
-                contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            contrast_loss = contrast_loss * 2
+            # for vision in visions:
+            #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+            #     # print(f'vision{vision.shape}')  # b 1370 1 768
+            #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
+            contrast_loss = 0
             (contrast_loss + loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
