@@ -7,7 +7,7 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=5
-epochs=30
+epochs=40
 save_freq=10
 learning_rate=1e-4
 train_datasets_name='mvtec'
@@ -16,7 +16,7 @@ train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation"
 experiment_name="noise-1024_768"
-resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/noise-1024_768/cable_epoch_20.pthh"
+resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/noise-1024_768/cable_epoch_30.pthh"
 #resume_ckp=''
 python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \
@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --resume_ckp "$resume_ckp" \
 --class_list "cable" \
 
-#nohup bash train_clip_distillation.sh > noise_cable_distillation_1792_baseline.log 2>&1 &
+#nohup bash train_clip_distillation.sh > noise_continue_cable_distillation_1792_baseline.log 2>&1 &
