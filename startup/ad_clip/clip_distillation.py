@@ -73,7 +73,7 @@ class StochasticGatedNoise(nn.Module):
 
         # === 训练阶段概率化执行 ===
         if self.training and torch.rand(1).item() < self.noise_prob:
-            B, H, W, C = x.shape
+            B, L, C = x.shape
 
             # 通道级变换 [B, H, W, 2C]
             gates_and_noise = self.linear(x)
