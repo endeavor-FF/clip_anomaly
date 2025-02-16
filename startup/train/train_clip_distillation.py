@@ -215,8 +215,8 @@ def train(args):
             #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
             #     # print(f'vision{vision.shape}')  # b 1370 1 768
             #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            contrast_loss = 0
-            (contrast_loss + loss).backward()  # 计算梯度
+            contrast_loss = loss
+            loss.backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
