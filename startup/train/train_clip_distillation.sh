@@ -7,7 +7,7 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=5
-epochs=40
+epochs=50
 save_freq=10
 learning_rate=1e-4
 train_datasets_name='mvtec'
