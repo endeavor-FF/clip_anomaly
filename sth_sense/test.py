@@ -370,29 +370,41 @@ if __name__ == "__main__":
     # a_map = torch.unsqueeze(a, dim=1)
     # print(1)
 
-    # 假设 n 是一个形状为 (6, 1370, 768) 的张量
-    n = torch.randn(6, 1, 768)
-    b = torch.randn(6, 1, 768)
+    # # 假设 n 是一个形状为 (6, 1370, 768) 的张量
+    # n = torch.randn(6, 1, 768)
+    # b = torch.randn(6, 1, 768)
+    #
+    # # 选择一个要对比的向量（例如 n 的第一个向量）
+    # vec_1 = n[0]  # (1370, 768) 选择一个样本
+    #
+    # # 将 vec_1 归一化为单位向量
+    # vec_1_norm = vec_1 / vec_1.norm(dim=-1, keepdim=True)  # 单位化处理
+    #
+    # # 初始化一个与 vec_1 余弦相似度最大（方向一致）的向量 2
+    # # 这里我们可以简单地使用与 vec_1 相同的方向
+    # vec_2 = vec_1_norm  # 向量2与向量1方向一致
+    #
+    # # 如果需要随机初始化向量 2 并使其与 vec_1 的方向一致，可以如下操作：
+    # vec_2_random = torch.randn_like(vec_1)  # 随机初始化
+    # vec_2_random_norm = vec_2_random / vec_2_random.norm(dim=-1, keepdim=True)  # 归一化
+    #
+    # # 使 vec_2_random 与 vec_1 的方向一致
+    # vec_2_final = vec_2_random_norm * vec_1_norm.norm(dim=-1, keepdim=True)  # 保持长度一致
+    #
+    # print(vec_2_final.shape)
+    # print(vec_1.shape)
+    # cos_sim = F.cosine_similarity(vec_2_final, vec_1)
+    #
+    # print(cos_sim)
+    def setup_seed(seed):
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        np.random.seed(seed)
+        random.seed(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
-    # 选择一个要对比的向量（例如 n 的第一个向量）
-    vec_1 = n[0]  # (1370, 768) 选择一个样本
 
-    # 将 vec_1 归一化为单位向量
-    vec_1_norm = vec_1 / vec_1.norm(dim=-1, keepdim=True)  # 单位化处理
-
-    # 初始化一个与 vec_1 余弦相似度最大（方向一致）的向量 2
-    # 这里我们可以简单地使用与 vec_1 相同的方向
-    vec_2 = vec_1_norm  # 向量2与向量1方向一致
-
-    # 如果需要随机初始化向量 2 并使其与 vec_1 的方向一致，可以如下操作：
-    vec_2_random = torch.randn_like(vec_1)  # 随机初始化
-    vec_2_random_norm = vec_2_random / vec_2_random.norm(dim=-1, keepdim=True)  # 归一化
-
-    # 使 vec_2_random 与 vec_1 的方向一致
-    vec_2_final = vec_2_random_norm * vec_1_norm.norm(dim=-1, keepdim=True)  # 保持长度一致
-
-    print(vec_2_final.shape)
-    print(vec_1.shape)
-    cos_sim = F.cosine_similarity(vec_2_final, vec_1)
-
-    print(cos_sim)
+    setup_seed(444)
+    for i in range(10):
+        print(torch.rand(1).item())

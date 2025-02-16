@@ -51,6 +51,52 @@ class LayerScale(nn.Module):
         return x.mul_(self.gamma) if self.inplace else x * self.gamma
 
 
+class StochasticGatedNoise(nn.Module):
+    def __init__(self,
+                 in_dim=768,
+                 noise_prob=0.3,  # 加噪概率
+                 gate_bias=-1.0):  # 初始偏向关闭门控
+        super().__init__()
+        # 共享参数的线性变换层
+        self.linear = nn.Linear(in_dim, in_dim * 2)  # 同时生成门控和噪声
+
+        # 概率控制参数
+        self.noise_prob = noise_prob
+        self.register_buffer('mask', torch.tensor(1.0))  # 用于推理时
+
+        # 初始化门控偏置
+        nn.init.constant_(self.linear.bias[in_dim:], gate_bias)
+
+    def forward(self, x):
+        # === 原始特征保留 ===
+        identity = x
+
+        # === 训练阶段概率化执行 ===
+        if self.training and torch.rand(1).item() < self.noise_prob:
+            B, H, W, C = x.shape
+
+            # 通道级变换 [B, H, W, 2C]
+            gates_and_noise = self.linear(x)
+
+            # 分割门控值和噪声基底
+            gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
+
+            # 门控激活函数 (sigmoid保证在0-1之间)
+            gates = torch.sigmoid(gates)  # 自动学习开启程度
+
+            # 噪声生成 (tanh约束幅度)
+            noise = torch.tanh(noise) * 0.3  # 限制在[-0.3, 0.3]
+
+            # 残差连接公式
+            x = identity * (1 - gates) + (identity + noise) * gates
+        # else: 保持identity不变
+
+        return x
+
+    def extra_repr(self):
+        return f'noise_prob={self.noise_prob}'
+
+
 class LayerNorm(nn.LayerNorm):
     """Subclass torch's LayerNorm (with cast back to input dtype)."""
 
@@ -281,6 +327,7 @@ class CLIPDistill4AD(nn.Module):
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
+        self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)
@@ -389,6 +436,7 @@ class CLIPDistill4AD(nn.Module):
                 fusion_features.append(ori_patch_tokens[num])  # 1370 b 1024
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
+        fusion_feat = self.stochastic_gated_noise(fusion_feat)
 
         r_x, r_patch_tokens = self.decoder(fusion_feat)
 
@@ -433,8 +481,8 @@ class CLIPDistill4AD(nn.Module):
             # de_similarity_1 = de_similarity_1.unsqueeze(-1)   1
             # en_f = en_f + en_similarity_1
             # de_f = de_f + de_similarity_1
-            en_f = torch.concat([en_f_1.squeeze(dim=2), en_similarity_1], dim=-1)
-            de_f = torch.concat([de_f_1.squeeze(dim=2), de_similarity_1], dim=-1)
+            en_f = torch.concat([en_f, en_similarity_1], dim=-1)
+            de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
         return final, text_feature, vision
