@@ -7,7 +7,8 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=5
-epochs=20
+epochs=30
+save_freq=10
 learning_rate=1e-4
 train_datasets_name='mvtec'
 val_datasets_name='visa'
@@ -29,5 +30,6 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --val_datasets_path "$val_datasets_path" \
 --resume_ckp "$resume_ckp" \
 --class_list "cable"\
+--save_freq 10 \
 
 #nohup bash train_clip_distillation.sh > noise_cable_distillation_1792_baseline.log 2>&1 &
