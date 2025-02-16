@@ -16,7 +16,7 @@ val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation"
 experiment_name="baseline-216"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/contrast-215-loss_weight/cable_epoch_20.pth"
-#resume_ckp=''
+resume_ckp=''
 python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_datasets_name" \
 --epochs "$epochs" \
 --learning_rate "$learning_rate" \
