@@ -62,28 +62,28 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, text_f, visions = model(img, img_name)
+        pair_feat_lst = model(img, img_name)
         # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
-        text_feature_expand = text_f.expand(text_f.shape[0], visions[0].shape[1], text_f.shape[2],
-                                            text_f.shape[3])  # b 1370 2 768
-        sc_list = []
-        for vision in visions:
-            anomaly_map = vision * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
-            anomaly_map = anomaly_map.sum(-1)
-            anomaly_map = anomaly_map.softmax(-1)
-            anomaly_map = anomaly_map[:, 1:, :]  # b 1369 2
-            anomaly_map = get_similarity_map(anomaly_map, 518)
-            anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h h 2
-            sc_list.append(anomaly_map[:, :, :, 1].detach().cpu().numpy())
-        sc_map = np.stack(sc_list)
+        # text_feature_expand = text_f.expand(text_f.shape[0], visions[0].shape[1], text_f.shape[2],
+        #                                     text_f.shape[3])  # b 1370 2 768
+        # sc_list = []
+        # for vision in visions:
+        #     anomaly_map = vision * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
+        #     anomaly_map = anomaly_map.sum(-1)
+        #     anomaly_map = anomaly_map.softmax(-1)
+        #     anomaly_map = anomaly_map[:, 1:, :]  # b 1369 2
+        #     anomaly_map = get_similarity_map(anomaly_map, 518)
+        #     anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h h 2
+        #     sc_list.append(anomaly_map[:, :, :, 1].detach().cpu().numpy())
+        # sc_map = np.stack(sc_list)
 
         # sc_map_mean = np.mean(sc_map, axis=0, keepdims=False)
         # results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
-
-        if save_path is not None: visual_util(sc_map, path, gt.detach().cpu().numpy(),
-                                              class_name + '_multi', save_path)
+        #
+        # if save_path is not None: visual_util(sc_map, path, gt.detach().cpu().numpy(),
+        #                                       class_name + '_multi', save_path)
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
