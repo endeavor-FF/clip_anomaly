@@ -9,6 +9,9 @@
 import numpy as np
 import cv2
 import os
+import torch.nn.functional as F
+
+import torch
 
 
 def norm_map(anomaly_map_raw):
@@ -91,6 +94,7 @@ def visualize_embeddings(x1, x2, idx, sample_size=1000, random_state=42, ):
         sample_size: 每个类别采样数量
         random_state: 随机种子
     """
+
     # # 转换为numpy数组（如果输入是tensor）
     # x1 = x1.detach().cpu().numpy() if hasattr(x1, 'cpu') else x1
     # x2 = x2.detach().cpu().numpy() if hasattr(x2, 'cpu') else x2
@@ -178,3 +182,44 @@ def visualize_embeddings(x1, x2, idx, sample_size=1000, random_state=42, ):
     plt.tight_layout()
     plt.savefig(f'./my_plot{idx}.png')  # 保存为PNG格式
     plt.show()
+
+
+def visualize_embeddings_img(img, ori_embedding, noise_embedding, idx):
+    '''
+
+    Parameters
+    ----------
+    img
+    ori_embedding (b,1370,1024)
+    noise_embedding (b,1370,1024)
+    Returns
+    -------
+
+    '''
+    res = []
+    raw_img = cv2.resize(cv2.imread(img), (518, 518))
+    raw_img = cv2.cvtColor(raw_img, cv2.COLOR_BGR2RGB)
+    raw_img = np.asarray(raw_img, dtype=float)
+    res.append(raw_img)
+    ori_embedding = torch.mean(ori_embedding[:, 1:, :], dim=-1, keepdim=False)  # (b,1369)
+    noise_embedding = torch.mean(noise_embedding[:, 1:, :], dim=-1, keepdim=False)
+    side = int(ori_embedding.shape[-1] ** 0.5)
+    ori_embedding = ori_embedding.reshape(ori_embedding.shape[0], 1, side, side)
+    noise_embedding = noise_embedding.reshape(noise_embedding.shape[0], 1, side, side)
+    ori_map = F.interpolate(ori_embedding, 518, mode='bilinear', align_corners=False).squeeze(dim=1)
+    noise_map = F.interpolate(noise_embedding, 518, mode='bilinear', align_corners=False).squeeze(dim=1)
+    ori_map = norm_map(ori_map)
+    noise_map = norm_map(noise_map)
+    heatmap_ori = cv2.applyColorMap(ori_map, cv2.COLORMAP_JET)
+    heatmap_ori = cv2.cvtColor(heatmap_ori, cv2.COLOR_BGR2RGB)
+    heatmap_noise = cv2.applyColorMap(noise_map, cv2.COLORMAP_JET)
+    heatmap_noise = cv2.cvtColor(heatmap_noise, cv2.COLOR_BGR2RGB)
+
+    vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap_ori).astype(np.uint8)
+    vis_map_ori = cv2.cvtColor(vis_map, cv2.COLOR_BGR2RGB)
+    vis_map = (0.4 * raw_img + (1 - 0.4) * heatmap_noise).astype(np.uint8)
+    vis_map_noise = cv2.cvtColor(vis_map, cv2.COLOR_BGR2RGB)
+    res.append(vis_map_ori)
+    res.append(vis_map_noise)
+    result = he_cheng(res)
+    cv2.imwrite(f'./{idx}_write.png', result)

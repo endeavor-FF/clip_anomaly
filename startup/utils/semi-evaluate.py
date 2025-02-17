@@ -22,7 +22,7 @@ from tqdm import tqdm
 import argparse
 import random
 from sklearn.metrics import auc, roc_auc_score, average_precision_score
-from visualization import visual_util, visualize_embeddings
+from visualization import visual_util, visualize_embeddings, visualize_embeddings_img
 
 
 def normalize(pred, max_value=None, min_value=None):
@@ -57,6 +57,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # b 1370 1024
         noise, normal = pair_noise
         visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
+        visualize_embeddings_img(path, noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         if idx == 10:
             break
 
