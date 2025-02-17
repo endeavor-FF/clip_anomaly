@@ -51,6 +51,22 @@ class LayerScale(nn.Module):
         return x.mul_(self.gamma) if self.inplace else x * self.gamma
 
 
+class CrossModalAdapter(nn.Module):
+    def __init__(self, dim=512):
+        super().__init__()
+        self.attn = nn.MultiheadAttention(dim, num_heads=8)
+
+    def forward(self, text_feat, visual_feat):
+        # text_feat: [batch, seq_len, dim]
+        # visual_feat: [batch, h*w, dim]
+        attn_out, _ = self.attn(
+            query=text_feat.permute(1, 0, 2),
+            key=visual_feat.permute(1, 0, 2),
+            value=visual_feat.permute(1, 0, 2)
+        )
+        return attn_out.permute(1, 0, 2) + text_feat  # 残差连接
+
+
 class StochasticGatedNoise(nn.Module):
     def __init__(self,
                  in_dim=768,
@@ -369,6 +385,8 @@ class CLIPDistill4AD(nn.Module):
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 0)
+        self.text_Adapter = CrossModalAdapter(768)
+
         # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
@@ -498,7 +516,9 @@ class CLIPDistill4AD(nn.Module):
         '''
         final = []
         res = []
-        text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
+        text_feature = text_features  # b 1 2 768
+        text_features_new = self.text_Adapter(text_features, fusion_feat)
+        text_features_new = text_features_new.unsqueeze(dim=1)
         # vision = []
         for en_f, de_f in result:
             # # en_f (1370,b,1024)
@@ -531,7 +551,7 @@ class CLIPDistill4AD(nn.Module):
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
 
-        return final, text_feature, res
+        return final, text_features_new, res
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
