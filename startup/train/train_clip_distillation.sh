@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --resume_ckp "$resume_ckp" \
 --class_list "cable" \
 
-#nohup bash train_clip_distillation.sh > 8head_cable_distillation_only_vision.log 2>&1 &
+#nohup bash train_clip_distillation.sh > 8head_cable_distillation_only_vision_continue.log 2>&1 &
