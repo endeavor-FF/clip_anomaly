@@ -142,6 +142,8 @@ def train(args):
             train_lst2.append(m)
         if 'decoder' in n:
             train_lst.append(m)
+        if 'text_Adapter' in n:
+            train_lst.append(m)
 
     optimizer = torch.optim.AdamW(
         [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 1e-4}], lr=args.learning_rate,
@@ -252,7 +254,7 @@ def train(args):
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {
                 'linear_fusion': model.linear_fusion.state_dict(),
-                # 'prompt_learner': model.prompt_learner.state_dict(),
+                'text_Adapter': model.text_Adapter.state_dict(),
                 'decoder': model.decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
