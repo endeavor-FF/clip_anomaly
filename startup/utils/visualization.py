@@ -201,8 +201,12 @@ def visualize_embeddings_img(img, ori_embedding, noise_embedding, idx):
     raw_img = cv2.cvtColor(raw_img, cv2.COLOR_BGR2RGB)
     raw_img = np.asarray(raw_img, dtype=float)
     res.append(raw_img)
+
+    print(f'ori_embedding:{ori_embedding.shape}')
     ori_embedding = torch.mean(ori_embedding[:, 1:, :], dim=-1, keepdim=False)  # (b,1369)
     noise_embedding = torch.mean(noise_embedding[:, 1:, :], dim=-1, keepdim=False)
+
+
     side = int(ori_embedding.shape[-1] ** 0.5)
     ori_embedding = ori_embedding.reshape(ori_embedding.shape[0], 1, side, side)
     noise_embedding = noise_embedding.reshape(noise_embedding.shape[0], 1, side, side)
