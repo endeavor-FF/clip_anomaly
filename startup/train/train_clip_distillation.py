@@ -128,7 +128,7 @@ def train(args):
             epoch_number = int(match.group(1))
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
-        model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
+        # model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
         model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
         model.decoder.load_state_dict(resume_ckp['decoder'])
         print(f'继续训练：{cur_epoch}')
@@ -136,8 +136,8 @@ def train(args):
     train_lst2 = []
     accumulation_steps = 4
     for n, m in model.named_parameters():
-        if 'meta_net' in n:
-            train_lst.append(m)
+        # if 'meta_net' in n:
+        #     train_lst.append(m)
         if 'linear_fusion' in n:
             train_lst2.append(m)
         if 'decoder' in n:
@@ -199,7 +199,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats = model(image, class_name)  # torch.Size([5])
+            pair_feats, text_feature, visions = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -208,16 +208,15 @@ def train(args):
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
-            # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
-            #                                           text_feature.shape[3])
-            # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
-            # anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
-            # for vision in visions:
-            #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
-            #     # print(f'vision{vision.shape}')  # b 1370 1 768
-            #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            contrast_loss = loss
-            loss.backward()  # 计算梯度
+            text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
+                                                      text_feature.shape[3])
+            normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
+            anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
+            for vision in visions:
+                # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+                # print(f'vision{vision.shape}')  # b 1370 1 768
+                contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
+            (loss + contrast_loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
@@ -226,7 +225,7 @@ def train(args):
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
-                del loss, contrast_loss
+                del loss, contrast_loss, text_feature
                 torch.cuda.empty_cache()
             else:
                 print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
@@ -251,9 +250,10 @@ def train(args):
         contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n'
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
-            save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
-                         'linear_fusion': model.linear_fusion.state_dict(),
-                         'decoder': model.decoder.state_dict()}
+            save_dict = {
+                'linear_fusion': model.linear_fusion.state_dict(),
+                # 'prompt_learner': model.prompt_learner.state_dict(),
+                'decoder': model.decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(contents)

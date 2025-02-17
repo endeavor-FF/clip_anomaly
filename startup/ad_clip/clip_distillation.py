@@ -335,7 +335,11 @@ class LinearWithDropout(nn.Module):
     def __init__(self, in_features, out_features, dropout_prob=0.5):
         super(LinearWithDropout, self).__init__()
         # 定义线性层
-        self.linear = nn.Linear(in_features, out_features)
+        self.linear = nn.Sequential([
+            nn.Linear(in_features, 512),  # 输入到瓶颈层
+            nn.ReLU(),  # ReLU 激活函数
+            nn.Linear(512, out_features)  # 瓶颈层到输出层
+        ])
         # 定义Dropout层
         self.dropout = nn.Dropout(dropout_prob)
 
@@ -364,7 +368,7 @@ class CLIPDistill4AD(nn.Module):
         self.dtype = self.clip_model.dtype
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
-        self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
+        self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 0)
         # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
@@ -509,6 +513,7 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = en_f_1.unsqueeze(dim=2)
             # # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
+            res.append(de_f_1)
             #
             # en_map = en_f_1 * text_feature
             # de_map = de_f_1 * text_feature
@@ -526,7 +531,7 @@ class CLIPDistill4AD(nn.Module):
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
 
-        return final
+        return final, text_feature, res
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
