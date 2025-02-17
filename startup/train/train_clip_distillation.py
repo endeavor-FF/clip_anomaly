@@ -197,20 +197,16 @@ def train(args):
         loss_list = []
         contrast_loss_lst = []
         idx = 0
-        gate_mean = []
-        noise_std = []
         train_tqdm = tqdm(train_dataloader)
         for items in train_tqdm:
             idx += 1
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, text_feature, visions, res = model(image, class_name)  # torch.Size([5])
+            pair_feats, text_feature, visions= model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            gate_mean.append(res['gate_mean'])
-            noise_std.append(res['noise_std'])
             loss = 0
             contrast_loss = 0
             for en_f, de_f in pair_feats:
@@ -226,7 +222,6 @@ def train(args):
                 contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
             (loss + contrast_loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
-
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss)
@@ -252,8 +247,8 @@ def train(args):
         #     logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
         #     contents += f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}'
         # ---------------------------- End evaluation ----------------------------------------#
-        logger.info(f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n')
-        contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n'
+        # logger.info(f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n')
+        # contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n'
         logger.info(
             f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n')
         contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n'
