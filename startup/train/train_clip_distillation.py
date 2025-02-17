@@ -208,15 +208,16 @@ def train(args):
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
-            text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
-                                                      text_feature.shape[3])
-            normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
-            anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
-            for vision in visions:
-                # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
-                # print(f'vision{vision.shape}')  # b 1370 1 768
-                contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            (loss + contrast_loss).backward()  # 计算梯度
+            # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
+            #                                           text_feature.shape[3])
+            # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
+            # anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
+            # for vision in visions:
+            #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+            #     # print(f'vision{vision.shape}')  # b 1370 1 768
+            #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
+            contrast_loss = loss
+            (loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
