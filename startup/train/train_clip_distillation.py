@@ -131,7 +131,6 @@ def train(args):
         model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
         model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
         model.decoder.load_state_dict(resume_ckp['decoder'])
-        model.stochastic_gated_noise.load_state_dict(resume_ckp['stochastic_gated_noise'])
         print(f'继续训练：{cur_epoch}')
     train_lst = []
     train_lst2 = []
@@ -142,8 +141,6 @@ def train(args):
         if 'linear_fusion' in n:
             train_lst2.append(m)
         if 'decoder' in n:
-            train_lst.append(m)
-        if 'stochastic_gated_noise' in n:
             train_lst.append(m)
 
     optimizer = torch.optim.AdamW(
@@ -256,8 +253,7 @@ def train(args):
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {'prompt_learner': model.prompt_learner.state_dict(),
                          'linear_fusion': model.linear_fusion.state_dict(),
-                         'decoder': model.decoder.state_dict(),
-                         'stochastic_gated_noise': model.stochastic_gated_noise.state_dict()}
+                         'decoder': model.decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(contents)

@@ -365,7 +365,7 @@ class CLIPDistill4AD(nn.Module):
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 7)
-        self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
+        # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)
