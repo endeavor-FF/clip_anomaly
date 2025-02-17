@@ -273,5 +273,5 @@ if __name__ == '__main__':
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
-    model.stochastic_gated_noise.load_state_dict(checkpoint['stochastic_gated_noise'])
+    # model.stochastic_gated_noise.load_state_dict(checkpoint['stochastic_gated_noise'])
     evaluate(val_dataloader, model, device, args.vis_path)
