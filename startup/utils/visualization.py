@@ -91,9 +91,9 @@ def visualize_embeddings(x1, x2, idx, sample_size=1000, random_state=42, ):
         sample_size: 每个类别采样数量
         random_state: 随机种子
     """
-    # 转换为numpy数组（如果输入是tensor）
-    x1 = x1.cpu().numpy() if hasattr(x1, 'cpu') else x1
-    x2 = x2.cpu().numpy() if hasattr(x2, 'cpu') else x2
+    # # 转换为numpy数组（如果输入是tensor）
+    # x1 = x1.detach().cpu().numpy() if hasattr(x1, 'cpu') else x1
+    # x2 = x2.detach().cpu().numpy() if hasattr(x2, 'cpu') else x2
 
     # 数据预处理
     def preprocess(data):

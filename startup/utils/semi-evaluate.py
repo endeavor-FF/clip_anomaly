@@ -56,7 +56,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         pair_feat_lst, _, _, _, pair_noise = model(img, img_name)
         # b 1370 1024
         noise, normal = pair_noise
-        visualize_embeddings(noise, normal, idx)
+        visualize_embeddings(noise.detach().numpy(), normal.detach().numpy(), idx)
         if idx == 10:
             break
 
