@@ -58,12 +58,14 @@ class StochasticGatedNoise(nn.Module):
                  gate_bias=-1.0):  # 初始偏向关闭门控
         super().__init__()
         # 共享参数的线性变换层
+        self.diff = None
+        self.gates = None
         self.linear = nn.Linear(in_dim, in_dim * 2)  # 同时生成门控和噪声
 
         # 概率控制参数
         self.noise_prob = noise_prob
         self.register_buffer('mask', torch.tensor(1.0))  # 用于推理时
-
+        self.min_gate = 0.2
         # 初始化门控偏置
         nn.init.constant_(self.linear.bias[in_dim:], gate_bias)
 
@@ -83,15 +85,27 @@ class StochasticGatedNoise(nn.Module):
 
             # 门控激活函数 (sigmoid保证在0-1之间)
             gates = torch.sigmoid(gates)  # 自动学习开启程度
+            gates = self.min_gate + (1 - self.min_gate) * gates
+            self.gates = gates
 
             # 噪声生成 (tanh约束幅度)
-            noise = torch.tanh(noise) * 0.3  # 限制在[-0.3, 0.3]
+            noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
+            noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
+            noise = noise * noise_scale
+            self.diff = (noise - identity).norm(dim=-1).mean()
 
             # 残差连接公式
             x = identity * (1 - gates) + (identity + noise) * gates
         # else: 保持identity不变
 
         return x
+
+    def get_noise_stats(self):
+        """获取噪声统计量 (用于监控)"""
+        return {
+            'gate_mean': self.gates.mean().item(),
+            'noise_std': self.diff.item()
+        }
 
     def extra_repr(self):
         return f'noise_prob={self.noise_prob}'
@@ -437,6 +451,7 @@ class CLIPDistill4AD(nn.Module):
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
         fusion_feat = self.stochastic_gated_noise(fusion_feat)
+        res = self.stochastic_gated_noise.get_noise_stats()
 
         r_x, r_patch_tokens = self.decoder(fusion_feat)
 
@@ -485,7 +500,7 @@ class CLIPDistill4AD(nn.Module):
             de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
-        return final, text_feature, vision
+        return final, text_feature, vision, res
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
