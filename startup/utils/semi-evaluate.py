@@ -132,7 +132,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table2.append(obj)
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
-        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        # results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
