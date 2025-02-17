@@ -517,9 +517,8 @@ class CLIPDistill4AD(nn.Module):
         final = []
         res = []
         text_feature = text_features  # b 1 2 768
-        text_features_new = self.text_Adapter(text_features, fusion_feat)
-        text_features_new = text_features_new.unsqueeze(dim=1)
-        # vision = []
+
+        vision = []
         for en_f, de_f in result:
             # # en_f (1370,b,1024)
             #
@@ -533,6 +532,7 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = en_f_1.unsqueeze(dim=2)
             # # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
+            vision.append(en_f_1.squeeze(dim=2))
             res.append(de_f_1)
             #
             # en_map = en_f_1 * text_feature
@@ -550,6 +550,10 @@ class CLIPDistill4AD(nn.Module):
             # vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
+        v = torch.stack(vision)
+        v = torch.mean(v,dim=0,keepdim=False)
+        text_features_new = self.text_Adapter(text_features, v)
+        text_features_new = text_features_new.unsqueeze(dim=1)
 
         return final, text_features_new, res
 
