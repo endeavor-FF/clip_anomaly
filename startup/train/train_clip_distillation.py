@@ -188,7 +188,6 @@ def train(args):
     print(model)
     triplet_loss = TripletLoss(0.4)
 
-
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
@@ -200,7 +199,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, text_feature, visions= model(image, class_name)  # torch.Size([5])
+            pair_feats, text_feature, visions = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0

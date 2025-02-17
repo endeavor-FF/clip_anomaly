@@ -25,6 +25,15 @@ from sklearn.metrics import auc, roc_auc_score, average_precision_score
 from visualization import visual_util, visualize_embeddings, visualize_embeddings_img
 
 
+def get_similarity_map(sm, shape):
+    # sm (B,1369,2)  shape 518
+    side = int(sm.shape[1] ** 0.5)  # 37
+    sm = sm.reshape(sm.shape[0], side, side, -1).permute(0, 3, 1, 2)  # reshape (B,37,37,2) premute (B,2,37,37)
+    sm = torch.nn.functional.interpolate(sm, shape, mode='bilinear')  # (B,2,518,518)
+    sm = sm.permute(0, 2, 3, 1)
+    return sm  # (B,518,518,2)
+
+
 def normalize(pred, max_value=None, min_value=None):
     if max_value is None or min_value is None:
         if (pred.max() - pred.min()) == 0:
@@ -53,13 +62,28 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, _, _, _, pair_noise = model(img, img_name)
-        # b 1370 1024
-        noise, normal = pair_noise
+        pair_feat_lst, text_f, visions = model(img, img_name)
+        # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
-        visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
-        if idx == 10:
-            break
+        # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
+        text_feature_expand = text_f.expand(text_f.shape[0], visions[0].shape[1], text_f.shape[2],
+                                            text_f.shape[3])  # b 1370 2 768
+        sc_list = []
+        for vision in visions:
+            anomaly_map = vision * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
+            anomaly_map = anomaly_map.sum(-1)
+            anomaly_map = anomaly_map.softmax(-1)
+            anomaly_map = anomaly_map[:, 1:, :]  # b 1369 2
+            anomaly_map = get_similarity_map(anomaly_map, 518)
+            anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h h 2
+            sc_list.append(anomaly_map[:, :, :, 1].detach().cpu().numpy())
+        sc_map = np.stack(sc_list)
+
+        sc_map_mean = np.mean(sc_map, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
+
+        if save_path is not None: visual_util(sc_map, path, gt.detach().cpu().numpy(),
+                                              class_name + '_multi', save_path)
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
@@ -72,7 +96,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
             a_map = a_map[:, 0, :, :].to('cpu').detach().numpy()  # (b,518,518)
             a_map_list.append(a_map)
-        score_map = np.stack(a_map_list)  # (4,1,518,518)
+        score_map = np.stack(a_map_list)  # (4,b,518,518)
+
         score_map_mean = np.mean(score_map, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 
@@ -107,6 +132,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table2.append(obj)
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
+        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
@@ -124,6 +150,16 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # ------
 
         # ------
+        pr_cal = np.array(results[obj]['anomaly_maps1'])
+        pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro1 = cal_pro_score(gt_cal, pr_cal)
+        # ------
+
+        # ------
         gt_sp_cal = np.array(results[obj]['gt_sp'])
         pr_sp_cal = np.array(results[obj]['pr_sp'])
 
@@ -136,6 +172,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table.append(str(np.round(pro * 100, decimals=1)))
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
+        table.append(str(np.round(pro1 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc * 100)
         pixel_aupro_lst.append(pro * 100)
@@ -148,8 +185,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1))])
-    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), ''])
+    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1'],
                       tablefmt="pipe")
 
     end_time = time.time()
