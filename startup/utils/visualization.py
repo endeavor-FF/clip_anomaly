@@ -76,3 +76,103 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
 #     gt = gt.detach().cpu().numpy()
 #     raw_img_path = '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/cable/train/good/mvtec_000292.png'
 #     visual_util1(rand, raw_img_path, gt, 'bottle', '/Users/fengfeng/Desktop/')
+
+import numpy as np
+from sklearn.manifold import TSNE
+import matplotlib.pyplot as plt
+
+def visualize_embeddings(x1, x2, sample_size=1000, random_state=42):
+    """
+    可视化两个三维张量的t-SNE分布
+    参数：
+        x1, x2: 输入张量，形状为(batch_size, seq_len, hidden_dim)
+        sample_size: 每个类别采样数量
+        random_state: 随机种子
+    """
+    # 转换为numpy数组（如果输入是tensor）
+    x1 = x1.cpu().numpy() if hasattr(x1, 'cpu') else x1
+    x2 = x2.cpu().numpy() if hasattr(x2, 'cpu') else x2
+
+    # 数据预处理
+    def preprocess(data):
+        """展平序列维度并采样"""
+        batch_size, seq_len, hidden_dim = data.shape
+        # 展平为 (batch_size*seq_len, hidden_dim)
+        flattened = data.reshape(-1, hidden_dim)
+        # 随机采样
+        np.random.seed(random_state)
+        indices = np.random.choice(len(flattened), size=sample_size, replace=False)
+        return flattened[indices]
+
+    # 采样并合并数据
+    sampled_x1 = preprocess(x1)
+    sampled_x2 = preprocess(x2)
+    combined = np.concatenate([sampled_x1, sampled_x2], axis=0)
+
+    # 创建标签 (0表示x1，1表示x2)
+    labels = np.concatenate([
+        np.zeros(len(sampled_x1)),
+        np.ones(len(sampled_x2))
+    ])
+
+    # 标准化
+    from sklearn.preprocessing import StandardScaler
+    scaler = StandardScaler()
+    normalized = scaler.fit_transform(combined)
+
+    # 先进行PCA降维加速计算
+    from sklearn.decomposition import PCA
+    pca = PCA(n_components=50, random_state=random_state)
+    pca_result = pca.fit_transform(normalized)
+
+    # t-SNE参数设置
+    tsne = TSNE(
+        n_components=2,
+        perplexity=30,  # 适用于1000-5000样本量
+        learning_rate='auto',
+        init='pca',
+        random_state=random_state,
+        n_iter=2000
+    )
+
+    # 执行降维
+    tsne_results = tsne.fit_transform(pca_result)
+
+    # 可视化设置
+    plt.figure(figsize=(12, 8))
+    colors = ['#FF6B6B', '#4ECDC4']  # 现代配色方案
+    markers = ['o', 's']  # 圆形和方形区分
+
+    # 绘制散点图
+    for i, label in enumerate([0, 1]):
+        mask = labels == label
+        plt.scatter(
+            tsne_results[mask, 0],
+            tsne_results[mask, 1],
+            c=colors[i],
+            marker=markers[i],
+            s=30,
+            alpha=0.6,
+            edgecolors='w',
+            linewidths=0.5,
+            label='x1' if label==0 else 'x2'
+        )
+
+    # 添加统计信息
+    from matplotlib.offsetbox import AnchoredText
+    stats = [
+        f"Total samples: {len(combined):,}",
+        f"Explained variance (PCA): {pca.explained_variance_ratio_.sum():.1%}",
+        f"KL Divergence: {tsne.kl_divergence_:.2f}"
+    ]
+    plt.gca().add_artist(AnchoredText("\n".join(stats), loc='upper right'))
+
+    # 图例和标题
+    plt.legend(title='Data Source', frameon=True)
+    plt.title('t-SNE Visualization of High-Dimensional Vectors', pad=20)
+    plt.xlabel('t-SNE Dimension 1')
+    plt.ylabel('t-SNE Dimension 2')
+    plt.grid(alpha=0.2)
+    plt.tight_layout()
+    plt.show()
+
