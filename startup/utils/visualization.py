@@ -66,6 +66,7 @@ def visual_util(anomaly_map, raw_img_path, gt, class_name, save_path):
     number = filename.split('.')[0]  # 提取文件名中的数字部分 088
     cv2.imwrite(os.path.join(path, str(number)) + '.png', res)
 
+
 #
 # if __name__ == '__main__':
 #     import torch
@@ -81,7 +82,8 @@ import numpy as np
 from sklearn.manifold import TSNE
 import matplotlib.pyplot as plt
 
-def visualize_embeddings(x1, x2, sample_size=1000, random_state=42):
+
+def visualize_embeddings(x1, x2, idx, sample_size=1000, random_state=42, ):
     """
     可视化两个三维张量的t-SNE分布
     参数：
@@ -155,7 +157,7 @@ def visualize_embeddings(x1, x2, sample_size=1000, random_state=42):
             alpha=0.6,
             edgecolors='w',
             linewidths=0.5,
-            label='x1' if label==0 else 'x2'
+            label='x1' if label == 0 else 'x2'
         )
 
     # 添加统计信息
@@ -174,5 +176,5 @@ def visualize_embeddings(x1, x2, sample_size=1000, random_state=42):
     plt.ylabel('t-SNE Dimension 2')
     plt.grid(alpha=0.2)
     plt.tight_layout()
+    plt.savefig(f'./my_plot{idx}.png')  # 保存为PNG格式
     plt.show()
-

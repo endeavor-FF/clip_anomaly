@@ -22,7 +22,7 @@ from tqdm import tqdm
 import argparse
 import random
 from sklearn.metrics import auc, roc_auc_score, average_precision_score
-from visualization import visual_util
+from visualization import visual_util, visualize_embeddings
 
 
 def normalize(pred, max_value=None, min_value=None):
@@ -53,8 +53,13 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, _, _, _ = model(img, img_name)
+        pair_feat_lst, _, _, _, pair_noise = model(img, img_name)
         # b 1370 1024
+        noise, normal = pair_noise
+        visualize_embeddings(noise, normal, idx)
+        if idx == 10:
+            break
+
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
             side = int(en_f[:, 1:, :].shape[1] ** 0.5)

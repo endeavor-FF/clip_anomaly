@@ -73,31 +73,52 @@ class StochasticGatedNoise(nn.Module):
         # === 原始特征保留 ===
         identity = x
 
-        # === 训练阶段概率化执行 ===
-        if self.training and torch.rand(1).item() < self.noise_prob:
-            B, L, C = x.shape
-
-            # 通道级变换 [B, H, W, 2C]
-            gates_and_noise = self.linear(x)
-
-            # 分割门控值和噪声基底
-            gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
-
-            # 门控激活函数 (sigmoid保证在0-1之间)
-            gates = torch.sigmoid(gates)  # 自动学习开启程度
-            gates = self.min_gate + (1 - self.min_gate) * gates
-            self.gates = gates
-
-            # 噪声生成 (tanh约束幅度)
-            noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
-            noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
-            noise = noise * noise_scale
-            self.diff = (noise - identity).norm(dim=-1).mean()
-
-            # 残差连接公式
-            x = identity * (1 - gates) + (identity + noise) * gates
+        # # === 训练阶段概率化执行 ===
+        # if self.training and torch.rand(1).item() < self.noise_prob:
+        #     B, L, C = x.shape
+        #
+        #     # 通道级变换 [B, H, W, 2C]
+        #     gates_and_noise = self.linear(x)
+        #
+        #     # 分割门控值和噪声基底
+        #     gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
+        #
+        #     # 门控激活函数 (sigmoid保证在0-1之间)
+        #     gates = torch.sigmoid(gates)  # 自动学习开启程度
+        #     gates = self.min_gate + (1 - self.min_gate) * gates
+        #     self.gates = gates
+        #
+        #     # 噪声生成 (tanh约束幅度)
+        #     noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
+        #     noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
+        #     noise = noise * noise_scale
+        #     self.diff = (noise - identity).norm(dim=-1).mean()
+        #
+        #     # 残差连接公式
+        #     x = identity * (1 - gates) + (identity + noise) * gates
 
         # else: 保持identity不变
+        B, L, C = x.shape
+
+        # 通道级变换 [B, H, W, 2C]
+        gates_and_noise = self.linear(x)
+
+        # 分割门控值和噪声基底
+        gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
+
+        # 门控激活函数 (sigmoid保证在0-1之间)
+        gates = torch.sigmoid(gates)  # 自动学习开启程度
+        gates = self.min_gate + (1 - self.min_gate) * gates
+        self.gates = gates
+
+        # 噪声生成 (tanh约束幅度)
+        noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
+        noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
+        noise = noise * noise_scale
+        self.diff = (noise - identity).norm(dim=-1).mean()
+
+        # 残差连接公式
+        x = identity * (1 - gates) + (identity + noise) * gates
 
         return x
 
@@ -453,10 +474,10 @@ class CLIPDistill4AD(nn.Module):
                 fusion_features.append(ori_patch_tokens[num])  # 1370 b 1024
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
-        fusion_feat = self.stochastic_gated_noise(fusion_feat)  # b 1370 1024
+        fusion_feat_noise = self.stochastic_gated_noise(fusion_feat)  # b 1370 1024
         # res = self.stochastic_gated_noise.get_noise_stats()
         res = 0
-        r_x, r_patch_tokens = self.decoder(fusion_feat)
+        r_x, r_patch_tokens = self.decoder(fusion_feat_noise)
 
         de_features = []
         # 1,3,5,7
@@ -504,7 +525,7 @@ class CLIPDistill4AD(nn.Module):
             vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
 
-        return final, text_feature, vision, res
+        return final, text_feature, vision, res, (fusion_feat_noise, fusion_feat)
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
