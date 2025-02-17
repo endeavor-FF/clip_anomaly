@@ -523,7 +523,7 @@ class CLIPDistill4AD(nn.Module):
             # en_f = torch.concat([en_f, en_similarity_1], dim=-1)
             # de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             # vision.append(en_f_1)
-            # final.append((en_f, de_f))  # b 1370 1024
+            final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
 
         return final
