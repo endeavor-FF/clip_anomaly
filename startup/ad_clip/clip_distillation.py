@@ -335,11 +335,11 @@ class LinearWithDropout(nn.Module):
     def __init__(self, in_features, out_features, dropout_prob=0.5):
         super(LinearWithDropout, self).__init__()
         # 定义线性层
-        self.linear = nn.Sequential([
+        self.linear = nn.Sequential(
             nn.Linear(in_features, 512),  # 输入到瓶颈层
             nn.ReLU(),  # ReLU 激活函数
             nn.Linear(512, out_features)  # 瓶颈层到输出层
-        ])
+        )
         # 定义Dropout层
         self.dropout = nn.Dropout(dropout_prob)
 
