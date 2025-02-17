@@ -450,7 +450,7 @@ class CLIPDistill4AD(nn.Module):
                 fusion_features.append(ori_patch_tokens[num])  # 1370 b 1024
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
-        fusion_feat = self.stochastic_gated_noise(fusion_feat)
+        fusion_feat = self.stochastic_gated_noise(fusion_feat)  # b 1370 1024
         res = self.stochastic_gated_noise.get_noise_stats()
 
         r_x, r_patch_tokens = self.decoder(fusion_feat)
