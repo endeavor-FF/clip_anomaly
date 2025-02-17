@@ -74,28 +74,28 @@ class StochasticGatedNoise(nn.Module):
         identity = x
 
         # === 训练阶段概率化执行 ===
-        # if self.training and torch.rand(1).item() < self.noise_prob:
-        B, L, C = x.shape
+        if self.training and torch.rand(1).item() < self.noise_prob:
+            B, L, C = x.shape
 
-        # 通道级变换 [B, H, W, 2C]
-        gates_and_noise = self.linear(x)
+            # 通道级变换 [B, H, W, 2C]
+            gates_and_noise = self.linear(x)
 
-        # 分割门控值和噪声基底
-        gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
+            # 分割门控值和噪声基底
+            gates, noise = gates_and_noise.chunk(2, dim=-1)  # 各[B, H, W, C]
 
-        # 门控激活函数 (sigmoid保证在0-1之间)
-        gates = torch.sigmoid(gates)  # 自动学习开启程度
-        gates = self.min_gate + (1 - self.min_gate) * gates
-        self.gates = gates
+            # 门控激活函数 (sigmoid保证在0-1之间)
+            gates = torch.sigmoid(gates)  # 自动学习开启程度
+            gates = self.min_gate + (1 - self.min_gate) * gates
+            self.gates = gates
 
-        # 噪声生成 (tanh约束幅度)
-        noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
-        noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
-        noise = noise * noise_scale
-        self.diff = (noise - identity).norm(dim=-1).mean()
+            # 噪声生成 (tanh约束幅度)
+            noise = torch.tanh(noise)  # 限制在[-0.3, 0.3]
+            noise_scale = torch.rand(B, 1, 1, device=x.device) * 0.3
+            noise = noise * noise_scale
+            self.diff = (noise - identity).norm(dim=-1).mean()
 
-        # 残差连接公式
-        x = identity * (1 - gates) + (identity + noise) * gates
+            # 残差连接公式
+            x = identity * (1 - gates) + (identity + noise) * gates
 
         # else: 保持identity不变
 
