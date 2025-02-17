@@ -494,7 +494,7 @@ class CLIPDistill4AD(nn.Module):
         '''
         final = []
         text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
-        vision = []
+        # vision = []
         for en_f, de_f in result:
             # # en_f (1370,b,1024)
             #
@@ -524,7 +524,7 @@ class CLIPDistill4AD(nn.Module):
             # vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
 
-        return final, text_feature, vision
+        return final
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val

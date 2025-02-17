@@ -199,7 +199,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, text_feature, visions = model(image, class_name)  # torch.Size([5])
+            pair_feats = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -217,7 +217,7 @@ def train(args):
             #     # print(f'vision{vision.shape}')  # b 1370 1 768
             #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
             contrast_loss = loss
-            (loss).backward()  # 计算梯度
+            loss.backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
