@@ -79,8 +79,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             sc_list.append(anomaly_map[:, :, :, 1].detach().cpu().numpy())
         sc_map = np.stack(sc_list)
 
-        sc_map_mean = np.mean(sc_map, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
+        # sc_map_mean = np.mean(sc_map, axis=0, keepdims=False)
+        # results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
 
         if save_path is not None: visual_util(sc_map, path, gt.detach().cpu().numpy(),
                                               class_name + '_multi', save_path)
@@ -150,13 +150,13 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # ------
 
         # ------
-        pr_cal = np.array(results[obj]['anomaly_maps1'])
-        pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
-        if len(gt_cal.shape) == 4:
-            gt_cal = gt_cal.squeeze(1)
-        if len(pr_cal.shape) == 4:
-            pr_cal = pr_cal.squeeze(1)
-        pro1 = cal_pro_score(gt_cal, pr_cal)
+        # pr_cal = np.array(results[obj]['anomaly_maps1'])
+        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        # if len(gt_cal.shape) == 4:
+        #     gt_cal = gt_cal.squeeze(1)
+        # if len(pr_cal.shape) == 4:
+        #     pr_cal = pr_cal.squeeze(1)
+        pro1 = 0
         # ------
 
         # ------
