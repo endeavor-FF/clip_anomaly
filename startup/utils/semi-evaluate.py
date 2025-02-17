@@ -62,28 +62,42 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst = model(img, img_name)
+        pair_feat_lst, post_pair_feat_lst, text_feature = model(img, img_name)
         # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
-        # text_feature_expand = text_f.expand(text_f.shape[0], visions[0].shape[1], text_f.shape[2],
-        #                                     text_f.shape[3])  # b 1370 2 768
-        # sc_list = []
-        # for vision in visions:
-        #     anomaly_map = vision * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
-        #     anomaly_map = anomaly_map.sum(-1)
-        #     anomaly_map = anomaly_map.softmax(-1)
-        #     anomaly_map = anomaly_map[:, 1:, :]  # b 1369 2
-        #     anomaly_map = get_similarity_map(anomaly_map, 518)
-        #     anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h h 2
-        #     sc_list.append(anomaly_map[:, :, :, 1].detach().cpu().numpy())
-        # sc_map = np.stack(sc_list)
+        text_feature_expand = text_feature.expand(text_feature.shape[0], post_pair_feat_lst[0][0].shape[1],
+                                                  text_feature.shape[2],
+                                                  text_feature.shape[3])  # b 1370 2 768
+        sc_list_en = []
+        sc_list_de = []
+        for en, de in post_pair_feat_lst:
+            anomaly_map_en = en * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
+            anomaly_map_de = de * text_feature_expand
+            anomaly_map_en = anomaly_map_en.sum(-1)
+            anomaly_map_de = anomaly_map_de.sum(-1)
+            # anomaly_map_en = anomaly_map_en.softmax(-1)
+            # anomaly_map_de = anomaly_map_de.softmax(-1)
 
-        # sc_map_mean = np.mean(sc_map, axis=0, keepdims=False)
-        # results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
+            anomaly_map_en = anomaly_map_en[:, 1:, :]  # b 1369 2
+            anomaly_map_de = anomaly_map_de[:, 1:, :]  # b 1369 2
+            anomaly_map_en = get_similarity_map(anomaly_map_en, 518)
+            anomaly_map_de = get_similarity_map(anomaly_map_de, 518)
+            anomaly_map_en = torch.softmax(anomaly_map_en, dim=-1)  # b h h 2
+            anomaly_map_de = torch.softmax(anomaly_map_de, dim=-1)  # b h h 2
+            sc_list_en.append(anomaly_map_en[:, :, :, 1].detach().cpu().numpy())
+            sc_list_de.append(anomaly_map_de[:, :, :, 1].detach().cpu().numpy())
+        sc_map_en = np.stack(sc_list_en)
+        sc_map_de = np.stack(sc_list_de)
+
+        sc_map_mean = np.mean(sc_map_en, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
+        sc_map_mean = np.mean(sc_map_de, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps2'].append(sc_map_mean)  # (b,518,518)
         #
-        # if save_path is not None: visual_util(sc_map, path, gt.detach().cpu().numpy(),
-        #                                       class_name + '_multi', save_path)
+        if save_path is not None:
+            visual_util(sc_map_en, path, gt.detach().cpu().numpy(), class_name + '_en', save_path)
+            visual_util(sc_map_de, path, gt.detach().cpu().numpy(), class_name + '_de', save_path)
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
@@ -132,7 +146,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table2.append(obj)
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
-        # results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        results[obj]['anomaly_maps2'] = np.concatenate(results[obj]['anomaly_maps2'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
@@ -149,6 +164,21 @@ def evaluate(val_dataloader, model, device, save_path=None):
         pro = cal_pro_score(gt_cal, pr_cal)
         # ------
 
+        pr_cal = np.array(results[obj]['anomaly_maps1'])
+        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro1 = cal_pro_score(gt_cal, pr_cal)
+        pr_cal = np.array(results[obj]['anomaly_maps2'])
+        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro2 = cal_pro_score(gt_cal, pr_cal)
+
         # ------
         # pr_cal = np.array(results[obj]['anomaly_maps1'])
         # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
@@ -156,7 +186,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         #     gt_cal = gt_cal.squeeze(1)
         # if len(pr_cal.shape) == 4:
         #     pr_cal = pr_cal.squeeze(1)
-        pro1 = 0
         # ------
 
         # ------
@@ -173,6 +202,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
         table.append(str(np.round(pro1 * 100, decimals=1)))
+        table.append(str(np.round(pro2 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc * 100)
         pixel_aupro_lst.append(pro * 100)
@@ -185,8 +215,9 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1)), ''])
-    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1'],
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', ''])
+    result = tabulate(table_ls,
+                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1', 'pro2'],
                       tablefmt="pipe")
 
     end_time = time.time()
@@ -225,7 +256,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/212-cos/epoch_8.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/cable_epoch_50.pth')  #
 
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")

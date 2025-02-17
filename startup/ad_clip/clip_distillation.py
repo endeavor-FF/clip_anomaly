@@ -493,21 +493,22 @@ class CLIPDistill4AD(nn.Module):
         
         '''
         final = []
+        res = []
         text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
         # vision = []
         for en_f, de_f in result:
             # # en_f (1370,b,1024)
             #
-            # en_f_1 = self.clip_model.visual.ln_post(en_f) @ self.clip_model.visual.proj
-            # de_f_1 = self.clip_model.visual.ln_post(de_f) @ self.clip_model.visual.proj  # 1370 b 768
+            en_f_1 = self.clip_model.visual.ln_post(en_f) @ self.clip_model.visual.proj
+            de_f_1 = self.clip_model.visual.ln_post(de_f) @ self.clip_model.visual.proj  # 1370 b 768
             #
             # # en_f_1 = en_f_1 / en_f_1.norm(dim=-1, keepdim=True) 1
             # # de_f_1 = de_f_1 / de_f_1.norm(dim=-1, keepdim=True) 1
             #
             # # en_f_1 = en_f_1.permute(1, 0, 2)  # b 1370 768
-            # en_f_1 = en_f_1.unsqueeze(dim=2)
+            en_f_1 = en_f_1.unsqueeze(dim=2)
             # # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
-            # de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
+            de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
             #
             # en_map = en_f_1 * text_feature
             # de_map = de_f_1 * text_feature
@@ -523,8 +524,9 @@ class CLIPDistill4AD(nn.Module):
             # de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             # vision.append(en_f_1)
             final.append((en_f, de_f))  # b 1370 1024
+            res.append((en_f_1, de_f_1))
 
-        return final
+        return final, res, text_feature
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
