@@ -253,9 +253,9 @@ def train(args):
         #     contents += f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}'
         # ---------------------------- End evaluation ----------------------------------------#
         logger.info(f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n')
-        contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i.detach().cpu() for i in gate_mean])} std:{np.mean([i.detach().cpu() for i in noise_std])}\n'
+        contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n'
         logger.info(
-            f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i for i in loss_list])}  loss_contrast:{np.mean([i for i in contrast_loss_lst])}\n')
+            f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n')
         contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n'
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
