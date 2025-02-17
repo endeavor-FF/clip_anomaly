@@ -215,6 +215,7 @@ def visualize_embeddings_img(img, ori_embedding, noise_embedding, idx):
     noise_map = F.interpolate(noise_embedding, 518, mode='bilinear', align_corners=False).squeeze(dim=1)
     ori_map = norm_map(ori_map.numpy())
     noise_map = norm_map(noise_map.numpy())
+    print(f'ori_map:{ori_map.size()}')
     heatmap_ori = cv2.applyColorMap(ori_map, cv2.COLORMAP_JET)
     heatmap_ori = cv2.cvtColor(heatmap_ori, cv2.COLOR_BGR2RGB)
     heatmap_noise = cv2.applyColorMap(noise_map, cv2.COLORMAP_JET)
