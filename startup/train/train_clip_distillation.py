@@ -11,7 +11,8 @@ import numpy as np
 import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPDistill4AD
-from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2
+from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
+    PairedInfoNCELoss
 import torch
 import os
 from tqdm import tqdm
@@ -117,9 +118,10 @@ def train(args):
         contents += f'{arg}: {getattr(args, arg)}'
 
     model = CLIPDistill4AD(args)
-    model.prompt_learner.train()
+    # model.prompt_learner.train()
     model.decoder.train()
     model.linear_fusion.train()
+    model.text_Adapter.train()
     model.to(device)
     cur_epoch = 0
     if args.resume_ckp != '':
@@ -128,7 +130,7 @@ def train(args):
             epoch_number = int(match.group(1))
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
-        # model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
+        model.text_Adapter.load_state_dict(resume_ckp['text_Adapter'])
         model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
         model.decoder.load_state_dict(resume_ckp['decoder'])
         print(f'继续训练：{cur_epoch}')
@@ -189,6 +191,7 @@ def train(args):
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
     triplet_loss = TripletLoss(0.6)
+    info_nce = PairedInfoNCELoss()
 
     for epoch in range(epochs - cur_epoch):
         epoch += 1
@@ -201,7 +204,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, visions = model(image, class_name)  # torch.Size([5])
+            pair_feats, text, visions = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -210,9 +213,11 @@ def train(args):
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
+
             for en_f, de_f in visions:
-                for i, _ in enumerate(labels):
-                    contrast_loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
+                contrast_loss += info_nce(en_f, text[:, 0, :], text[:, 1, :])
+                contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
+            # contrast_loss /= 4
             # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
             #                                           text_feature.shape[3])
             # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)

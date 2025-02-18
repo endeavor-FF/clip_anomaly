@@ -366,6 +366,56 @@ class LinearWithDropout(nn.Module):
         return x
 
 
+class CrossModalTransformer(nn.Module):
+    def __init__(self, dim=768, num_heads=12, mlp_ratio=4):
+        super().__init__()
+        # 交叉注意力层
+        self.cross_attn = nn.MultiheadAttention(
+            embed_dim=dim,
+            num_heads=num_heads,
+            batch_first=True
+        )
+
+        # 层归一化
+        self.norm1 = nn.LayerNorm(dim)
+        self.norm2 = nn.LayerNorm(dim)
+
+        # MLP
+        self.mlp = nn.Sequential(
+            nn.Linear(dim, dim * mlp_ratio),
+            nn.GELU(),
+            nn.Linear(dim * mlp_ratio, dim)
+        )
+
+    def forward(self, text, image):
+        """
+        输入:
+        text: (batch_size, 2, 768)
+        image: (batch_size, 1370, 768)
+
+        输出:
+        (batch_size, 2, 768)
+        """
+        # Cross-attention
+        attn_output, _ = self.cross_attn(
+            query=text,  # Q: 文本特征
+            key=image,  # K: 图像特征
+            value=image,  # V: 图像特征
+            need_weights=False
+        )
+
+        # 残差连接 + 层归一化
+        text = self.norm1(text + attn_output)
+
+        # MLP处理
+        mlp_output = self.mlp(text)
+
+        # 残差连接 + 层归一化
+        text = self.norm2(text + mlp_output)
+
+        return text
+
+
 class CLIPDistill4AD(nn.Module):
     def __init__(self, args):
         super().__init__()
@@ -385,7 +435,7 @@ class CLIPDistill4AD(nn.Module):
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
         self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 0)
-        self.text_Adapter = CrossModalAdapter(768)
+        self.text_Adapter = CrossModalTransformer()
 
         # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
@@ -515,8 +565,6 @@ class CLIPDistill4AD(nn.Module):
         
         '''
         final = []
-        res = []
-        text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
 
         vision = []
         lst = []
@@ -535,16 +583,17 @@ class CLIPDistill4AD(nn.Module):
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
             vision.append(en_f_1.squeeze(dim=2))
+            lst.append((en_f_1.squeeze(dim=2)[:, 0, :], de_f_1.squeeze(dim=2)[:, 0, :]))
 
             #
-            en_map = en_f_1 * text_feature
-            de_map = de_f_1 * text_feature
-            lst.append((en_map,de_map))
-            # # en_similarity = en_map.sum(-1)  # (b,1370,2,768)->(B,1370,2) 1
-            # # de_similarity = de_map.sum(-1)  # (B,1370,2) 1
-            en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
-            # # en_similarity_1 = en_similarity_1.unsqueeze(-1) 1
-            de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
+            # en_map = en_f_1 * text_feature
+            # de_map = de_f_1 * text_feature
+            # lst.append((en_map, de_map))
+            # # # en_similarity = en_map.sum(-1)  # (b,1370,2,768)->(B,1370,2) 1
+            # # # de_similarity = de_map.sum(-1)  # (B,1370,2) 1
+            # en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
+            # # # en_similarity_1 = en_similarity_1.unsqueeze(-1) 1
+            # de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
 
             # # de_similarity_1 = de_similarity_1.unsqueeze(-1)   1
             # # en_f = en_f + en_similarity_1
@@ -552,15 +601,15 @@ class CLIPDistill4AD(nn.Module):
             # en_f = torch.concat([en_f, en_similarity_1], dim=-1)
             # de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             # vision.append(en_f_1)
-            res.append((en_similarity_1, de_similarity_1))
+            # res.append((en_similarity_1, de_similarity_1))
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
-        # v = torch.stack(vision)
-        # v = torch.mean(v, dim=0, keepdim=False)
-        # text_features_new = self.text_Adapter(text_features, v)
-        # text_features_new = text_features_new.unsqueeze(dim=1)
+        v = torch.stack(vision)
+        v = torch.mean(v, dim=0, keepdim=False)
+        text_features_new = self.text_Adapter(text_features, v) # b 2 768
 
-        return final, res,lst
+        return final, text_features_new, lst
+
     '''
     视觉特征 -> 蒸馏：教师特征 -> 一类嵌入模块 -> 学生特征 （B，1370，1024） 1-cosine
     文本特征 -> 蒸馏：   正常/异常文本特征   如果让两种文本特征 经过一个模块 传入到 学生文本特征 

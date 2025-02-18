@@ -165,3 +165,37 @@ class TripletLoss(nn.Module):
         d_abnormal = 1 - torch.cosine_similarity(img.reshape(b, -1), abnormal.reshape(b, -1))
         loss = torch.relu(d_normal - d_abnormal + self.alpha)
         return loss.mean()
+
+
+class PairedInfoNCELoss(nn.Module):
+    def __init__(self, temperature=0.07):
+        super().__init__()
+        self.temperature = temperature
+        self.cos = nn.CosineSimilarity(dim=-1)  # 专用余弦相似度计算层
+
+    def forward(self, pos_vec, pos_text, neg_text):
+        """
+        输入说明:
+        pos_vec:   (B, D) 正样本特征向量
+        pos_text:  (B, D) 对应的正描述文本特征
+        neg_text:  (B, D) 对应的负描述文本特征
+        """
+        # 特征归一化
+        pos_vec = F.normalize(pos_vec, dim=-1)
+        pos_text = F.normalize(pos_text, dim=-1)
+        neg_text = F.normalize(neg_text, dim=-1)
+
+        # 计算正样本对相似度
+        pos_sim = self.cos(pos_vec, pos_text)  # (B,)
+
+        # 计算负样本对相似度（逐样本配对）
+        neg_sim = self.cos(pos_vec, neg_text)  # (B,)
+
+        # 构造对比logits
+        logits = torch.stack([pos_sim, neg_sim], dim=1)  # (B, 2)
+        logits /= self.temperature
+
+        # 标签全为0（表示正样本对在第一个位置）
+        labels = torch.zeros(logits.size(0), dtype=torch.long, device=logits.device)
+
+        return F.cross_entropy(logits, labels)
