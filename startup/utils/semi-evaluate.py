@@ -141,6 +141,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         ll = []
         for x, y in zip(a_map_list, diffs):
             ll.append(np.maximum(x,y))
+        score_map_ll = np.stack(ll)  # (4,b,518,518)
+
 
         a_map_list2 = []
         # en_f : (b 1370 768)
@@ -171,7 +173,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         score_map_mean_1 = np.mean(diffs_score, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps4'].append(score_map_mean_1)  # (b,518,518)
 
-        score_map_mean_1 = np.mean(ll, axis=0, keepdims=False)
+        score_map_mean_1 = np.mean(score_map_ll, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps5'].append(score_map_mean_1)  # (b,518,518)
 
         # print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
@@ -189,7 +191,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         #                                       class_name + 'de_map', save_path)
         if save_path is not None: visual_util(diffs_score, path, gt.detach().cpu().numpy(),
                                               class_name + 'diff_map', save_path)
-        if save_path is not None: visual_util(ll, path, gt.detach().cpu().numpy(),
+        if save_path is not None: visual_util(score_map_ll, path, gt.detach().cpu().numpy(),
                                               class_name + 'max(diff_map,cos)', save_path)
 
         can_k = -2000
