@@ -115,7 +115,9 @@ def evaluate(val_dataloader, model, device, save_path=None):
             anomaly_map_en = torch.softmax(a_map_en, dim=1)  # b 2 518 518
             anomaly_map_de = torch.softmax(a_map_de, dim=1)  # b 2 518 518
             anomaly_map_en = anomaly_map_en[:, 1:, :, :]
+            anomaly_map_en = anomaly_map_en.unsqueeze(dim=1)
             anomaly_map_de = anomaly_map_de[:, 1:, :, :]
+            anomaly_map_de = anomaly_map_de.unsqueeze(dim=1)
             map_en_lst.append(anomaly_map_en.detach().cpu().numpy())
             map_de_lst.append(anomaly_map_de.detach().cpu().numpy())
         map_en_lst_score = np.stack(map_en_lst)
