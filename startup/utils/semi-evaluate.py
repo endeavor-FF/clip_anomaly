@@ -62,13 +62,14 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, post_pair_feat_lst, text_feature = model(img, img_name)
+        pair_feat_lst, text_features, post_pair_feat_lst = model(img, img_name)
         # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
-        text_feature_expand = text_feature.expand(text_feature.shape[0], post_pair_feat_lst[0][0].shape[1],
-                                                  text_feature.shape[2],
-                                                  text_feature.shape[3])  # b 1370 2 768
+        new_feat, ori_feat = text_features
+        text_feature_expand = new_feat.expand(new_feat.shape[0], post_pair_feat_lst[0][0].shape[1],
+                                                  new_feat.shape[2],
+                                                  new_feat.shape[3])  # b 1370 2 768
         sc_list_en = []
         sc_list_de = []
         for en, de in post_pair_feat_lst:
@@ -256,7 +257,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/cable_epoch_50.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_20.pth')  #
 
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
@@ -301,8 +302,8 @@ if __name__ == '__main__':
                                mode='test', train_data='test', product_list=['cable'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
-    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
-    # model.stochastic_gated_noise.load_state_dict(checkpoint['stochastic_gated_noise'])
+    model.text_Adapter.load_state_dict(checkpoint['text_Adapter'])
     evaluate(val_dataloader, model, device, args.vis_path)
