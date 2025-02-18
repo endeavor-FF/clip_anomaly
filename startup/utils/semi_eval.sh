@@ -4,7 +4,7 @@ export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 python "$SCRIPT_DIR/semi-evaluate.py" --val_datasets_path "/root/autodl-tmp/Mvtec" \
 --val_datasets_name "mvtec" \
---ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/8_head_no_textAdapter/cable_epoch_20.pth" \
---vis_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/8_head_no_textAdapter/epoch_20_cable"
+--ckp_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/8_head_map/cable_epoch_40.pth" \
+--vis_path "/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/8_head_map/epoch_40_cable"
 
 #nohup bash eval.sh > 28-repair-baseline210-evaluation.log 2>&1 &

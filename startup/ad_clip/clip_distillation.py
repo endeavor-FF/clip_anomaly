@@ -558,6 +558,11 @@ class CLIPDistill4AD(nn.Module):
         # text_features_new = text_features_new.unsqueeze(dim=1)
 
         return final, res
+    '''
+    视觉特征 -> 蒸馏：教师特征 -> 一类嵌入模块 -> 学生特征 （B，1370，1024） 1-cosine
+    文本特征 -> 蒸馏：   正常/异常文本特征   如果让两种文本特征 经过一个模块 传入到 学生文本特征 
+                   - 学生文本特征 · 学生视觉特征
+    '''
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val

@@ -70,35 +70,35 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # text_feature_expand = ori_feat.expand(ori_feat.shape[0], post_pair_feat_lst[0][0].shape[1],
         #                                       ori_feat.shape[2],
         #                                       ori_feat.shape[3])  # b 1370 2 768
-        sc_list_en = []
-        sc_list_de = []
-        for en, de in post_pair_feat_lst:
-            anomaly_map_en = en * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
-            anomaly_map_de = de * text_feature_expand
-            anomaly_map_en = anomaly_map_en.sum(-1)
-            anomaly_map_de = anomaly_map_de.sum(-1)
-            # anomaly_map_en = anomaly_map_en.softmax(-1)
-            # anomaly_map_de = anomaly_map_de.softmax(-1)
-
-            anomaly_map_en = anomaly_map_en[:, 1:, :]  # b 1369 2
-            anomaly_map_de = anomaly_map_de[:, 1:, :]  # b 1369 2
-            anomaly_map_en = get_similarity_map(anomaly_map_en, 518)
-            anomaly_map_de = get_similarity_map(anomaly_map_de, 518)
-            anomaly_map_en = torch.softmax(anomaly_map_en, dim=-1)  # b h h 2
-            anomaly_map_de = torch.softmax(anomaly_map_de, dim=-1)  # b h h 2
-            sc_list_en.append(anomaly_map_en[:, :, :, 1].detach().cpu().numpy())
-            sc_list_de.append(anomaly_map_de[:, :, :, 1].detach().cpu().numpy())
-        sc_map_en = np.stack(sc_list_en)
-        sc_map_de = np.stack(sc_list_de)
-
-        sc_map_mean = np.mean(sc_map_en, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
-        sc_map_mean = np.mean(sc_map_de, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps2'].append(sc_map_mean)  # (b,518,518)
+        # sc_list_en = []
+        # sc_list_de = []
+        # for en, de in post_pair_feat_lst:
+        #     anomaly_map_en = en * text_feature_expand  # b 1370 1 768  *  b 1370 2 768
+        #     anomaly_map_de = de * text_feature_expand
+        #     anomaly_map_en = anomaly_map_en.sum(-1)
+        #     anomaly_map_de = anomaly_map_de.sum(-1)
+        #     # anomaly_map_en = anomaly_map_en.softmax(-1)
+        #     # anomaly_map_de = anomaly_map_de.softmax(-1)
         #
-        if save_path is not None:
-            visual_util(sc_map_en, path, gt.detach().cpu().numpy(), class_name + '_en', save_path)
-            visual_util(sc_map_de, path, gt.detach().cpu().numpy(), class_name + '_de', save_path)
+        #     anomaly_map_en = anomaly_map_en[:, 1:, :]  # b 1369 2
+        #     anomaly_map_de = anomaly_map_de[:, 1:, :]  # b 1369 2
+        #     anomaly_map_en = get_similarity_map(anomaly_map_en, 518)
+        #     anomaly_map_de = get_similarity_map(anomaly_map_de, 518)
+        #     anomaly_map_en = torch.softmax(anomaly_map_en, dim=-1)  # b h h 2
+        #     anomaly_map_de = torch.softmax(anomaly_map_de, dim=-1)  # b h h 2
+        #     sc_list_en.append(anomaly_map_en[:, :, :, 1].detach().cpu().numpy())
+        #     sc_list_de.append(anomaly_map_de[:, :, :, 1].detach().cpu().numpy())
+        # sc_map_en = np.stack(sc_list_en)
+        # sc_map_de = np.stack(sc_list_de)
+        #
+        # sc_map_mean = np.mean(sc_map_en, axis=0, keepdims=False)
+        # results[img_name[0]]['anomaly_maps1'].append(sc_map_mean)  # (b,518,518)
+        # sc_map_mean = np.mean(sc_map_de, axis=0, keepdims=False)
+        # results[img_name[0]]['anomaly_maps2'].append(sc_map_mean)  # (b,518,518)
+        # #
+        # if save_path is not None:
+        #     visual_util(sc_map_en, path, gt.detach().cpu().numpy(), class_name + '_en', save_path)
+        #     visual_util(sc_map_de, path, gt.detach().cpu().numpy(), class_name + '_de', save_path)
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
@@ -113,11 +113,30 @@ def evaluate(val_dataloader, model, device, save_path=None):
             a_map_list.append(a_map)
         score_map = np.stack(a_map_list)  # (4,b,518,518)
 
+        a_map_list2 = []
+        # en_f : (b 1370 768)
+        for en_f, de_f in post_pair_feat_lst:
+            side = int(en_f[:, 1:, :].shape[1] ** 0.5)
+            b = en_f.shape[0]
+            en_f = en_f.permute(0, 2, 1)[:, :, 1:].reshape(b, -1, side, side)
+            de_f = de_f.permute(0, 2, 1)[:, :, 1:].reshape(b, -1, side, side)
+            a_map = 1 - F.cosine_similarity(en_f, de_f)  #
+            a_map = torch.unsqueeze(a_map, dim=1)
+            a_map = F.interpolate(a_map, size=518, mode='bilinear', align_corners=True)
+            a_map = a_map[:, 0, :, :].to('cpu').detach().numpy()  # (b,518,518)
+            a_map_list2.append(a_map)
+        score_map_1 = np.stack(a_map_list2)  # (4,b,518,518)
+
         score_map_mean = np.mean(score_map, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 
+        score_map_mean_1 = np.mean(score_map_1, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps1'].append(score_map_mean_1)  # (b,518,518)
+
         if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(),
                                               class_name, save_path)
+        if save_path is not None: visual_util(score_map_1, path, gt.detach().cpu().numpy(),
+                                              class_name + '_map', save_path)
 
         can_k = -2000
         pr_sp_2 = np.partition(score_map_mean.reshape(score_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
@@ -148,7 +167,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
         results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
-        results[obj]['anomaly_maps2'] = np.concatenate(results[obj]['anomaly_maps2'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
@@ -172,13 +190,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         if len(pr_cal.shape) == 4:
             pr_cal = pr_cal.squeeze(1)
         pro1 = cal_pro_score(gt_cal, pr_cal)
-        pr_cal = np.array(results[obj]['anomaly_maps2'])
-        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
-        if len(gt_cal.shape) == 4:
-            gt_cal = gt_cal.squeeze(1)
-        if len(pr_cal.shape) == 4:
-            pr_cal = pr_cal.squeeze(1)
-        pro2 = cal_pro_score(gt_cal, pr_cal)
 
         # ------
         # pr_cal = np.array(results[obj]['anomaly_maps1'])
@@ -203,7 +214,6 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
         table.append(str(np.round(pro1 * 100, decimals=1)))
-        table.append(str(np.round(pro2 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc * 100)
         pixel_aupro_lst.append(pro * 100)
@@ -216,9 +226,9 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', ''])
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), ''])
     result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1', 'pro2'],
+                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1'],
                       tablefmt="pipe")
 
     end_time = time.time()
