@@ -86,8 +86,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             anomaly_map_de = get_similarity_map(anomaly_map_de, 518)
             anomaly_map_en = torch.softmax(anomaly_map_en, dim=-1)  # b h h 2
             anomaly_map_de = torch.softmax(anomaly_map_de, dim=-1)  # b h h 2
-            sc_list_en.append(anomaly_map_en[:, :, :, 1].detach().cpu().numpy())
-            sc_list_de.append(anomaly_map_de[:, :, :, 1].detach().cpu().numpy())
+            sc_list_en.append(anomaly_map_en[:, :, :, 0].detach().cpu().numpy())
+            sc_list_de.append(anomaly_map_de[:, :, :, 0].detach().cpu().numpy())
         sc_map_en = np.stack(sc_list_en)
         sc_map_de = np.stack(sc_list_de)
 
