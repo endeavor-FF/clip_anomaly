@@ -555,7 +555,7 @@ class CLIPDistill4AD(nn.Module):
         text_features_new = self.text_Adapter(text_features, v)
         text_features_new = text_features_new.unsqueeze(dim=1)
 
-        return final, (text_features_new, text_feature), res
+        return final, (text_features_new, text_feature.unsqueeze(dim=1)), res
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
