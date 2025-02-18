@@ -519,7 +519,7 @@ class CLIPDistill4AD(nn.Module):
         text_feature = text_features  # b 1 2 768
 
         vision = []
-        for en_f, de_f in result:
+        for de_f, en_f in result:
             # # en_f (1370,b,1024)
             #
             en_f_1 = self.clip_model.visual.ln_post(en_f) @ self.clip_model.visual.proj
@@ -532,30 +532,32 @@ class CLIPDistill4AD(nn.Module):
             en_f_1 = en_f_1.unsqueeze(dim=2)
             # # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
+
             vision.append(en_f_1.squeeze(dim=2))
-            res.append((en_f_1, de_f_1))
+
             #
-            # en_map = en_f_1 * text_feature
-            # de_map = de_f_1 * text_feature
+            en_map = en_f_1 * text_feature
+            de_map = de_f_1 * text_feature
             # # en_similarity = en_map.sum(-1)  # (b,1370,2,768)->(B,1370,2) 1
             # # de_similarity = de_map.sum(-1)  # (B,1370,2) 1
-            # en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
+            en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
             # # en_similarity_1 = en_similarity_1.unsqueeze(-1) 1
-            # de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
+            de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
             # # de_similarity_1 = de_similarity_1.unsqueeze(-1)   1
             # # en_f = en_f + en_similarity_1
             # # de_f = de_f + de_similarity_1
             # en_f = torch.concat([en_f, en_similarity_1], dim=-1)
             # de_f = torch.concat([de_f, de_similarity_1], dim=-1)
             # vision.append(en_f_1)
+            res.append((en_similarity_1, de_similarity_1))
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
-        v = torch.stack(vision)
-        v = torch.mean(v, dim=0, keepdim=False)
-        text_features_new = self.text_Adapter(text_features, v)
-        text_features_new = text_features_new.unsqueeze(dim=1)
+        # v = torch.stack(vision)
+        # v = torch.mean(v, dim=0, keepdim=False)
+        # text_features_new = self.text_Adapter(text_features, v)
+        # text_features_new = text_features_new.unsqueeze(dim=1)
 
-        return final, (text_features_new, text_feature.unsqueeze(dim=1)), res
+        return final, res
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val

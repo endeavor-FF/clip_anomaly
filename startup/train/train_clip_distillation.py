@@ -201,7 +201,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, text_feature, visions = model(image, class_name)  # torch.Size([5])
+            pair_feats, visions = model(image, class_name)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -210,14 +210,17 @@ def train(args):
             for en_f, de_f in pair_feats:
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
-            text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
-                                                      text_feature.shape[3])
-            normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
-            anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
-            for vision in visions:
-                # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
-                # print(f'vision{vision.shape}')  # b 1370 1 768
-                contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
+            for en_f, de_f in visions:
+                for i, _ in enumerate(labels):
+                    contrast_loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
+            # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
+            #                                           text_feature.shape[3])
+            # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
+            # anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
+            # for vision in visions:
+            #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+            #     # print(f'vision{vision.shape}')  # b 1370 1 768
+            #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
             (loss + contrast_loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
@@ -227,7 +230,7 @@ def train(args):
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
-                del loss, contrast_loss, text_feature
+                del loss, contrast_loss
                 torch.cuda.empty_cache()
             else:
                 print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')

@@ -62,14 +62,14 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, text_features, post_pair_feat_lst = model(img, img_name)
+        pair_feat_lst, post_pair_feat_lst = model(img, img_name)
         # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
-        new_feat, ori_feat = text_features
-        text_feature_expand = ori_feat.expand(ori_feat.shape[0], post_pair_feat_lst[0][0].shape[1],
-                                              ori_feat.shape[2],
-                                              ori_feat.shape[3])  # b 1370 2 768
+        # new_feat, ori_feat = text_features
+        # text_feature_expand = ori_feat.expand(ori_feat.shape[0], post_pair_feat_lst[0][0].shape[1],
+        #                                       ori_feat.shape[2],
+        #                                       ori_feat.shape[3])  # b 1370 2 768
         sc_list_en = []
         sc_list_de = []
         for en, de in post_pair_feat_lst:
