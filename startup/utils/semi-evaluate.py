@@ -189,6 +189,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         #                                       class_name + 'de_map', save_path)
         if save_path is not None: visual_util(diffs_score, path, gt.detach().cpu().numpy(),
                                               class_name + 'diff_map', save_path)
+        if save_path is not None: visual_util(ll, path, gt.detach().cpu().numpy(),
+                                              class_name + 'max(diff_map,cos)', save_path)
 
         can_k = -2000
         pr_sp_2 = np.partition(score_map_mean.reshape(score_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
