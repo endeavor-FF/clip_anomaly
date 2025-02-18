@@ -118,8 +118,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             anomaly_map_de = anomaly_map_de[:, 1:, :, :]
             map_en_lst.append(anomaly_map_en)
             map_de_lst.append(anomaly_map_de)
-        map_en_lst_score = np.stack(map_en_lst)
-        map_de_lst_score = np.stack(map_de_lst)
+        map_en_lst_score = np.stack(map_en_lst.detach().cpu().numpy())
+        map_de_lst_score = np.stack(map_de_lst.detach().cpu().numpy())
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
