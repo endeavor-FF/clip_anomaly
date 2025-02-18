@@ -516,7 +516,7 @@ class CLIPDistill4AD(nn.Module):
         '''
         final = []
         res = []
-        text_feature = text_features  # b 1 2 768
+        text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
 
         vision = []
         for de_f, en_f in result:
