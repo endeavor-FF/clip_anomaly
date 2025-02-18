@@ -160,10 +160,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
         score_map_mean_1 = np.mean(map_de_lst_score, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps3'].append(score_map_mean_1)  # (b,518,518)
 
-        print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
-        print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
-        print(f'score_map_1:{score_map_1[0].shape}')
-        print(f'score_map_1:{score_map_1[0].shape}')
+        # print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
+        # print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
+        # print(f'score_map_1:{score_map_1[0].shape}')
+        # print(f'score_map_1:{score_map_1[0].shape}')
 
         if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(),
                                               class_name, save_path)
