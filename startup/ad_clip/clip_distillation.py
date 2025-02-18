@@ -519,6 +519,7 @@ class CLIPDistill4AD(nn.Module):
         text_feature = text_features.unsqueeze(dim=1)  # b 1 2 768
 
         vision = []
+        lst = []
         for de_f, en_f in result:
             # # en_f (1370,b,1024)
             #
@@ -538,11 +539,13 @@ class CLIPDistill4AD(nn.Module):
             #
             en_map = en_f_1 * text_feature
             de_map = de_f_1 * text_feature
+            lst.append((en_map,de_map))
             # # en_similarity = en_map.sum(-1)  # (b,1370,2,768)->(B,1370,2) 1
             # # de_similarity = de_map.sum(-1)  # (B,1370,2) 1
             en_similarity_1 = (en_map[:, :, 0, :] - en_map[:, :, 1, :])  # (b,1370,768)  正常向量 异常向量
             # # en_similarity_1 = en_similarity_1.unsqueeze(-1) 1
             de_similarity_1 = (de_map[:, :, 0, :] - de_map[:, :, 1, :])
+
             # # de_similarity_1 = de_similarity_1.unsqueeze(-1)   1
             # # en_f = en_f + en_similarity_1
             # # de_f = de_f + de_similarity_1
@@ -557,7 +560,7 @@ class CLIPDistill4AD(nn.Module):
         # text_features_new = self.text_Adapter(text_features, v)
         # text_features_new = text_features_new.unsqueeze(dim=1)
 
-        return final, res
+        return final, res,lst
     '''
     视觉特征 -> 蒸馏：教师特征 -> 一类嵌入模块 -> 学生特征 （B，1370，1024） 1-cosine
     文本特征 -> 蒸馏：   正常/异常文本特征   如果让两种文本特征 经过一个模块 传入到 学生文本特征 

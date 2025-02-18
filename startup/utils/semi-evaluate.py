@@ -62,7 +62,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, post_pair_feat_lst = model(img, img_name)
+        pair_feat_lst, post_pair_feat_lst, lst = model(img, img_name)
         # b 1370 1024           b 1370 1 768
         # visualize_embeddings(noise.detach().cpu().numpy(), normal.detach().cpu().numpy(), idx)
         # visualize_embeddings_img(path, noise.detach().cpu(), normal.detach().cpu(), idx)
@@ -100,6 +100,27 @@ def evaluate(val_dataloader, model, device, save_path=None):
         #     visual_util(sc_map_en, path, gt.detach().cpu().numpy(), class_name + '_en', save_path)
         #     visual_util(sc_map_de, path, gt.detach().cpu().numpy(), class_name + '_de', save_path)
 
+        # (b,1370,2,768)
+        map_en_lst = []
+        map_de_lst = []
+        for en_f, de_f in lst:
+            side = int(en_f[:, 1:, :, :].shape[1] ** 0.5)
+            b = en_f.shape[0]
+            de_f = de_f.sum(-1)  # (b,1370,2)
+            en_f = en_f.sum(-1)  # (b,1370,2)
+            en_f = en_f.permute(0, 2, 1)[:, :, 1:].reshape(b, -1, side, side)
+            de_f = de_f.permute(0, 2, 1)[:, :, 1:].reshape(b, -1, side, side)
+            a_map_en = F.interpolate(en_f, size=518, mode='bilinear', align_corners=True)  # b 1 518 518
+            a_map_de = F.interpolate(de_f, size=518, mode='bilinear', align_corners=True)
+            anomaly_map_en = torch.softmax(a_map_en, dim=1)  # b 2 518 518
+            anomaly_map_de = torch.softmax(a_map_de, dim=1)  # b 2 518 518
+            anomaly_map_en = anomaly_map_en[:, 1:, :, :]
+            anomaly_map_de = anomaly_map_de[:, 1:, :, :]
+            map_en_lst.append(anomaly_map_en)
+            map_de_lst.append(anomaly_map_de)
+        map_en_lst_score = np.stack(map_en_lst)
+        map_de_lst_score = np.stack(map_de_lst)
+
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
             side = int(en_f[:, 1:, :].shape[1] ** 0.5)
@@ -133,10 +154,20 @@ def evaluate(val_dataloader, model, device, save_path=None):
         score_map_mean_1 = np.mean(score_map_1, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps1'].append(score_map_mean_1)  # (b,518,518)
 
+        score_map_mean_1 = np.mean(map_en_lst_score, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps2'].append(score_map_mean_1)  # (b,518,518)
+
+        score_map_mean_1 = np.mean(map_de_lst_score, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps3'].append(score_map_mean_1)  # (b,518,518)
+
         if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(),
                                               class_name, save_path)
         if save_path is not None: visual_util(score_map_1, path, gt.detach().cpu().numpy(),
-                                              class_name + '_map', save_path)
+                                              class_name + 'cos_map', save_path)
+        if save_path is not None: visual_util(map_en_lst_score, path, gt.detach().cpu().numpy(),
+                                              class_name + 'en_map', save_path)
+        if save_path is not None: visual_util(map_de_lst_score, path, gt.detach().cpu().numpy(),
+                                              class_name + 'de_map', save_path)
 
         can_k = -2000
         pr_sp_2 = np.partition(score_map_mean.reshape(score_map_mean.shape[0], -1), kth=can_k)[:, can_k:]
@@ -167,6 +198,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
         results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)
+        results[obj]['anomaly_maps2'] = np.concatenate(results[obj]['anomaly_maps2'], axis=0)
+        results[obj]['anomaly_maps3'] = np.concatenate(results[obj]['anomaly_maps3'], axis=0)
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
@@ -191,6 +224,22 @@ def evaluate(val_dataloader, model, device, save_path=None):
             pr_cal = pr_cal.squeeze(1)
         pro1 = cal_pro_score(gt_cal, pr_cal)
 
+        pr_cal = np.array(results[obj]['anomaly_maps2'])
+        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro2 = cal_pro_score(gt_cal, pr_cal)
+
+        pr_cal = np.array(results[obj]['anomaly_maps3'])
+        # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro3 = cal_pro_score(gt_cal, pr_cal)
+
         # ------
         # pr_cal = np.array(results[obj]['anomaly_maps1'])
         # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
@@ -214,6 +263,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
         table.append(str(np.round(pro1 * 100, decimals=1)))
+        table.append(str(np.round(pro2 * 100, decimals=1)))
+        table.append(str(np.round(pro3 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc * 100)
         pixel_aupro_lst.append(pro * 100)
@@ -226,9 +277,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1)), ''])
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', '', ''])
     result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1'],
+                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1', 'pro2',
+                               'pro3'],
                       tablefmt="pipe")
 
     end_time = time.time()
