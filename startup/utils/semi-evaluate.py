@@ -138,6 +138,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
             a_map_list.append(a_map)
         score_map = np.stack(a_map_list)  # (4,b,518,518)
 
+        ll = []
+        for x, y in zip(a_map_list, diffs):
+            ll.append(np.maximum(x,y))
+
         a_map_list2 = []
         # en_f : (b 1370 768)
         for en_f, de_f in post_pair_feat_lst:
@@ -163,8 +167,12 @@ def evaluate(val_dataloader, model, device, save_path=None):
 
         score_map_mean_1 = np.mean(map_de_lst_score, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps3'].append(score_map_mean_1)  # (b,518,518)
+
         score_map_mean_1 = np.mean(diffs_score, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps4'].append(score_map_mean_1)  # (b,518,518)
+
+        score_map_mean_1 = np.mean(ll, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps5'].append(score_map_mean_1)  # (b,518,518)
 
         # print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
         # print(f'map_de_lst_score:{map_de_lst_score[0].shape}')
@@ -214,6 +222,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         results[obj]['anomaly_maps2'] = np.concatenate(results[obj]['anomaly_maps2'], axis=0)
         results[obj]['anomaly_maps3'] = np.concatenate(results[obj]['anomaly_maps3'], axis=0)
         results[obj]['anomaly_maps4'] = np.concatenate(results[obj]['anomaly_maps4'], axis=0)
+        results[obj]['anomaly_maps5'] = np.concatenate(results[obj]['anomaly_maps5'], axis=0)
+
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
         pr_sp_tmp = (pr_sp_tmp - pr_sp_tmp.min()) / (pr_sp_tmp.max() - pr_sp_tmp.min())
         results[obj]['pr_sp'] = pr_sp_tmp
@@ -254,7 +264,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
             pr_cal = pr_cal.squeeze(1)
         pro3 = 0
 
-        pr_cal = np.array(results[obj]['anomaly_maps4'])
+        pr_cal = np.array(results[obj]['anomaly_maps5'])
         # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
         if len(gt_cal.shape) == 4:
             gt_cal = gt_cal.squeeze(1)
@@ -299,10 +309,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', '', '',''])
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', '', '', ''])
     result = tabulate(table_ls,
                       headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1', 'pro2',
-                               'pro3','pro4'],
+                               'pro3', 'pro4'],
                       tablefmt="pipe")
 
     end_time = time.time()
