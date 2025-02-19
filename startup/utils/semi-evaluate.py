@@ -83,10 +83,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
         for en_f, de_f in lst:
             a_map_en = get_scores(en_f, text_feature)
             a_map_de = get_scores(de_f, text_feature)
-            en_f_list.append(a_map_en)
-            de_f_list.append(a_map_de)
-        score_map_en = np.stack(en_f_list.detech().cpu().numpy())
-        score_map_de = np.stack(de_f_list.detech().cpu().numpy())
+            en_f_list.append(a_map_en.detech().cpu().numpy())
+            de_f_list.append(a_map_de.detech().cpu().numpy())
+        score_map_en = np.stack(en_f_list)
+        score_map_de = np.stack(de_f_list)
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
