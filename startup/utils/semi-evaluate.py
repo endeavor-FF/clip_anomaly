@@ -85,8 +85,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             a_map_de = get_scores(de_f, text_feature)
             en_f_list.append(a_map_en)
             de_f_list.append(a_map_de)
-        score_map_en = np.stack(en_f_list)
-        score_map_de = np.stack(de_f_list)
+        score_map_en = np.stack(en_f_list.detech().cpu().numpy())
+        score_map_de = np.stack(de_f_list.detech().cpu().numpy())
 
         a_map_list = []
         for en_f, de_f in pair_feat_lst:
@@ -207,7 +207,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_lst), decimals=1)),
                      str(np.round(np.mean(pixel_aupro_lst), decimals=1)),
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
-                     str(np.round(np.mean(image_ap_lst), decimals=1)), '',''])
+                     str(np.round(np.mean(image_ap_lst), decimals=1)), '', ''])
     result = tabulate(table_ls,
                       headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1', 'pro2'],
                       tablefmt="pipe")
@@ -294,7 +294,7 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
-    print(checkpoint)
+    # print(checkpoint)
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
     model.text_Adapter.load_state_dict(checkpoint['text_Adapter'])
