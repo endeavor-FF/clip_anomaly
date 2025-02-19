@@ -294,6 +294,7 @@ if __name__ == '__main__':
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    print(checkpoint)
     model.linear_fusion.load_state_dict(checkpoint['linear_fusion'])
     model.decoder.load_state_dict(checkpoint['decoder'])
     model.text_Adapter.load_state_dict(checkpoint['text_Adapter'])
