@@ -583,7 +583,7 @@ class CLIPDistill4AD(nn.Module):
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
             vision.append(en_f_1.squeeze(dim=2))
-            lst.append((en_f_1.squeeze(dim=2)[:, 0, :], de_f_1.squeeze(dim=2)[:, 0, :]))
+            lst.append((en_f_1.squeeze(dim=2)[:, 1:, :], de_f_1.squeeze(dim=2)[:, 1:, :]))
 
             #
             # en_map = en_f_1 * text_feature
