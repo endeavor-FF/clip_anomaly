@@ -130,7 +130,7 @@ def train(args):
             epoch_number = int(match.group(1))
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
-        model.text_Adapter.load_state_dict(resume_ckp['text_Adapter'])
+        model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
         model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
         model.decoder.load_state_dict(resume_ckp['decoder'])
         print(f'继续训练：{cur_epoch}')
@@ -144,7 +144,7 @@ def train(args):
             train_lst2.append(m)
         if 'decoder' in n:
             train_lst.append(m)
-        if 'text_Adapter' in n:
+        if 'prompt_learner' in n:
             train_lst.append(m)
 
     optimizer = torch.optim.AdamW(
@@ -262,7 +262,7 @@ def train(args):
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {
                 'linear_fusion': model.linear_fusion.state_dict(),
-                'text_Adapter': model.text_Adapter.state_dict(),
+                'prompt_learner': model.prompt_learner.state_dict(),
                 'decoder': model.decoder.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:

@@ -327,10 +327,10 @@ class PromptLearner(nn.Module):
         super().__init__()
         self.dtype = dtype
 
-        self.meta_net = nn.Sequential(OrderedDict([("linear1", nn.Linear(vis_dim, vis_dim // 16)),
-                                                   ("relu", nn.ReLU(inplace=True)),
-                                                   ("linear2", nn.Linear(vis_dim // 16, ctx_dim))
-                                                   ]))
+        # self.meta_net = nn.Sequential(OrderedDict([("linear1", nn.Linear(vis_dim, vis_dim // 16)),
+        #                                            ("relu", nn.ReLU(inplace=True)),
+        #                                            ("linear2", nn.Linear(vis_dim // 16, ctx_dim))
+        #                                            ]))
         '''
             ctx_init = 'god is a girl and boys'
             pmt = clip_model.tokenizer(ctx_init)
@@ -344,7 +344,8 @@ class PromptLearner(nn.Module):
         self.n_ctx = n_ctx
         print(f'Initial context: "{self.prompt_prefix}"')
         print(f"Number of context words (tokens): {n_ctx}")
-        self.ctx = nn.Parameter(ctx_vectors)
+        self.ctx_normal = nn.Parameter(ctx_vectors)
+        self.ctx_anomaly = nn.Parameter(ctx_vectors)
 
 
 class LinearWithDropout(nn.Module):
@@ -419,12 +420,12 @@ class CrossModalTransformer(nn.Module):
 class CLIPDistill4AD(nn.Module):
     def __init__(self, args):
         super().__init__()
-        img_size = args.image_size
-        # img_size = 518
+        # img_size = args.image_size
+        img_size = 518
         scales = (2, 999)
         self.args = args
-        device = args.device
-        # device = 'cpu'
+        # device = args.device
+        device = 'cpu'
         self.clip_model, self.preprocess_train, self.preprocess_val = open_clip.create_model_and_transforms(
             'ViT-L-14-336', img_size=img_size, pretrained='openai', scales=scales
         )
@@ -434,10 +435,10 @@ class CLIPDistill4AD(nn.Module):
         self.dtype = self.clip_model.dtype
         self.decoder = Decoder(4)
         self.linear_fusion = LinearWithDropout(4 * 1024, 1024)
-        self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 0)
-        self.text_Adapter = CrossModalTransformer()
+        self.prompt_learner = PromptLearner(768, 768, self.clip_model.dtype, 12)
+        # self.text_Adapter = CrossModalTransformer()
 
-        # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
+    # self.stochastic_gated_noise = StochasticGatedNoise(in_dim=1024)
 
     def text_encoder(self, token_normal, embedding_normals, token_abnormal, embedding_abnormals):
         bs = len(token_normal)
@@ -476,57 +477,42 @@ class CLIPDistill4AD(nn.Module):
             bs_text_feature.append(text_feature)
         return torch.stack(bs_text_feature)
 
-    def forward(self, x, class_labels):
+    def forward(self, x):
         with torch.no_grad():
+            # self.args.features_list
             image_features, post_patch_tokens, ori_patch_tokens = self.clip_model.encode_image(x,
-                                                                                               self.args.features_list)
+                                                                                               [6, 12, 18, 24])
             # image_features = image_features / image_features.norm(dim=-1, keepdim=True)
         # print(f'{image_features.shape}_{class_labels}')
         # cls
         vision_features = image_features[:, 0, :].squeeze(dim=1)
         device = vision_features.device
-        # vision_features (bs,vision_dim)
-        # return (bs,2,ctx_dim)\
-        ctx = self.prompt_learner.ctx  # (n_ctx,ctx_dim)
-        bias_vision = self.prompt_learner.meta_net(vision_features)  # (batch,ctx_dim)
-        bias_vision = bias_vision.unsqueeze(1)  # (batch,1,ctx_dim)
-        ctx = ctx.unsqueeze(0)  # (1,n_ctx,ctx_dim)
 
-        bs, _, ctx_dim = bias_vision.shape
-        _, n_ctx, _ = ctx.shape
-
-        # (1,n_ctx,ctx_dim) + (batch,1,ctx_dim) 视觉信息在每个token上加上偏置
-        ctx = ctx.expand(bs, -1, -1)  # (bs,n_ctx,ctx_dim)
-        bias_vision = bias_vision.expand(bs, n_ctx, -1)  # (bs, n_ctx, ctx_dim)
-        ctx_shifted = ctx + bias_vision
         token_normal = []
         token_abnormal = []
         embedding_normals = []
         embedding_abnormals = []
-        for idx, object in enumerate(class_labels):
-            first_prompts_normal, first_prompts_abnormal = self.text_pooling(object, self.prompt_learner.prompt_prefix)
-            firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
-            first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
-            with torch.no_grad():
-                embedding_normal = self.clip_model.token_embedding(firts_prompts_normal_tokens).type(self.dtype)
-                embedding_abnormal = self.clip_model.token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
-            normal_token_prefix = embedding_normal[:, :1, :]  # sos
-            normal_token_suffix = embedding_normal[:, 1 + self.prompt_learner.n_ctx:, :]  # init,eos
-            abnormal_token_prefix = embedding_abnormal[:, :1, :]
-            abnormal_token_suffix = embedding_abnormal[:, 1 + self.prompt_learner.n_ctx:, :]
-            normal_bs = normal_token_prefix.shape[0]
-            abnormal_bs = abnormal_token_prefix.shape[0]
-            prompts = []
-            ctx_shifted_i_normal = ctx_shifted[idx, :, :].expand(normal_bs, -1, -1)  # (n_ctx,ctx_dim)
-            ctx_shifted_i_abnormal = ctx_shifted[idx, :, :].expand(abnormal_bs, -1, -1)  # (n_ctx,ctx_dim)
-            pts_normal = self.construct_prompts(ctx_shifted_i_normal, normal_token_prefix, normal_token_suffix)
-            pts_abnormal = self.construct_prompts(ctx_shifted_i_abnormal, abnormal_token_prefix,
-                                                  abnormal_token_suffix)
-            # pts_normal (normal_bs,n,ctx_dim)
-            token_normal.append(firts_prompts_normal_tokens)
-            token_abnormal.append(first_prompts_abnormal_tokens)
-            embedding_normals.append(pts_normal)
-            embedding_abnormals.append(pts_abnormal)
+        first_prompts_normal, first_prompts_abnormal = self.text_pooling(self.prompt_learner.prompt_prefix)
+        firts_prompts_normal_tokens = self.tokenizer(first_prompts_normal).to(device)
+        first_prompts_abnormal_tokens = self.tokenizer(first_prompts_abnormal).to(device)
+        with torch.no_grad():
+            embedding_normal = self.clip_model.token_embedding(firts_prompts_normal_tokens).type(self.dtype)
+            embedding_abnormal = self.clip_model.token_embedding(first_prompts_abnormal_tokens).type(self.dtype)
+        normal_token_prefix = embedding_normal[:, :1, :]  # sos
+        normal_token_suffix = embedding_normal[:, 1 + self.prompt_learner.n_ctx:, :]  # init,eos
+        abnormal_token_prefix = embedding_abnormal[:, :1, :]
+        abnormal_token_suffix = embedding_abnormal[:, 1 + self.prompt_learner.n_ctx:, :]
+
+        pts_normal = self.construct_prompts(self.prompt_learner.ctx_normal.unsqueeze(dim=0), normal_token_prefix,
+                                            normal_token_suffix)
+        pts_abnormal = self.construct_prompts(self.prompt_learner.ctx_anomaly.unsqueeze(dim=0),
+                                              abnormal_token_prefix,
+                                              abnormal_token_suffix)
+        # pts_normal (normal_bs,n,ctx_dim)
+        token_normal.append(firts_prompts_normal_tokens)
+        token_abnormal.append(first_prompts_abnormal_tokens)
+        embedding_normals.append(pts_normal)
+        embedding_abnormals.append(pts_abnormal)
         text_features = self.text_encoder(token_normal, embedding_normals, token_abnormal, embedding_abnormals)
         # text_features = text_features / text_features.norm(dim=-1, keepdim=True)
         '''
@@ -583,7 +569,7 @@ class CLIPDistill4AD(nn.Module):
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
             vision.append(en_f_1.squeeze(dim=2))
-            lst.append((en_f_1.squeeze(dim=2)[:, 1:, :], de_f_1.squeeze(dim=2)[:, 1:, :]))
+            lst.append((en_f_1.squeeze(dim=2)[:, 0, :], de_f_1.squeeze(dim=2)[:, 0, :]))
 
             #
             # en_map = en_f_1 * text_feature
@@ -605,10 +591,10 @@ class CLIPDistill4AD(nn.Module):
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
         v = torch.stack(vision)
-        v = torch.mean(v, dim=0, keepdim=False)
-        text_features_new = self.text_Adapter(text_features, v) # b 2 768
+        # v = torch.mean(v, dim=0, keepdim=False)
+        # text_features_new = self.text_Adapter(text_features, v)  # b 2 768
 
-        return final, text_features_new, lst
+        return final, text_features, lst  # text_features 1 2 768  lst[b 1369 768] final[b 1370 768]
 
     '''
     视觉特征 -> 蒸馏：教师特征 -> 一类嵌入模块 -> 学生特征 （B，1370，1024） 1-cosine
@@ -619,20 +605,11 @@ class CLIPDistill4AD(nn.Module):
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val
 
-    def text_pooling(self, category, init_prompts):
+    def text_pooling(self, init_prompts):
 
-        normal_phrases = []
-        abnormal_phrases = []
-        for template_prompt in template_level_prompts:
-            # normal prompts
-            for normal_prompt in state_level_normal_prompts:
-                phrase = template_prompt.format(normal_prompt.format(category))
-                normal_phrases += [init_prompts + ' ' + phrase + '.']
+        normal_phrases = [init_prompts + ' ' + 'a good photo of object' + '.']
+        abnormal_phrases = [init_prompts + ' ' + 'a damaged photo of object' + '.']
 
-            # abnormal prompts
-            for abnormal_prompt in state_level_abnormal_prompts:
-                phrase = template_prompt.format(abnormal_prompt.format(category))
-                abnormal_phrases += [init_prompts + ' ' + phrase + '.']
         return normal_phrases, abnormal_phrases
 
     def construct_prompts(self, ctx, prefix, suffix, label=None):
@@ -655,7 +632,9 @@ class CLIPDistill4AD(nn.Module):
         )
 
         return prompts
-#
+
+
+# #
 # if __name__ == '__main__':
 #     model = CLIPDistill4AD(1)
 #     print(model)
