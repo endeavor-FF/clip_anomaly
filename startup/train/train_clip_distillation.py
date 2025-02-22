@@ -118,10 +118,10 @@ def train(args):
         contents += f'{arg}: {getattr(args, arg)}'
 
     model = CLIPDistill4AD(args)
-    # model.prompt_learner.train()
+    model.prompt_learner.train()
     model.decoder.train()
     model.linear_fusion.train()
-    model.text_Adapter.train()
+    # model.text_Adapter.train()
     model.to(device)
     cur_epoch = 0
     if args.resume_ckp != '':
