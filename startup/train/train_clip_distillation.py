@@ -12,7 +12,7 @@ import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPDistill4AD
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
-    PairedInfoNCELoss
+    PairedInfoNCELoss, DualContrastiveLoss
 import torch
 import os
 from tqdm import tqdm
@@ -191,7 +191,7 @@ def train(args):
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
     triplet_loss = TripletLoss(0.6)
-    info_nce = PairedInfoNCELoss()
+    info_nce = DualContrastiveLoss()
 
     for epoch in range(epochs - cur_epoch):
         epoch += 1
@@ -215,11 +215,13 @@ def train(args):
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
 
-            for en_f in visions:
-                contrast_loss += info_nce(en_f, text[:, 0, :], text[:, 1, :])
-                # contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
-            for feat in augs:
-                contrast_loss += info_nce(feat, text[:, 1, :], text[:, 0, :])
+            # for en_f in visions:
+            #     contrast_loss += info_nce(en_f, text[:, 0, :], text[:, 1, :])
+            #     # contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
+            # for feat in augs:
+            #     contrast_loss += info_nce(feat, text[:, 1, :], text[:, 0, :])
+            for pos_vec, neg_vec in zip(visions, augs):
+                contrast_loss += info_nce(pos_vec, neg_vec, text[:, 0, :],text[:, 1, :])
             # contrast_loss /= 4
             # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
             #                                           text_feature.shape[3])

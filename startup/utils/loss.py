@@ -173,10 +173,11 @@ class PairedInfoNCELoss(nn.Module):
         self.temperature = temperature
         self.cos = nn.CosineSimilarity(dim=-1)  # 专用余弦相似度计算层
 
-    def forward(self, pos_vec, pos_text, neg_text):
+    def forward(self, pos_vec, neg_vec, pos_text, neg_text):
         """
         输入说明:
         pos_vec:   (B, D) 正样本特征向量
+        neg_vec:   (B, D) 负样本特征向量
         pos_text:  (B, D) 对应的正描述文本特征
         neg_text:  (B, D) 对应的负描述文本特征
         """
@@ -199,3 +200,56 @@ class PairedInfoNCELoss(nn.Module):
         labels = torch.zeros(logits.size(0), dtype=torch.long, device=logits.device)
 
         return F.cross_entropy(logits, labels)
+
+
+class DualContrastiveLoss(nn.Module):
+    def __init__(self, temperature=0.07, alpha=0.25):
+        super().__init__()
+        self.temperature = temperature  # 温度系数控制相似度分布
+        self.alpha = alpha  # 负对惩罚项的权重系数
+        self.cos = nn.CosineSimilarity(dim=-1)  # 余弦相似度计算器
+
+    def forward(self, pos_vec, neg_vec, pos_text, neg_text):
+        """
+        改进版显式正负对比损失
+
+        参数说明：
+        pos_vec:   (B, D) 正样本图像特征
+        neg_vec:   (B, D) 负样本图像特征（增强生成）
+        pos_text:  (B, D) 正文本特征
+        neg_text:  (B, D) 负文本特征
+        """
+        # 特征归一化处理
+        pos_vec = F.normalize(pos_vec, p=2, dim=-1)
+        neg_vec = F.normalize(neg_vec, p=2, dim=-1)
+        pos_text = F.normalize(pos_text, p=2, dim=-1)
+        neg_text = F.normalize(neg_text, p=2, dim=-1)
+
+        # 计算正对相似度
+        pos_img2txt = self.cos(pos_vec, pos_text) / self.temperature  # (B,)
+        pos_neg2neg = self.cos(neg_vec, neg_text) / self.temperature  # (B,)
+
+        # 计算跨对相似度（需要惩罚的负对）
+        neg_img2txt = self.cos(pos_vec, neg_text) / self.temperature  # (B,)
+        neg_txt2img = self.cos(neg_vec, pos_text) / self.temperature  # (B,)
+
+        # 构造对比目标
+        batch_size = pos_vec.size(0)
+        device = pos_vec.device
+
+        # 主对比损失：正对相似度最大化
+        logits_positive = torch.cat([pos_img2txt.unsqueeze(1),
+                                     pos_neg2neg.unsqueeze(1)], dim=1)  # (B, 2)
+        targets_positive = torch.ones(batch_size, dtype=torch.long, device=device)
+        loss_positive = F.cross_entropy(logits_positive, targets_positive)
+
+        # 负对惩罚损失：跨对相似度最小化
+        logits_negative = torch.cat([neg_img2txt.unsqueeze(1),
+                                     neg_txt2img.unsqueeze(1)], dim=1)  # (B, 2)
+        targets_negative = torch.zeros(batch_size, dtype=torch.long, device=device)
+        loss_negative = F.cross_entropy(logits_negative, targets_negative)
+
+        # 总损失组合
+        total_loss = loss_positive + self.alpha * loss_negative
+
+        return total_loss
