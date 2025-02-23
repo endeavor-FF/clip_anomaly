@@ -12,7 +12,7 @@ import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPDistill4AD
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
-    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3
+    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3,EnhancedDualLoss
 import torch
 import os
 from tqdm import tqdm
@@ -191,7 +191,7 @@ def train(args):
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
     triplet_loss = TripletLoss(0.6)
-    info_nce = DualContrastiveLoss()
+    info_nce = EnhancedDualLoss()
 
     for epoch in range(epochs - cur_epoch):
         epoch += 1

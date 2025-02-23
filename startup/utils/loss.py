@@ -233,7 +233,7 @@ class PairedInfoNCELoss(nn.Module):
 
 
 class DualContrastiveLoss(nn.Module):
-    def __init__(self, temperature=0.07, alpha=0.25):
+    def __init__(self, temperature=0.07, alpha=1):
         super().__init__()
         self.temperature = temperature  # 温度系数控制相似度分布
         self.alpha = alpha  # 负对惩罚项的权重系数
@@ -283,3 +283,15 @@ class DualContrastiveLoss(nn.Module):
         total_loss = loss_positive + self.alpha * loss_negative
 
         return total_loss
+
+
+class EnhancedDualLoss(DualContrastiveLoss):
+    def forward(self, pos_vec, neg_vec, pos_text, neg_text):
+        # 原有损失计算
+        original_loss = super().forward(pos_vec, neg_vec, pos_text, neg_text)
+
+        # 新增文本间对比损失
+        text_sim = self.cos(pos_text, neg_text)  # (B,)
+        text_loss = torch.relu(text_sim - 0.5).mean()  # 强制文本间相似度<0.5
+
+        return original_loss + 0.3 * text_loss  # 调节权重
