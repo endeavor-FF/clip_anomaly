@@ -204,7 +204,7 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            augment_img = items['augment_img']
+            augment_img = items['augment_img'].to(device)
             pair_feats, text, visions, augs = model(image, augment_img)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
