@@ -28,9 +28,9 @@ from visualization import visual_util, visualize_embeddings, visualize_embedding
 def get_scores(en_f, text_feature):
     side = int(en_f.shape[1] ** 0.5)
     b = en_f.shape[0]
-    en_f_map = text_feature * en_f.unsqueeze(dim=2)  # b 1369 2 768
-    en_f_map = en_f_map.sum(-1)
-    en_f_map = en_f_map.softmax(dim=-1)
+    en_f_map = text_feature * en_f.unsqueeze(dim=2)  # b 1 2 768 * b 1369 1 768
+    en_f_map = en_f_map.sum(-1)  # b 1369 2 768
+    # en_f_map = en_f_map.softmax(dim=-1)
     en_f_map = en_f_map.permute(0, 2, 1).reshape(b, -1, side, side)
     a_map_en = F.interpolate(en_f_map, size=518, mode='bilinear')  # b 2 518 518
     a_map_en = torch.softmax(a_map_en, dim=1)
@@ -252,7 +252,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_20.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_60.pth')  #
 
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
