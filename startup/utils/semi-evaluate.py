@@ -76,7 +76,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # print(f'gtgt:{gt.shape}')
 
         # pair_feat_lst, text_feature, lst = model(img)
-        aug = img.copy()
+        aug = img.clone()
         pair_feat_lst, text_feature, lst, augs = model(img, aug)
         # lst[0] b 1369 768  学生网络的每层特征
         # augs 为教师特征
