@@ -17,6 +17,85 @@ import copy
 import albumentations as A
 import torchvision.transforms as transforms
 
+from PIL import Image, ImageFilter, ImageEnhance
+import numpy as np
+import random
+
+
+def region_augmentation_pil(image,
+                            prob_dist=[0.15, 0.15, 0.4, 0.3],
+                            min_size=0.1,
+                            max_size=0.3,
+                            base_radius=5,
+                            base_sigma=3,
+                            adaptive_blur=True):
+    """
+    PIL版本的区域增强
+
+    参数说明：
+    - base_radius: 基础模糊半径
+    - base_sigma: 基础sigma值（PIL实际使用radius=sigma）
+    - adaptive_blur: 是否启用自适应模糊
+    """
+    img = image.copy()
+    w, h = img.size
+
+    # 生成随机区域
+    cut_w = max(1, int(w * random.uniform(min_size, max_size)))
+    cut_h = max(1, int(h * random.uniform(min_size, max_size)))
+    x = random.randint(0, w - cut_w - 1)
+    y = random.randint(0, h - cut_h - 1)
+
+    # 选择增强类型
+    aug_type = random.choices(
+        ['black', 'white', 'gaussian', 'cutpaste'],
+        weights=prob_dist,
+        k=1
+    )[0]
+
+    if aug_type == 'cutpaste':
+        # 剪切粘贴处理
+        paste_x = random.randint(0, w - cut_w - 1)
+        paste_y = random.randint(0, h - cut_h - 1)
+
+        # 剪切并处理
+        patch = img.crop((x, y, x + cut_w, y + cut_h))
+        # patch = pil_color_jitter(patch)
+
+        # 创建临时图像用于粘贴
+        temp_img = img.copy()
+        temp_img.paste(patch, (paste_x, paste_y))
+        img = temp_img
+    else:
+        # 区域处理
+        roi = img.crop((x, y, x + cut_w, y + cut_h))
+
+        if aug_type == 'black':
+            processed = Image.new('RGB', (cut_w, cut_h), (0, 0, 0))
+        elif aug_type == 'white':
+            processed = Image.new('RGB', (cut_w, cut_h), (255, 255, 255))
+        elif aug_type == 'gaussian':
+            # 自适应模糊计算
+            if adaptive_blur:
+                area_ratio = (cut_w * cut_h) / (w * h)
+                if area_ratio < 0.01:
+                    radius = int(base_radius * 2.5)
+                    sigma = base_sigma * 2
+                else:
+                    radius = base_radius
+                    sigma = base_sigma
+            else:
+                radius = base_radius
+                sigma = base_sigma
+
+            # 应用高斯模糊
+            processed = roi.filter(ImageFilter.GaussianBlur(radius=radius))
+
+        # 粘贴处理后的区域
+        img.paste(processed, (x, y))
+
+    return img, aug_type
+
 
 class MVTecDataset(data.Dataset):
     def __init__(self, root, transform, target_transform, aug_rate=0, mode='train', train_mode='zero', aug=True,
@@ -131,6 +210,7 @@ class MVTecDataset(data.Dataset):
         #     img, img_mask = self.combine_img(cls_name)
         # else:
         img = Image.open(os.path.join(self.root, img_path))
+        augment_img, _ = region_augmentation_pil(img)
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode='L')
         else:
@@ -149,16 +229,17 @@ class MVTecDataset(data.Dataset):
 
         # img, img_mask = self.Trans(img, img_mask)
         img = self.transform(img) if self.transform is not None else img
+        augment_img = self.transform(augment_img) if self.transform is not None else augment_img
         img_mask = self.target_transform(
             img_mask) if self.target_transform is not None and img_mask is not None else img_mask
         img_mask = [] if img_mask is None else img_mask
         return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
-                'img_path': os.path.join(self.root, img_path)}
+                'img_path': os.path.join(self.root, img_path), 'augment_img': augment_img}
 
 
 class VisaDataset(data.Dataset):
     def __init__(self, root, transform, target_transform, mode='train', train_mode='zero', aug=True, product_list=None,
-                 dataset="visa",train_data='test'):
+                 dataset="visa", train_data='test'):
         self.root = root
         self.transform = transform
         self.target_transform = target_transform

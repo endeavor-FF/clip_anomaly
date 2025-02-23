@@ -477,11 +477,14 @@ class CLIPDistill4AD(nn.Module):
             bs_text_feature.append(text_feature)
         return torch.stack(bs_text_feature)
 
-    def forward(self, x):
+    def forward(self, x, augment_x):
         with torch.no_grad():
             # self.args.features_list
-            image_features, post_patch_tokens, ori_patch_tokens = self.clip_model.encode_image(x,
-                                                                                               [6, 12, 18, 24])
+            image_features, post_patch_tokens, ori_patch_tokens = self.clip_model.encode_image(x, [6, 12, 18, 24])
+            image_aug_features, post_patch_tokens_aug, ori_patch_tokens_aug = self.clip_model.encode_image(augment_x,
+                                                                                                           [6, 12, 18,
+                                                                                                            24])
+
             # image_features = image_features / image_features.norm(dim=-1, keepdim=True)
         # print(f'{image_features.shape}_{class_labels}')
         # cls
@@ -530,6 +533,12 @@ class CLIPDistill4AD(nn.Module):
         for num in range(len(ori_patch_tokens)):
             if num in selected_layer:
                 fusion_features.append(ori_patch_tokens[num])  # 1370 b 1024
+
+        aug_lst = []
+        for num in range(len(post_patch_tokens_aug)):
+            if num in selected_layer:
+                aug_lst.append(post_patch_tokens_aug[num][:, 0, :])
+
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
         # fusion_feat_noise = self.stochastic_gated_noise(fusion_feat)  # b 1370 1024
@@ -552,7 +561,7 @@ class CLIPDistill4AD(nn.Module):
         '''
         final = []
 
-        vision = []
+        # vision = []
         lst = []
         for de_f, en_f in result:
             # # en_f (1370,b,1024)
@@ -568,8 +577,8 @@ class CLIPDistill4AD(nn.Module):
             # # de_f_1 = de_f_1.permute(1, 0, 2)  # b 1370 768
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
-            vision.append(en_f_1.squeeze(dim=2))
-            lst.append((en_f_1.squeeze(dim=2)[:, 1:, :], de_f_1.squeeze(dim=2)[:, 1:, :]))
+            # vision.append(en_f_1.squeeze(dim=2))
+            lst.append(de_f_1.squeeze(dim=2)[:, 0, :])
 
             #
             # en_map = en_f_1 * text_feature
@@ -590,11 +599,10 @@ class CLIPDistill4AD(nn.Module):
             # res.append((en_similarity_1, de_similarity_1))
             final.append((en_f, de_f))  # b 1370 1024
             # res.append((en_f_1, de_f_1))
-        v = torch.stack(vision)
         # v = torch.mean(v, dim=0, keepdim=False)
         # text_features_new = self.text_Adapter(text_features, v)  # b 2 768
 
-        return final, text_features, lst  # text_features 1 2 768  lst[b 1369 768] final[b 1370 768]
+        return final, text_features, lst, aug_lst  # text_features 1 2 768  lst[b 1369 768] final[b 1370 768]
 
     '''
     视觉特征 -> 蒸馏：教师特征 -> 一类嵌入模块 -> 学生特征 （B，1370，1024） 1-cosine
@@ -634,9 +642,9 @@ class CLIPDistill4AD(nn.Module):
         return prompts
 
 
-# #
-# if __name__ == '__main__':
-#     model = CLIPDistill4AD(1)
-#     print(model)
-#     x = torch.randn(6, 3, 518, 518)
-#     result = model(x)
+#
+if __name__ == '__main__':
+    model = CLIPDistill4AD(1)
+    print(model)
+    x = torch.randn(6, 3, 518, 518)
+    result = model(x, x)

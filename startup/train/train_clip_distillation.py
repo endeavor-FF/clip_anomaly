@@ -204,7 +204,8 @@ def train(args):
             image = items['img'].to(device)
             class_name = items['cls_name']
             labels = items['anomaly']
-            pair_feats, text, visions = model(image)  # torch.Size([5])
+            augment_img = items['augment_img']
+            pair_feats, text, visions, augs = model(image, augment_img)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
@@ -214,9 +215,11 @@ def train(args):
                 for i, _ in enumerate(labels):
                     loss += loss_function_2(en_f[i, :, :], de_f[i, :, :])
 
-            for en_f, de_f in visions:
+            for en_f in visions:
                 contrast_loss += info_nce(en_f, text[:, 0, :], text[:, 1, :])
-                contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
+                # contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
+            for feat in augs:
+                contrast_loss += info_nce(feat, text[:, 1, :], text[:, 0, :])
             # contrast_loss /= 4
             # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
             #                                           text_feature.shape[3])
