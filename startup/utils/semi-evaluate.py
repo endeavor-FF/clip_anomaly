@@ -75,12 +75,16 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, text_feature, lst = model(img)
+        # pair_feat_lst, text_feature, lst = model(img)
+        aug = img.copy()
+        pair_feat_lst, text_feature, lst, augs = model(img, aug)
+        # lst[0] b 1369 768  学生网络的每层特征
+        # augs 为教师特征
         text_feature = text_feature.unsqueeze(dim=1)  # b 1 2 768
         # b 1369 768
         en_f_list = []
         de_f_list = []
-        for en_f, de_f in lst:
+        for en_f, de_f in zip(augs, lst):
             a_map_en = get_scores(en_f, text_feature)
             a_map_de = get_scores(de_f, text_feature)
             en_f_list.append(a_map_en.detach().cpu().numpy())

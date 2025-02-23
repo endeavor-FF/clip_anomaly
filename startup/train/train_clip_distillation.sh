@@ -29,6 +29,7 @@ python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_da
 --train_datasets_path "$train_datasets_path" \
 --val_datasets_path "$val_datasets_path" \
 --resume_ckp "$resume_ckp" \
+--save_freq "$save_freq" \
 --class_list "cable" \
 
 #nohup bash train_clip_distillation.sh > aug_12_prompt_distillation.log 2>&1 &

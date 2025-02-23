@@ -537,7 +537,7 @@ class CLIPDistill4AD(nn.Module):
         aug_lst = []
         for num in range(len(post_patch_tokens_aug)):
             if num in selected_layer:
-                aug_lst.append(post_patch_tokens_aug[num][:, 0, :])
+                aug_lst.append(post_patch_tokens_aug[num][:, 1:, :])
 
         fusion_feature = torch.concat(fusion_features, dim=-1)
         fusion_feat = self.linear_fusion(fusion_feature)
@@ -578,7 +578,7 @@ class CLIPDistill4AD(nn.Module):
             de_f_1 = de_f_1.unsqueeze(dim=2)  # b 1370 1 768
 
             # vision.append(en_f_1.squeeze(dim=2))
-            lst.append(de_f_1.squeeze(dim=2)[:, 0, :])
+            lst.append(de_f_1.squeeze(dim=2)[:, 1:, :])
 
             #
             # en_map = en_f_1 * text_feature
