@@ -233,12 +233,12 @@ def train(args):
             #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
             #     # print(f'vision{vision.shape}')  # b 1370 1 768
             #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            (loss + 10 * contrast_loss).backward()  # 计算梯度
+            (loss + 5 * contrast_loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss)
-                contrast_loss_lst.append(10 * contrast_loss)
+                contrast_loss_lst.append(5 * contrast_loss)
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
