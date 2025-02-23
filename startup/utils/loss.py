@@ -136,9 +136,8 @@ def loss_function_2(pre_f, post_f):
 
     Parameters
     ----------
-    pre_f (dim,w,h)
-    post_f(dim,w,h)
-    target 0 / 1
+    pre_f (batch_size,N,dim)
+    post_f(batch_size,N,dim)
 
     Returns
     -------
@@ -149,6 +148,37 @@ def loss_function_2(pre_f, post_f):
     # 异常 并修复  两者的相似度为0
     # print(f'pre_f:{pre_f.shape}')
     loss = torch.mean(1 - cos_loss(pre_f.view(1, -1), post_f.view(1, -1)))
+    return loss
+
+
+def loss_function_3(pre_f, post_f):
+    '''
+    计算跨模态特征的余弦相似度对齐损失
+
+    Parameters
+    ----------
+    pre_f : torch.Tensor (batch_size, N, dim)
+        前置模态特征（如文本特征）
+    post_f : torch.Tensor (batch_size, N, dim)
+        后置模态特征（如图像特征）
+
+    Returns
+    -------
+    loss : torch.Tensor
+        余弦对齐损失（标量值）
+    '''
+    # 计算逐patch的余弦相似度
+    # [batch_size, N]
+    cos_sim = F.cosine_similarity(pre_f, post_f, dim=2)
+
+    # 对每个样本的所有patch取平均相似度
+    # [batch_size]
+    avg_sim = torch.mean(cos_sim, dim=1)
+
+    # 计算对齐损失（最大化相似度等价于最小化1-sim）
+    # 最终取batch平均
+    loss = 1 - torch.mean(avg_sim)
+
     return loss
 
 
