@@ -75,7 +75,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         # print(f'gtgt:{gt.shape}')
 
-        pair_feat_lst, text_feature, lst = model(img, img_name)
+        pair_feat_lst, text_feature, lst = model(img)
         text_feature = text_feature.unsqueeze(dim=1)  # b 1 2 768
         # b 1369 768
         en_f_list = []
