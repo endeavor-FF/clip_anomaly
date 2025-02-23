@@ -420,12 +420,12 @@ class CrossModalTransformer(nn.Module):
 class CLIPDistill4AD(nn.Module):
     def __init__(self, args):
         super().__init__()
-        # img_size = args.image_size
-        img_size = 518
+        img_size = args.image_size
+        # img_size = 518
         scales = (2, 999)
         self.args = args
-        # device = args.device
-        device = 'cpu'
+        device = args.device
+        # device = 'cpu'
         self.clip_model, self.preprocess_train, self.preprocess_val = open_clip.create_model_and_transforms(
             'ViT-L-14-336', img_size=img_size, pretrained='openai', scales=scales
         )
