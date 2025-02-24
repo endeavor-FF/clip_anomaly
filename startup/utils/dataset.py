@@ -22,29 +22,39 @@ import numpy as np
 import random
 
 
-def region_augmentation_pil(image,
-                            prob_dist=[0.35, 0.35, 0, 0.3],
-                            min_size=0.1,
-                            max_size=0.3,
-                            base_radius=5,
-                            base_sigma=3,
-                            adaptive_blur=True):
+def region_augmentation_pil_center(image,
+                                   prob_dist=[0.35, 0.35, 0, 0.3],
+                                   min_size=0.1,
+                                   max_size=0.3,
+                                   base_radius=5,
+                                   base_sigma=3,
+                                   adaptive_blur=True):
     """
-    PIL版本的区域增强
+    中心区域增强版本（只作用于图像中心80%区域）
 
     参数说明：
-    - base_radius: 基础模糊半径
-    - base_sigma: 基础sigma值（PIL实际使用radius=sigma）
-    - adaptive_blur: 是否启用自适应模糊
+    - 所有尺寸参数均相对于原始图像尺寸
+    - 增强操作仅发生在中心80%×80%区域
     """
     img = image.copy()
     w, h = img.size
 
-    # 生成随机区域
+    # 计算中心区域
+    center_size = int(w * 0.6)  # 224*0.8=179
+    start_x = (w - center_size) // 2  # (224-179)//2=22
+    start_y = (h - center_size) // 2
+
+    # 初始化掩膜
+    mask = Image.new('L', (w, h), 0)
+    draw = ImageDraw.Draw(mask)
+
+    # 生成随机区域参数（相对于中心区域）
     cut_w = max(1, int(w * random.uniform(min_size, max_size)))
     cut_h = max(1, int(h * random.uniform(min_size, max_size)))
-    x = random.randint(0, w - cut_w - 1)
-    y = random.randint(0, h - cut_h - 1)
+
+    # 限制区域坐标必须在中心范围内
+    x = random.randint(start_x, start_x + center_size - cut_w - 1)
+    y = random.randint(start_y, start_y + center_size - cut_h - 1)
 
     # 选择增强类型
     aug_type = random.choices(
@@ -53,21 +63,22 @@ def region_augmentation_pil(image,
         k=1
     )[0]
 
+    # 处理不同增强类型
     if aug_type == 'cutpaste':
-        # 剪切粘贴处理
-        paste_x = random.randint(0, w - cut_w - 1)
-        paste_y = random.randint(0, h - cut_h - 1)
+        # 生成粘贴位置（也必须在中心区域）
+        paste_x = random.randint(start_x, start_x + center_size - cut_w - 1)
+        paste_y = random.randint(start_y, start_y + center_size - cut_h - 1)
 
-        # 剪切并处理
+        # 执行剪切粘贴
         patch = img.crop((x, y, x + cut_w, y + cut_h))
-        # patch = pil_color_jitter(patch)
-
-        # 创建临时图像用于粘贴
         temp_img = img.copy()
         temp_img.paste(patch, (paste_x, paste_y))
         img = temp_img
+
+        # 标记粘贴区域
+        mask_region = (paste_x, paste_y, paste_x + cut_w, paste_y + cut_h)
     else:
-        # 区域处理
+        # 处理本地区域增强
         roi = img.crop((x, y, x + cut_w, y + cut_h))
 
         if aug_type == 'black':
@@ -75,26 +86,24 @@ def region_augmentation_pil(image,
         elif aug_type == 'white':
             processed = Image.new('RGB', (cut_w, cut_h), (255, 255, 255))
         elif aug_type == 'gaussian':
-            # 自适应模糊计算
+            # 自适应模糊参数
             if adaptive_blur:
                 area_ratio = (cut_w * cut_h) / (w * h)
-                if area_ratio < 0.01:
-                    radius = int(base_radius * 2.5)
-                    sigma = base_sigma * 2
-                else:
-                    radius = base_radius
-                    sigma = base_sigma
+                radius = base_radius * 2.5 if area_ratio < 0.01 else base_radius
+                sigma = base_sigma * 2 if area_ratio < 0.01 else base_sigma
             else:
-                radius = base_radius
-                sigma = base_sigma
+                radius, sigma = base_radius, base_sigma
 
-            # 应用高斯模糊
             processed = roi.filter(ImageFilter.GaussianBlur(radius=radius))
 
-        # 粘贴处理后的区域
         img.paste(processed, (x, y))
+        # 标记原区域
+        mask_region = (x, y, x + cut_w, y + cut_h)
 
-    return img, aug_type
+    # 绘制掩膜区域
+    draw.rectangle(mask_region, fill=255)
+
+    return img, aug_type, mask
 
 
 class MVTecDataset(data.Dataset):
@@ -210,7 +219,7 @@ class MVTecDataset(data.Dataset):
         #     img, img_mask = self.combine_img(cls_name)
         # else:
         img = Image.open(os.path.join(self.root, img_path))
-        augment_img, _ = region_augmentation_pil(img)
+        augment_img, _, aug_mask = region_augmentation_pil_center(img)
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode='L')
         else:
@@ -232,9 +241,11 @@ class MVTecDataset(data.Dataset):
         augment_img = self.transform(augment_img) if self.transform is not None else augment_img
         img_mask = self.target_transform(
             img_mask) if self.target_transform is not None and img_mask is not None else img_mask
+        aug_mask = self.target_transform(
+            aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
         img_mask = [] if img_mask is None else img_mask
         return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
-                'img_path': os.path.join(self.root, img_path), 'augment_img': augment_img}
+                'img_path': os.path.join(self.root, img_path), 'augment_img': augment_img, 'aug_mask': aug_mask}
 
 
 class VisaDataset(data.Dataset):

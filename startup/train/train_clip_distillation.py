@@ -12,7 +12,7 @@ import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIPDistill4AD
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
-    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3,EnhancedDualLoss
+    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss
 import torch
 import os
 from tqdm import tqdm
@@ -192,7 +192,7 @@ def train(args):
     print(model)
     triplet_loss = TripletLoss(0.6)
     info_nce = EnhancedDualLoss()
-
+    loss_dice = BinaryDiceLoss()
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
@@ -205,6 +205,8 @@ def train(args):
             class_name = items['cls_name']
             labels = items['anomaly']
             augment_img = items['augment_img'].to(device)
+            aug_mask = items['aug_mask'].squeeze().to(device)
+            aug_mask[aug_mask > 0.5], aug_mask[aug_mask < 0.5] = 1, 0
             pair_feats, text, visions, augs = model(image, augment_img)  # torch.Size([5])
 
             gt = items['img_mask'].squeeze().to(device)
@@ -222,9 +224,23 @@ def train(args):
             #     # contrast_loss += info_nce(de_f, text[:, 0, :], text[:, 1, :])
             # for feat in augs:
             #     contrast_loss += info_nce(feat, text[:, 1, :], text[:, 0, :])
-            for pos_vec, neg_vec in zip(visions, augs):
-                contrast_loss += info_nce(pos_vec, neg_vec, text[:, 0, :], text[:, 1, :])
-            # contrast_loss /= 4
+
+            # for pos_vec, neg_vec in zip(visions, augs):
+            #     # text (b,2,768)
+            #     # vision (b,1369,768)
+            #     contrast_loss += info_nce(pos_vec, neg_vec, text[:, 0, :], text[:, 1, :])
+
+            for v in augs:
+                map = text.unsqueeze(dim=1) * v.unsqueeze(dim=2)  # b 1369 2 768
+                map = map.sum(-1, keepdims=False)  # b 1369 2
+                side = int(map.shape[1] ** 0.5)
+                map = map.permute(0, 2, 1).reshape(map.shape[0], -1, side, side)  # b 2
+                sm = torch.nn.functional.interpolate(map, 518, mode='bilinear')
+                anomaly_map = torch.softmax(sm, dim=1)
+                anomaly_map = anomaly_map[:, 1, :, :]  # b 518 518
+                contrast_loss += loss_dice(anomaly_map, aug_mask)
+
+                contrast_loss /= 4
             # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
             #                                           text_feature.shape[3])
             # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
@@ -233,12 +249,12 @@ def train(args):
             #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
             #     # print(f'vision{vision.shape}')  # b 1370 1 768
             #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
-            (loss + 5 * contrast_loss).backward()  # 计算梯度
+            (loss + contrast_loss).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss)
-                contrast_loss_lst.append(5 * contrast_loss)
+                contrast_loss_lst.append(contrast_loss)
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
