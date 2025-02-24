@@ -17,7 +17,7 @@ import copy
 import albumentations as A
 import torchvision.transforms as transforms
 
-from PIL import Image, ImageFilter, ImageEnhance
+from PIL import Image, ImageFilter, ImageEnhance, ImageDraw
 import numpy as np
 import random
 
