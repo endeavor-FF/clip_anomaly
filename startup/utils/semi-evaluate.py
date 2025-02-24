@@ -252,7 +252,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_20_no_filter.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_40.pth')  #
 
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")
