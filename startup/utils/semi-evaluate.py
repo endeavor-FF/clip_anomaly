@@ -34,7 +34,7 @@ def get_scores(en_f, text_feature):
     en_f_map = en_f_map.permute(0, 2, 1).reshape(b, -1, side, side)
     a_map_en = F.interpolate(en_f_map, size=518, mode='bilinear')  # b 2 518 518
     a_map_en = torch.softmax(a_map_en, dim=1)
-    a_map_en = a_map_en[:, 1, :, :]  # b 518 518
+    a_map_en = a_map_en[:, 0, :, :]  # b 518 518
     return a_map_en
 
 
@@ -252,7 +252,7 @@ def get_args():
     parser.add_argument("--device_id", type=int, default=0, help="image size")
     # parser.add_argument('--save_path', type=str, default='../train_result')  #
     parser.add_argument('--ckp_path', type=str,
-                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_60.pth')  #
+                        default='/Users/fengfeng/Desktop/ClipVision/repair/8_head/cable_epoch_100.pth')  #
 
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='mvtec', help="zero shot")

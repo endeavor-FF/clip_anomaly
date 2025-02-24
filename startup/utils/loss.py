@@ -292,6 +292,6 @@ class EnhancedDualLoss(DualContrastiveLoss):
 
         # 新增文本间对比损失
         text_sim = self.cos(pos_text, neg_text)  # (B,)
-        text_loss = torch.relu(text_sim - 0.5).mean()  # 强制文本间相似度<0.5
+        text_loss = torch.relu(text_sim - 0.4).mean()  # 强制文本间相似度<0.5
 
         return original_loss + 0.3 * text_loss  # 调节权重

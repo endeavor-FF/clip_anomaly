@@ -23,7 +23,7 @@ import random
 
 
 def region_augmentation_pil(image,
-                            prob_dist=[0.15, 0.15, 0.4, 0.3],
+                            prob_dist=[0.35, 0.35, 0, 0.3],
                             min_size=0.1,
                             max_size=0.3,
                             base_radius=5,
