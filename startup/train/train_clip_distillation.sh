@@ -15,7 +15,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation"
-experiment_name="aug_12_prompt_teacher_and_aug_loss_no_filter"
+experiment_name="aug_dice"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/aug_12_prompt_teacher_and_aug_loss/cable_epoch_20.pth"
 #resume_ckp=''
 python "$SCRIPT_DIR/train_clip_distillation.py" --train_datasets_name "$train_datasets_name" \
