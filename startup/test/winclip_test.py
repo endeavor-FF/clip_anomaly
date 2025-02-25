@@ -38,7 +38,7 @@ def _convert_to_rgb(image):
 
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection test')
-    parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    parser.add_argument('--train_dataset', type=str, default='visa', choices=['mvtec', 'visa'])
     parser.add_argument('--class-name', type=str, default='bottle')
     parser.add_argument(
         "--clip_model", type=str, default="ViT-L-14-336", help="model used"
