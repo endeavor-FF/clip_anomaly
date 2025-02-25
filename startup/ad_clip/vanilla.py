@@ -17,7 +17,7 @@ from .. import ori_clip_models as open_clip
 tokenizer = open_clip.tokenizer
 state_level_normal_prompts = [
     '{}',
-    'flawless {}',
+    'unblemished {}',
 
 ]
 
@@ -29,7 +29,7 @@ state_level_normal_prompts = [
     '{} without damage'
 '''
 state_level_abnormal_prompts = [
-    'damaged {}',
+    '{} with defect',
 
 ]
 '''
@@ -38,7 +38,7 @@ state_level_abnormal_prompts = [
     '{} with damage',
 '''
 template_level_prompts = [
-    'a cropped photo of the {}',
+    'a jpeg corrupted photo of a {}',
 
 ]
 
