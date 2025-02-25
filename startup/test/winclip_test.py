@@ -138,33 +138,33 @@ if __name__ == '__main__':
         scores_map = torch.stack(
             [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in scores_map], dim=0)
         results['anomaly_maps'].append(scores_map)  # 像素级
-    end_time = time.time()
-    elapsed_time = end_time - start_time
-    logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
-    content += f"推理时间:{elapsed_time:.2f} seconds\n%s"
-    start_time = time.time()
-    # 指标汇总
-    table_ls = []
-    table = []
-    table.append(class_name)
-    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
-    image_auroc = image_level_metrics(results, "image-auroc")
-    image_ap = image_level_metrics(results, "image-ap")
-    pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
-    pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
-    table.append(str(np.round(pixel_auroc * 100, decimals=1)))
-    table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-    table.append(str(np.round(image_auroc * 100, decimals=1)))
-    table.append(str(np.round(image_ap * 100, decimals=1)))
-    table_ls.append(table)
-    result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
-                      tablefmt="pipe")
-    end_time = time.time()
-    elapsed_time = end_time - start_time
-    logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
-    content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
-    logger.info(f"指标\n%s{result}")
-    content += f"指标:\n{result}"
+    # end_time = time.time()
+    # elapsed_time = end_time - start_time
+    # logger.info(f"推理时间:{elapsed_time:.2f} seconds\n%s")
+    # content += f"推理时间:{elapsed_time:.2f} seconds\n%s"
+    # start_time = time.time()
+    # # 指标汇总
+    # table_ls = []
+    # table = []
+    # table.append(class_name)
+    # results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
+    # image_auroc = image_level_metrics(results, "image-auroc")
+    # image_ap = image_level_metrics(results, "image-ap")
+    # pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
+    # pixel_aupro = pixel_level_metrics(results, "pixel-aupro")
+    # table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+    # table.append(str(np.round(pixel_aupro * 100, decimals=1)))
+    # table.append(str(np.round(image_auroc * 100, decimals=1)))
+    # table.append(str(np.round(image_ap * 100, decimals=1)))
+    # table_ls.append(table)
+    # result = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+    #                   tablefmt="pipe")
+    # end_time = time.time()
+    # elapsed_time = end_time - start_time
+    # logger.info(f"计算指标时间:{elapsed_time:.2f} seconds\n%s")
+    # content += f"计算指标时间:{elapsed_time:.2f} seconds\n%s"
+    # logger.info(f"指标\n%s{result}")
+    # content += f"指标:\n{result}"
     if args.vis:
         save_dir = os.path.join(args.save_path, args.experiment_name)
         if not os.path.exists(save_dir):
