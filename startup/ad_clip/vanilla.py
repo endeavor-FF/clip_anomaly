@@ -113,7 +113,7 @@ class Vanilla(nn.Module):
             text_features = text_features.unsqueeze(dim=0)
             if not self.scales_switch:
                 # (B,1+1369,768) (B,1+1369,1024)
-                image_features, patch_tokens = self.clip_model.encode_image(
+                image_features, patch_tokens, _ = self.clip_model.encode_image(
                     image, self.args.features_list
                 )
                 image_features = image_features / image_features.norm(dim=-1, keepdim=True)
