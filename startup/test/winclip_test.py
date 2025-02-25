@@ -103,8 +103,6 @@ if __name__ == '__main__':
     device = args.device
 
     model = Vanilla(args, device=device).to(device)
-    ctx = 'god is a girl and boys'
-    n = model.tokenizer(ctx)
 
     content = ''
     logger.info(f'设置参数:\n{kwargs}\n')

@@ -18,22 +18,32 @@ tokenizer = open_clip.tokenizer
 state_level_normal_prompts = [
     '{}',
     'flawless {}',
+
+]
+
+'''
     'perfect {}',
     'unblemished {}',
     '{} without flaw',
     '{} without defect',
     '{} without damage'
-]
-
+'''
 state_level_abnormal_prompts = [
     'damaged {}',
+
+]
+'''
     '{} with flaw',
     '{} with defect',
     '{} with damage',
-]
+'''
 template_level_prompts = [
     'a cropped photo of the {}',
-    'a cropped photo of a {}',
+
+]
+
+'''
+'a cropped photo of a {}',
     'a close-up photo of a {}',
     'a close-up photo of the {}',
     'a bright photo of a {}',
@@ -54,7 +64,7 @@ template_level_prompts = [
     'a photo of a {} for visual inspection',
     'a photo of the {} for anomaly detection',
     'a photo of a {} for anomaly detection'
-]
+'''
 
 
 class TextEncoder(nn.Module):

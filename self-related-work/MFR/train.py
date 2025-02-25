@@ -402,7 +402,7 @@ if __name__ == '__main__':
     parser.add_argument("--device_id", type=int, default=1, help="GPU id: >=0")
     parser.add_argument("--seed", type=int, default=333, help="random seed")
     parser.add_argument("--group_id_list", type=int, nargs="+", default=[2],
-                        help="default use all products on the mvtec or visa datasets")
+                        help="default use all products on the mvtec or visa dataset")
 
     # hyper-parameter
     parser.add_argument("--prompt_len", type=int, default=2, help="the length of the learnable category vectors r")

@@ -6,7 +6,7 @@ visa_classes = ['candle', 'capsules', 'cashew', 'chewinggum',
                    'fryum', 'macaroni1', 'macaroni2',
                 'pcb1', 'pcb2', 'pcb3','pcb4', 'pipe_fryum']
 
-VISA_DIR = '/root/autodl-tmp/mm/clip_anomaly/self-related-work/WinClip/datasets/VisA_pytorch/1cls'
+VISA_DIR = '/Users/fengfeng/Desktop/VisA_pytorch/1cls'
 
 
 def load_visa(category, k_shot, experiment_indx):

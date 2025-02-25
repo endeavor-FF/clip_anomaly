@@ -19,7 +19,7 @@ class CLIPDataset(Dataset):
 
         self.category = category
 
-        # load datasets
+        # load dataset
         self.img_paths, self.gt_paths, self.labels, self.types = self.load_dataset(k_shot,
                                                                                    experiment_indx,
                                                                                    datasets_path)  # self.labels => good : 0, anomaly : 1

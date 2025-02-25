@@ -6,7 +6,7 @@ mvtec_classes = ['carpet', 'grid', 'leather', 'tile', 'wood',
                    'screw', 'toothbrush', 'transistor', 'zipper']
 
 
-MVTEC2D_DIR = '../datasets/mvtec_anomaly_detection'
+MVTEC2D_DIR = '/mvtec_anomaly_detection'
 
 
 def load_mvtec(category, k_shot, experiment_indx):
@@ -51,7 +51,7 @@ def load_mvtec(category, k_shot, experiment_indx):
     if k_shot == 0:
         training_indx = []
     else:
-        seed_file = os.path.join('./datasets/seeds_mvtec', category, 'selected_samples_per_run.txt')
+        seed_file = os.path.join('./dataset/seeds_mvtec', category, 'selected_samples_per_run.txt')
         with open(seed_file, 'r') as f:
             files = f.readlines()
         begin_str = f'{experiment_indx}-{k_shot}: '

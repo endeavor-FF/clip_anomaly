@@ -1,12 +1,12 @@
 import os
-from datasets import dataset_classes
+from dataset import dataset_classes
 from multiprocessing import Pool
 
 if __name__ == '__main__':
 
     pool = Pool(processes=1)  # 进程池
 
-    # datasets = ['mvtec','visa']
+    # dataset = ['mvtec','visa']
     datasets = ['visa']
     for dataset in datasets:
 

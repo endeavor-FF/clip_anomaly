@@ -19,7 +19,7 @@ pip install open_clip_torch
 pip install SciencePlots
 pip install timm
 
-# datasets
+# dataset
 cd ..
 python datasets/prepare_visa_public.py
 

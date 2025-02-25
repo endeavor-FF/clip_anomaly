@@ -1,11 +1,19 @@
 import argparse
 from datasets import *
-from datasets import dataset_classes
+from dataset import dataset_classes
+from dataset import *
 from utils.csv_utils import *
 from utils.metrics import *
 from utils.training_utils import *
 from WinCLIP import *
 from utils.eval_utils import *
+from utils.visualization import *
+
+
+# .transpose(1, 2, 0)
+def denormalization(x):
+    x = (((x * std_train) + mean_train) * 255.).astype(np.uint8)
+    return x
 
 
 def test(model,
@@ -19,7 +27,7 @@ def test(model,
          resolution: int):
     # change the model into eval mode
     model.eval_mode()
-
+    device = 'cpu'
     logger.info('begin build text feature gallery...')
     model.build_text_feature_gallery(class_name)
 
@@ -43,8 +51,7 @@ def test(model,
 
     for (data, mask, label, name, img_type) in dataloader:
 
-
-        data = torch.stack(data, dim=0)
+        # data = torch.stack(data, dim=0)
 
         for d, n, l, m in zip(data, name, label, mask):
             test_imgs += [denormalization(d.cpu().numpy())]
@@ -87,7 +94,8 @@ def main(args):
         device = f"cuda:0"
     else:
         device = f"cpu"
-    kwargs['device'] = device
+    kwargs['device'] = 'cpu'
+    device = 'cpu'
 
     # prepare the experiment dir
     model_dir, img_dir, logger_dir, model_name, csv_path = get_dir_from_args(**kwargs)
@@ -132,6 +140,7 @@ def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection')
     parser.add_argument('--train_dataset', type=str, default='visa', choices=['mvtec', 'visa'])
     parser.add_argument('--class-name', type=str, default='candle')
+    parser.add_argument('--device', type=str, default='cpu')
 
     parser.add_argument('--img-resize', type=int, default=240)
     parser.add_argument('--img-cropsize', type=int, default=240)
@@ -139,7 +148,7 @@ def get_args():
 
     parser.add_argument('--batch-size', type=int, default=128)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
-    parser.add_argument("--root-dir", type=str, default="./result_winclip")
+    parser.add_argument("--root-dir", type=str, default="/Users/fengfeng/Desktop/winclip_result")
     parser.add_argument("--load-memory", type=str2bool, default=True)
     parser.add_argument("--cal-pro", type=str2bool, default=False)
     parser.add_argument("--experiment_indx", type=int, default=0)
@@ -166,6 +175,6 @@ if __name__ == '__main__':
     import os
 
     args = get_args()
-    os.environ['CURL_CA_BUNDLE'] = ''
-    os.environ['CUDA_VISIBLE_DEVICES'] = f"{args.gpu_id}"
+    # os.environ['CURL_CA_BUNDLE'] = ''
+    # os.environ['CUDA_VISIBLE_DEVICES'] = f"{args.gpu_id}"
     main(args)
