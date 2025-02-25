@@ -147,7 +147,7 @@ if __name__ == '__main__':
     # table_ls = []
     # table = []
     # table.append(class_name)
-    # results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
+    results['anomaly_maps'] = torch.cat(results['anomaly_maps']).detach().cpu()
     # image_auroc = image_level_metrics(results, "image-auroc")
     # image_ap = image_level_metrics(results, "image-ap")
     # pixel_auroc = pixel_level_metrics(results, "pixel-auroc")
