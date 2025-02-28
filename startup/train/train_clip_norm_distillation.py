@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+@File   : train_clip_vision.py
+@Author : WangFeng
+@Date   : 2025/1/19 13:08
+@Desc   :
+"""
+import random
+import numpy as np
+import re
+import torch.nn.functional as F
+from startup.ad_clip import MRKD4AD
+from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
+    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss
+import torch
+import os
+from tqdm import tqdm
+from loguru import logger
+import torchvision.transforms as transforms
+import argparse
+
+
+def str2bool(v):
+    if isinstance(v, bool):
+        return v
+    if v.lower() in ('yes', 'true', 't', 'y', '1'):
+        return True
+    elif v.lower() in ('no', 'false', 'f', 'n', '0'):
+        return False
+    else:
+        raise argparse.ArgumentTypeError('Boolean value expected.')
+
+
+def _convert_to_rgb(image):
+    return image.convert('RGB')
+
+
+def get_args():
+    parser = argparse.ArgumentParser(description='Anomaly detection test')
+    # parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    # parser.add_argument('--class-name', type=str, default='bottle')
+    parser.add_argument(
+        "--clip_model", type=str, default="ViT-L-14-336", help="model used"
+    )  #
+    parser.add_argument(
+        "--clip_pretrained",
+        type=str,
+        default="openai",
+        help="pretrained weight used",
+    )  #
+    parser.add_argument(
+        "--features_list",
+        type=int,
+        nargs="+",
+        default=[6, 12, 18, 24],
+        help="features used",
+    )  #
+    parser.add_argument(
+        "--class_list",
+        type=str,
+        nargs="+",
+        default=[],
+        help="features used",
+    )
+    parser.add_argument(
+        "--device", type=str, default="cpu", help="running on cpu only!, default=False"
+    )
+    parser.add_argument("--image_size", type=int, default=518, help="image size")
+    parser.add_argument("--device_id", type=int, default=0, help="image size")
+    parser.add_argument('--save_path', type=str, default='../train_result')  #
+    parser.add_argument('--resume_ckp', type=str, default='')  #
+
+    parser.add_argument('--learning_rate', type=float, default=0.01)
+
+    parser.add_argument('--batch_size', type=int, default=6)
+    parser.add_argument('--save_freq', type=int, default=10)
+    parser.add_argument("--epochs", type=int, default=15)  #
+    parser.add_argument("--sigma", type=int, default=4, help="zero shot")
+    parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
+    parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
+    parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
+    parser.add_argument("--experiment_name", type=str, default='baseline-debug', help="zero shot")
+    parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa', help="zero shot")
+
+    args = parser.parse_args()
+
+    return args
+
+
+def setup_seed(seed):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def train(args):
+    torch.autograd.set_detect_anomaly(True)
+    torch.cuda.empty_cache()
+    image_size = args.image_size
+    epochs = args.epochs
+    contents = ''
+    batchsize = args.batch_size
+    device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
+    save_path = args.save_path
+    if not os.path.exists(save_path):
+        os.makedirs(save_path)
+    save_path_new = os.path.join(save_path, args.experiment_name)
+    if not os.path.exists(save_path_new):
+        os.makedirs(save_path_new)
+    log_path = os.path.join(save_path_new, "result.txt")
+    features_list = args.features_list
+    for arg in vars(args):
+        logger.info(f'{arg}: {getattr(args, arg)}')
+        contents += f'{arg}: {getattr(args, arg)}'
+
+    model = MRKD4AD(args)
+    model.prompt_learner.train()
+    model.decoder.train()
+    model.linear_fusion.train()
+    model.to(device)
+    cur_epoch = 0
+    if args.resume_ckp != '':
+        match = re.search(r'epoch_(\d+)', args.resume_ckp)
+        if match:
+            epoch_number = int(match.group(1))
+            cur_epoch = epoch_number
+        resume_ckp = torch.load(args.resume_ckp)
+        model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
+        model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
+        model.decoder.load_state_dict(resume_ckp['decoder'])
+        print(f'继续训练：{cur_epoch}')
+    train_lst = []
+    train_lst2 = []
+    accumulation_steps = 4
+    for n, m in model.named_parameters():
+        if 'linear_fusion' in n:
+            train_lst2.append(m)
+        if 'decoder' in n:
+            train_lst.append(m)
+        if 'prompt_learner' in n:
+            train_lst.append(m)
+
+    optimizer = torch.optim.AdamW(
+        [{'params': train_lst, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 1e-4}], lr=args.learning_rate,
+        betas=(0.5, 0.999)
+    )
+    train_preprocess, val_preprocess = model.get_transform()
+    target_trans = transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.CenterCrop(image_size),
+        transforms.ToTensor()
+    ])
+
+    val_datasets_name = args.val_datasets_name
+    train_datasets_name = args.train_datasets_name
+    class_ckp = ''
+    if len(args.class_list) == 0:
+        product_list = None
+    else:
+        product_list = args.class_list
+        print(f'训练：{product_list}')
+        for c in product_list:
+            class_ckp += (c + '_')
+    if train_datasets_name == 'mvtec':
+        train_dataset = MVTecDataset(args.train_datasets_path, transform=train_preprocess,
+                                     target_transform=target_trans, mode='train', train_data='train',
+                                     product_list=product_list)
+    elif train_datasets_name == 'visa':
+        train_dataset = VisaDataset(args.train_datasets_path, transform=train_preprocess, target_transform=target_trans,
+                                    mode='train', train_data='train')
+    else:
+        train_dataset = None
+
+    if val_datasets_name == 'mvtec':
+        val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                                   mode='test')
+    elif val_datasets_name == 'visa':
+        val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
+    else:
+        val_dataset = None
+
+    train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
+    print(model)
+    triplet_loss = TripletLoss(0.6)
+    info_nce = EnhancedDualLoss()
+    loss_dice = BinaryDiceLoss()
+    for epoch in range(epochs - cur_epoch):
+        epoch += 1
+        loss_list = []
+        contrast_loss_lst = []
+        idx = 0
+        train_tqdm = tqdm(train_dataloader)
+        for items in train_tqdm:
+            idx += 1
+            image = items['img'].to(device)
+            class_name = items['cls_name']
+            labels = items['anomaly']
+            augment_img = items['augment_img'].to(device)
+            aug_mask = items['aug_mask'].squeeze().to(device)
+            aug_mask[aug_mask > 0.5], aug_mask[aug_mask < 0.5] = 1, 0
+            results, aug_lst, text_feature = model(image, augment_img)  # torch.Size([5])
+
+            gt = items['img_mask'].squeeze().to(device)
+            gt[gt > 0.5], gt[gt < 0.5] = 1, 0
+            loss = 0
+            contrast_loss = 0
+
+            for en_f, de_f in results:
+                loss += loss_function_3(en_f, de_f)
+
+
+            for v in aug_lst:
+                map = text_feature.unsqueeze(dim=1) * v.unsqueeze(dim=2)  # b 1369 2 768
+                map = map.sum(-1, keepdims=False)  # b 1369 2
+                side = int(map.shape[1] ** 0.5)
+                map = map.permute(0, 2, 1).reshape(map.shape[0], -1, side, side)  # b 2
+                sm = torch.nn.functional.interpolate(map, 518, mode='bilinear')
+                anomaly_map = torch.softmax(sm, dim=1)
+                anomaly_map = anomaly_map[:, 1, :, :]  # b 518 518
+                contrast_loss += loss_dice(anomaly_map, aug_mask)
+
+                contrast_loss /= 4
+            # text_feature_expand = text_feature.expand(text_feature.shape[0], visions[0].shape[1], text_feature.shape[2],
+            #                                           text_feature.shape[3])
+            # normal_text = text_feature_expand[:, :, 0, :].unsqueeze(dim=2)
+            # anomaly_text = text_feature_expand[:, :, 1, :].unsqueeze(dim=2)
+            # for vision in visions:
+            #     # print(f'anomaly_text{anomaly_text.shape}')  # b 1370 1 768
+            #     # print(f'vision{vision.shape}')  # b 1370 1 768
+            #     contrast_loss += triplet_loss(vision, normal_text, anomaly_text)
+            (loss + contrast_loss).backward()  # 计算梯度
+            if idx % accumulation_steps == 0:
+                optimizer.step()
+                optimizer.zero_grad()
+                loss_list.append(loss)
+                contrast_loss_lst.append(contrast_loss)
+                print(
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}  loss_contrast:{contrast_loss.item()}\n'
+                del loss, contrast_loss
+                torch.cuda.empty_cache()
+            else:
+                print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
+        # -------------------------------Start Evaluation ------------------------------------#
+        # if epoch % 15 == 0:
+        #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''
+        #     # pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+        #     try:
+        #         pix_auroc, pix_aupro, img_ap, img_auroc, content = evaluate(val_dataloader, model, device)
+        #     except:
+        #         print('1')
+        #
+        #     logger.info(f'#########Evaluation_{epoch}#########:\n{content}')
+        #     contents += f'#########Evaluation_{epoch}#########:\n{content}'
+        #     logger.info(f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}')
+        #     contents += f'pix_auroc:{pix_auroc}, pix_aupro:{pix_aupro}, img_ap:{img_ap}, img_auroc:{img_auroc}'
+        # ---------------------------- End evaluation ----------------------------------------#
+        # logger.info(f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n')
+        # contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n'
+        logger.info(
+            f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n')
+        contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  loss_contrast:{np.mean([i.detach().cpu() for i in contrast_loss_lst])}\n'
+        if (epoch + cur_epoch) % args.save_freq == 0:
+            ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
+            save_dict = {
+                'linear_fusion': model.linear_fusion.state_dict(),
+                'prompt_learner': model.prompt_learner.state_dict(),
+                'decoder': model.decoder.state_dict()}
+            torch.save(save_dict, ckp_path)
+    with open(log_path, 'w', encoding='utf-8') as file:
+        file.write(contents)
+
+
+if __name__ == '__main__':
+    args = get_args()
+    setup_seed(444)
+    train(args)
+    '''
+    idx:6:x_len:1370
+    idx:12:x_len:2
+    idx:18:x_len:2
+    idx:24:x_len:2
+    '''

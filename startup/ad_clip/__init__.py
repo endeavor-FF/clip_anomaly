@@ -11,3 +11,4 @@ from startup.ad_clip.vanilla import Vanilla
 from startup.ad_clip.clip_vision import CLIPVision
 from startup.ad_clip.clip_vision_repair import CLIPVisionWithRepair
 from startup.ad_clip.clip_distillation import CLIPDistill4AD, Decoder
+from startup.ad_clip.clip_norm_distillation import MRKD4AD
