@@ -12,6 +12,8 @@ import os
 import torch.nn.functional as F
 import umap
 import torch
+from sklearn.preprocessing import MinMaxScaler
+from matplotlib.colors import LinearSegmentedColormap
 
 
 def norm_map(anomaly_map_raw):
