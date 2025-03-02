@@ -522,7 +522,7 @@ def get_umap2(A, B, color_vector, path, _id):
                      origin='lower',
                      interpolation='spline16')
 
-    im_bin1 = ax5.imshow(color_vector,
+    im_bin1 = ax5.imshow(color_vector.squeeze(),
                          cmap=ListedColormap(['#4169E1', '#DC143C']),  # 蓝-红二色
                          interpolation='nearest',
                          origin='lower')
@@ -530,7 +530,7 @@ def get_umap2(A, B, color_vector, path, _id):
     ax5.grid(which='both', color='black', linestyle=':', alpha=0.3)
 
     # 方式2：叠加透明度显示（右侧）
-    im_bin2 = ax6.imshow(color_vector,
+    im_bin2 = ax6.imshow(color_vector.squeeze(),
                          cmap=ListedColormap(['#00000000', '#DC143C66']),  # 透明-半透明红
                          interpolation='spline16',
                          origin='lower')
