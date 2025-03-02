@@ -132,7 +132,7 @@ if __name__ == '__main__':
         stack_tensor = torch.stack(tokens)  # 4  1 1370 768
 
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
-        stack_tensor = stack_tensor[, 1:, ]
+        stack_tensor = stack_tensor[:, 1:, :]
 
         stack_tensor = stack_tensor.reshape(1, 37, 37, 768)
         stack_tensor = stack_tensor.permute(0, 3, 1, 2)
