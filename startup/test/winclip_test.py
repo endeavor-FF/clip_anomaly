@@ -133,8 +133,8 @@ if __name__ == '__main__':
 
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
 
-        stack_tensor = stack_tensor / stack_tensor.norm(dim=-1)
-        text = text / text.norm(dim=-1)
+        stack_tensor = stack_tensor / stack_tensor.norm(dim=-1, keepdim=True)
+        text = text / text.norm(dim=-1, keepdim=True)
 
         get_pca_result(stack_tensor, text, vis_path, idx)
 
