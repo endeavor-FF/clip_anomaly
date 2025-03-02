@@ -305,8 +305,8 @@ def get_pca_res(A, B, color_vector, path, _id):
     pca_result = pca.fit_transform(scaled_data)
 
     # 分割结果
-    A_points = pca_result[:518 * 518]
-    B_points = pca_result[518 * 518:]
+    A_points = pca_result[:37 * 37]
+    B_points = pca_result[37 * 37:]
 
     # 创建图形
     plt.figure(figsize=(14, 9))

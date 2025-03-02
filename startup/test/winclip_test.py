@@ -129,29 +129,26 @@ if __name__ == '__main__':
         img = img.to(device)
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         gt_a = gt.clone()
-        print(f'gt_a{gt_a.shape}')
+        print(f'gt_a{gt_a.shape}')  # 1 1 518 518
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map, tokens, text = model(img, class_name)
 
         stack_tensor = torch.stack(tokens)  # 4  1 1370 768
-
+        gt_a = F.interpolate(gt_a, size=(37, 37), mode='bilinear', align_corners=False)
+        gt_a = gt_a.detach().cpu()
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
         stack_tensor = stack_tensor[:, 1:, :]
 
-        stack_tensor = stack_tensor.reshape(1, 37, 37, 768)
-        stack_tensor = stack_tensor.permute(0, 3, 1, 2)
-        x_resized = F.interpolate(stack_tensor, size=(518, 518), mode='bilinear', align_corners=False)
-        x_resized = x_resized.permute(0, 2, 3, 1)
 
-        x_resized = x_resized / x_resized.norm(dim=-1, keepdim=True)
+        stack_tensor = stack_tensor / stack_tensor.norm(dim=-1, keepdim=True)
         text = text / text.norm(dim=-1, keepdim=True)
         text = text.detach().cpu()
-        x_resized = x_resized.detach().cpu()
+        stack_tensor = stack_tensor.detach().cpu()
 
         if label[0] == 1:
             print('aaaaaa')
-            get_pca_res(x_resized, text, gt_a, vis_path, idx)
+            get_pca_res(stack_tensor, text, gt_a, vis_path, idx)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
