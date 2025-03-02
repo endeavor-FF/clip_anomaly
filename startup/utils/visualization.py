@@ -359,22 +359,19 @@ def get_pca_res(A, B, color_vector, path, _id):
 
 
 def get_umap(A, B, color_vector, path, _id):
-    # 数据预处理
+    # 数据预处理部分保持不变
     A_flat = A.reshape(-1, 768)
     B_flat = B.reshape(2, 768)
     combined = np.vstack([A_flat, B_flat])
 
-    # 计算距离
     B1_dist = np.linalg.norm(A_flat - B_flat[0], axis=1)
     B2_dist = np.linalg.norm(A_flat - B_flat[1], axis=1)
 
-    # UMAP降维
     reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=50, min_dist=0.3)
     embedding = reducer.fit_transform(combined)
 
-    # 数据分离
-    mask_yellow = color_vector.flatten() == 1  # <--- 新增类别掩码
-    mask_green = ~mask_yellow  # <--- 反向掩码
+    # 创建布尔掩码
+    is_anomaly = color_vector.flatten() == 1  # 异常样本掩码
 
     # 归一化处理
     dist_scaler = MinMaxScaler()
@@ -382,60 +379,67 @@ def get_umap(A, B, color_vector, path, _id):
     B2_norm = dist_scaler.fit_transform(B2_dist.reshape(-1, 1)).flatten()
 
     # 可视化配置
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(24, 10))  # <--- 改为子图模式
+    plt.figure(figsize=(20, 15))
 
-    # ========= 黄色类别子图 =========
-    scatter1 = ax1.scatter(
-        embedding[:1369][mask_yellow, 0],  # <--- 修正索引并应用掩码
-        embedding[:1369][mask_yellow, 1],
-        c=B1_norm[mask_yellow],
-        cmap=LinearSegmentedColormap.from_list("yellow_cmap", ["#4B0092", "#FFD700"]),  # <--- 定制色阶
-        s=30 + 100 * B2_norm[mask_yellow],
-        alpha=0.85,
-        edgecolor='#333333',
-        linewidths=0.8
+    # ========= 绘制异常样本（五角星） =========
+    scatter_star = plt.scatter(
+        embedding[:1369][is_anomaly, 0],
+        embedding[:1369][is_anomaly, 1],
+        c=B1_norm[is_anomaly],  # 颜色编码保持不变
+        cmap=LinearSegmentedColormap.from_list("star_cmap", ["#4B0092", "#FFD700"]),
+        s=150 + 200 * B2_norm[is_anomaly],  # 放大尺寸补偿形状差异
+        marker='*',  # 关键修改点1：五角星标记
+        edgecolors='#8B0000',  # 深红色边缘
+        linewidths=1.2,
+        alpha=0.9
     )
-    ax1.scatter(embedding[1369:, 0], embedding[1369:, 1],  # <--- 保持B点标注
-                c=['blue', 'red'], s=300, marker='X', edgecolor='black')
-    ax1.set_title("Anomaly Vision Patches", fontsize=16, pad=15)
 
-    # ========= 绿色类别子图 =========
-    scatter2 = ax2.scatter(
-        embedding[:1369][mask_green, 0],
-        embedding[:1369][mask_green, 1],
-        c=B1_norm[mask_green],
-        cmap=LinearSegmentedColormap.from_list("green_cmap", ["#006400", "#98FB98"]),  # <--- 绿色系渐变
-        s=30 + 100 * B2_norm[mask_green],
-        alpha=0.85,
-        edgecolor='#333333',
-        linewidths=0.8
+    # ========= 绘制正常样本（圆形） =========
+    scatter_circle = plt.scatter(
+        embedding[:1369][~is_anomaly, 0],
+        embedding[:1369][~is_anomaly, 1],
+        c=B1_norm[~is_anomaly],
+        cmap=LinearSegmentedColormap.from_list("circle_cmap", ["#006400", "#98FB98"]),
+        s=30 + 100 * B2_norm[~is_anomaly],  # 原始尺寸配置
+        marker='o',  # 圆形标记
+        edgecolors='#2F4F4F',  # 石板灰边缘
+        linewidths=0.8,
+        alpha=0.7
     )
-    ax2.scatter(embedding[1369:, 0], embedding[1369:, 1],
-                c=['blue', 'red'], s=300, marker='X', edgecolor='black')
-    ax2.set_title("Normal Vision Patches", fontsize=16, pad=15)
 
-    # ========= 公共配置 =========
-    for ax in [ax1, ax2]:
-        ax.set_xlabel("UMAP 1", labelpad=12)
-        ax.set_ylabel("UMAP 2", labelpad=12)
-        ax.grid(alpha=0.15)
+    # ========= 标注B向量 =========
+    plt.scatter(embedding[1369:, 0], embedding[1369:, 1],
+                c=['blue', 'red'], s=450, marker='X',
+                edgecolor='gold', linewidth=3, zorder=3)
 
-    # 复合图例
+    # ========= 复合图例 =========
     legend_elements = [
-        plt.Line2D([0], [0], marker='X', color='w', markerfacecolor='blue',
-                   markersize=15, label='Normal Text'),
-        plt.Line2D([0], [0], marker='X', color='w', markerfacecolor='red',
-                   markersize=15, label='Anomaly Text')
+        plt.Line2D([0], [0], marker='*', linestyle='None',
+                   markersize=18, markerfacecolor='#FFD700',
+                   markeredgecolor='#8B0000', label='Anomaly (Star)'),
+        plt.Line2D([0], [0], marker='o', linestyle='None',
+                   markersize=12, markerfacecolor='#98FB98',
+                   markeredgecolor='#2F4F4F', label='Normal (Circle)'),
+        plt.Line2D([0], [0], marker='X', linestyle='None',
+                   markersize=15, markerfacecolor='blue',
+                   markeredgecolor='gold', label='Normal Text'),
+        plt.Line2D([0], [0], marker='X', linestyle='None',
+                   markersize=15, markerfacecolor='red',
+                   markeredgecolor='gold', label='Anomaly Text')
     ]
-    fig.legend(handles=legend_elements, loc='upper center', ncol=2, bbox_to_anchor=(0.5, 1.02))
 
-    # 颜色条配置
-    cbar1 = fig.colorbar(scatter1, ax=ax1, pad=0.02)
-    cbar1.set_label('Distance to Normal Text', rotation=270, labelpad=20)
-    cbar2 = fig.colorbar(scatter2, ax=ax2, pad=0.02)
-    cbar2.set_label('Distance to Anomaly Text', rotation=270, labelpad=20)
+    # ========= 颜色条与布局优化 =========
+    cbar_star = plt.colorbar(scatter_star, pad=0.015)
+    cbar_star.set_label('Distance to Normal Text', rotation=270, labelpad=25)
+    cbar_circle = plt.colorbar(scatter_circle, pad=0.015)
+    cbar_circle.set_label('Distance to Anomaly Text', rotation=270, labelpad=25)
 
-    plt.suptitle("Dual Projection Analysis of Vision Patches", y=1.08, fontsize=18)  # <--- 总标题
+    plt.legend(handles=legend_elements, loc='upper right', framealpha=0.95)
+    plt.title("Integrated Projection with Shape Encoding\n[Shape: Class | Color: B1 Distance | Size: B2 Distance]",
+              pad=20, fontsize=16)
+    plt.xlabel("UMAP 1", labelpad=14)
+    plt.ylabel("UMAP 2", labelpad=14)
+    plt.grid(alpha=0.15)
     plt.tight_layout()
-    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
+    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=350, bbox_inches='tight')
     plt.close()
