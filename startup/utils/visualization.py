@@ -353,4 +353,4 @@ def get_pca_res(A, B, color_vector, path, _id):
 
     # 显示图形
     # plt.show()
-    plt.savefig(path + f'vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
+    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')

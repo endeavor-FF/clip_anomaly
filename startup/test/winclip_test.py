@@ -145,7 +145,9 @@ if __name__ == '__main__':
         x_resized = x_resized.detach().cpu()
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         gt_a = gt.detach().cpu()
-        get_pca_res(x_resized, text, gt_a, vis_path, idx)
+        if label[0] == 1:
+            print('aaaaaa')
+            get_pca_res(x_resized, text, gt_a, vis_path, idx)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
