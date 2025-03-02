@@ -19,6 +19,11 @@ class CLIPDataset(Dataset):
         assert experiment_indx in [0, 1, 2]
 
         self.category = category
+        self.custom_target_trans = transforms.Compose([
+            transforms.Resize((37, 37)),
+            transforms.CenterCrop(37),
+            transforms.ToTensor()
+        ])
 
         # load dataset
         self.img_paths, self.gt_paths, self.labels, self.types = self.load_dataset(k_shot,
@@ -65,16 +70,8 @@ class CLIPDataset(Dataset):
 
         img_name = f'{self.category}-{img_type}-{os.path.basename(img_path[:-4])}'
         img = self.transform(img) if self.transform else None
-        gt = self.target_transform(gt) if self.transform else None
-        trans_gt = self.custom_target_trans()
-        gt_a = trans_gt(gt)
+        gt = self.target_transform(gt) if self.target_transform else None
+        gt_a = self.custom_target_trans(gt)
         # print(f'gt_a{gt_a.shape}')
         return img, gt, label, img_name, img_type, img_path, gt_path, gt_a
 
-    def custom_target_trans(self):
-
-        return transforms.Compose([
-            transforms.Resize((37, 37)),
-            transforms.CenterCrop(37),
-            transforms.ToTensor()
-        ])
