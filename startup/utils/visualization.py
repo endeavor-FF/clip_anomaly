@@ -10,7 +10,7 @@ import numpy as np
 import cv2
 import os
 import torch.nn.functional as F
-
+import umap
 import torch
 
 
@@ -354,3 +354,86 @@ def get_pca_res(A, B, color_vector, path, _id):
     # 显示图形
     # plt.show()
     plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
+
+
+def get_umap(A, B, color_vector, path, _id):
+    # 生成数据
+
+    # 数据预处理
+    A_flat = A.reshape(-1, 768)
+    B_flat = B.reshape(2, 768)
+    combined = np.vstack([A_flat, B_flat])
+
+    # 计算距离矩阵
+    B1_dist = np.linalg.norm(A_flat - B_flat[0], axis=1)
+    B2_dist = np.linalg.norm(A_flat - B_flat[1], axis=1)
+
+    # UMAP降维
+    reducer = umap.UMAP(n_components=2, random_state=42,
+                        n_neighbors=50, min_dist=0.3)  # 调大邻域数
+    embedding = reducer.fit_transform(combined)
+
+    # 归一化距离值用于可视化
+    dist_scaler = MinMaxScaler()
+    B1_norm = dist_scaler.fit_transform(B1_dist.reshape(-1, 1)).flatten()
+    B2_norm = dist_scaler.fit_transform(B2_dist.reshape(-1, 1)).flatten()
+
+    # 创建可视化元素
+    colors = ['#FFD700' if v == 1 else '#2E8B57' for v in color_vector.flatten()]
+    sizes = 30 + 100 * B2_norm  # 基础大小30，最大130
+    custom_cmap = LinearSegmentedColormap.from_list("custom", ["#1E90FF", "#FF4500"])
+
+    # 绘制主图
+    plt.figure(figsize=(16, 12))
+
+    # 绘制A向量（双通道编码）
+    scatter = plt.scatter(
+        embedding[:1369, 0], embedding[:1369, 1],
+        c=B1_norm,  # B1距离→颜色（蓝→红）
+        cmap=custom_cmap,
+        s=sizes,  # B2距离→大小
+        alpha=0.8,
+        edgecolors=colors,  # 类别→边缘色
+        linewidths=1.2
+    )
+
+    # 标注B向量
+    plt.scatter(embedding[1369:, 0], embedding[1369:, 1],
+                c=['blue', 'red'], s=300, marker='X',
+                edgecolor='black', linewidth=2)
+
+    # 构建复合图例
+    legend_elements = [
+        plt.Line2D([0], [0], marker='o', color='w',
+                   markerfacecolor='w', markeredgecolor='#FFD700',
+                   markersize=12, label='Anomaly Vision Patch (Yellow)'),
+        plt.Line2D([0], [0], marker='o', color='w',
+                   markeredgecolor='#2E8B57', markerfacecolor='w',
+                   markersize=12, label='Normal Vision Patch (Green)'),
+        plt.Line2D([0], [0], marker='X', color='w',
+                   markerfacecolor='blue', markersize=15,
+                   label='Normal Text'),
+        plt.Line2D([0], [0], marker='X', color='w',
+                   markerfacecolor='red', markersize=15,
+                   label='Anomaly Text')
+    ]
+
+    # 添加辅助坐标轴
+    cbar = plt.colorbar(scatter, pad=0.01)
+    cbar.set_label('Normalized Distance to B1', rotation=270, labelpad=20)
+
+    # 添加大小图例
+    for size in [30, 80, 130]:
+        plt.scatter([], [], c='gray', alpha=0.5, s=size,
+                    label=f'B2 dist {size / 100 - 0.3:.1f}')
+
+    plt.legend(handles=legend_elements, loc='upper right')
+    plt.title("UMAP Projection with Dual Distance Encoding\n[Color: B1 Distance | Size: B2 Distance | Edge: Class]",
+              pad=20)
+    plt.xlabel("UMAP 1")
+    plt.ylabel("UMAP 2")
+    plt.grid(alpha=0.2)
+    plt.tight_layout()
+    # plt.show()
+    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
+

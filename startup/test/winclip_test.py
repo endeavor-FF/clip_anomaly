@@ -107,7 +107,7 @@ if __name__ == '__main__':
     vis_path = args.vis_path
     if not os.path.exists(vis_path):
         os.mkdir(vis_path)
-    vis_path = os.path.join(vis_path, class_name)
+    vis_path = os.path.join(vis_path, class_name + 'ump')
     if not os.path.exists(vis_path):
         os.mkdir(vis_path)
 
@@ -140,7 +140,6 @@ if __name__ == '__main__':
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
         stack_tensor = stack_tensor[:, 1:, :]
 
-
         stack_tensor = stack_tensor / stack_tensor.norm(dim=-1, keepdim=True)
         text = text / text.norm(dim=-1, keepdim=True)
         text = text.detach().cpu()
@@ -148,7 +147,7 @@ if __name__ == '__main__':
 
         if label[0] == 1:
             print('aaaaaa')
-            get_pca_res(stack_tensor, text, gt_a, vis_path, idx)
+            get_umap(stack_tensor, text, gt_a, vis_path, idx)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
