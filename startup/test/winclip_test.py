@@ -132,10 +132,10 @@ if __name__ == '__main__':
         stack_tensor = torch.stack(tokens)  # 4 1 1370 768
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
         stack_tensor = stack_tensor.norm(dim=-1)
-        # print(f'tokens[0]:{tokens[0].shape}')
-        #
-        # print(f'stack_tensor:{stack_tensor.shape}')
-        # print(f'text:{text.shape}')
+        print(f'tokens[0]:{tokens[0].shape}')
+
+        print(f'stack_tensor:{stack_tensor.shape}')
+        print(f'text:{text.shape}')
 
         get_pca_result(stack_tensor, text, vis_path, idx)
 
