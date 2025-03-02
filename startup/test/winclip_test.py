@@ -144,10 +144,11 @@ if __name__ == '__main__':
         text = text / text.norm(dim=-1, keepdim=True)
         text = text.detach().cpu()
         stack_tensor = stack_tensor.detach().cpu()
+        stack_tensor = stack_tensor.squeeze().reshape(37,37,768)
 
         if label[0] == 1:
             print('aaaaaa')
-            full_visualization_pipeline(stack_tensor.squeeze(), text.squeeze(), gt_a, gt_a, vis_path,
+            full_visualization_pipeline(stack_tensor, text.squeeze(), gt_a, gt_a, vis_path,
                                         idx, 'cosine', False)
 
         if isinstance(scores_map_lst, list):
