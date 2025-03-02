@@ -123,14 +123,16 @@ class Vanilla(nn.Module):
                 layers = [0, 1, 3, 5]
                 # layers = [0, 1, 2, 3]
                 anomaly_map_list = []
+                tokens = []
                 for idx, patch_feature in enumerate(patch_tokens):
                     if idx in layers:
                         patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
+                        tokens.append(patch_feature)
                         similarity, _ = self.compute_similarity(patch_feature, text_features[0])
                         similarity_map = self.get_similarity_map(similarity[:, 1:, :], self.args.image_size)
                         anomaly_map = (similarity_map[..., 1] + 1 - similarity_map[..., 0]) / 2.0
                         anomaly_map_list.append(anomaly_map)
-                return anomaly_map_list, text_probs, patch_tokens, text_features
+                return anomaly_map_list, text_probs, tokens, text_features
             else:
                 visual_features, _ = self.clip_model.encode_image(image, self.args.features_list)  # 1296 + = 2521
                 text_features = text_features.squeeze(dim=0)
