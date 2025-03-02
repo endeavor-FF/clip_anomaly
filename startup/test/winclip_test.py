@@ -147,7 +147,7 @@ if __name__ == '__main__':
 
         if label[0] == 1:
             print('aaaaaa')
-            full_visualization_pipeline(stack_tensor, text, gt_a, gt_a, vis_path,
+            full_visualization_pipeline(stack_tensor.squeeze(), text.squeeze(), gt_a, gt_a, vis_path,
                                         idx, 'cosine', False)
 
         if isinstance(scores_map_lst, list):
