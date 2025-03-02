@@ -135,6 +135,8 @@ if __name__ == '__main__':
 
         stack_tensor = stack_tensor / stack_tensor.norm(dim=-1, keepdim=True)
         text = text / text.norm(dim=-1, keepdim=True)
+        text = text.detach().cpu()
+        stack_tensor = stack_tensor.detach().cpu()
 
         get_pca_result(stack_tensor, text, vis_path, idx)
 
