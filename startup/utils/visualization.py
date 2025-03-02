@@ -442,9 +442,9 @@ def get_umap(A, B, color_vector, path, _id):
 
     # 颜色条与图例
     cbar1 = fig.colorbar(sc1, ax=ax1, pad=0.02)
-    cbar1.set_label('Normal Text Distance', rotation=270, labelpad=35, fontsize=14, loc='left')
+    cbar1.set_label('Normal Text Distance', rotation=270, labelpad=35, fontsize=14)
     cbar2 = fig.colorbar(sc2, ax=ax2, pad=0.02)
-    cbar2.set_label('Anomaly Text Distance', rotation=270, labelpad=35, fontsize=14, loc='right')
+    cbar2.set_label('Anomaly Text Distance', rotation=270, labelpad=35, fontsize=14)
 
     # 复合图例（整合形状与颜色信息）
     legend_elements = [
