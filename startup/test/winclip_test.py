@@ -103,7 +103,9 @@ if __name__ == '__main__':
     test_dataloader, test_dataset_inst = get_dataloader_from_args(phase='test', trans=preprocess,
                                                                   target_trans=target_transform, **kwargs)
     device = args.device
+    class_name = kwargs['class_name']
     vis_path = args.vis_path
+    vis_path = os.path.join(vis_path, class_name)
     if not os.path.exists(vis_path):
         os.mkdir(vis_path)
 
@@ -113,7 +115,7 @@ if __name__ == '__main__':
     logger.info(f'设置参数:\n{kwargs}\n')
     content += f'设置参数:\n{kwargs}\n'
     # logger.info(f'模型:\n{model}\n')
-    class_name = kwargs['class_name']
+
     results = defaultdict(list)
     start_time = time.time()
     img_paths, gt_paths, img_names = [], [], []
@@ -130,6 +132,9 @@ if __name__ == '__main__':
         stack_tensor = torch.stack(tokens)  # 4 1 1370 768
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
         stack_tensor = stack_tensor.norm(dim=-1)
+
+        print(f'stack_tensor:{stack_tensor.shape}')
+        print(f'text:{text.shape}')
 
         get_pca_result(stack_tensor, text, vis_path, idx)
 
