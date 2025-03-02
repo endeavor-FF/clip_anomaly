@@ -122,20 +122,20 @@ if __name__ == '__main__':
     start_time = time.time()
     img_paths, gt_paths, img_names = [], [], []
     for idx, items in enumerate(test_dataloader):
-        img, gt, label, img_name, img_type, img_path, gt_path = items
+        img, gt, label, img_name, img_type, img_path, gt_path , gt_a= items
         img_paths.extend(list(img_path))
         gt_paths.extend(list(gt_path))
         img_names.extend(list(img_name))
         img = img.to(device)
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        gt_a = gt.clone()
+        gt_a[gt_a > 0.5], gt_a[gt_a <= 0.5] = 1, 0
         # print(f'gt_a{gt_a.shape}')  # 1 1 518 518
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map, tokens, text = model(img, class_name)
 
         stack_tensor = torch.stack(tokens)  # 4  1 1370 768
-        gt_a = F.interpolate(gt_a, size=(37, 37), mode='bilinear', align_corners=False)
+        # gt_a = F.interpolate(gt_a, size=(37, 37), mode='bilinear', align_corners=False)
         gt_a = gt_a.detach().cpu()
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
         stack_tensor = stack_tensor[:, 1:, :]

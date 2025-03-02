@@ -365,87 +365,81 @@ def cosine_distance(vec, target):
 
 
 def get_umap(A, B, color_vector, path, _id):
-    # 数据预处理部分保持不变
+    # 数据预处理
     A_flat = A.reshape(-1, 768)
     B_flat = B.reshape(2, 768)
     combined = np.vstack([A_flat, B_flat])
 
-    B1_cos_dist = np.array([cosine_distance(v, B_flat[0]) for v in A_flat])
-    B2_cos_dist = np.array([cosine_distance(v, B_flat[1]) for v in A_flat])
+    # 计算余弦距离（保留原始范围不归一化）
+    B1_cos_dist = np.array([cosine_distance(v, B_flat[0]) for v in A_flat])  # Normal Text距离
+    B2_cos_dist = np.array([cosine_distance(v, B_flat[1]) for v in A_flat])  # Anomaly Text距离
 
+    # UMAP降维
     reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=50, min_dist=0.3)
     embedding = reducer.fit_transform(combined)
 
-    # 创建布尔掩码
-    is_anomaly = color_vector.flatten() == 1  # 异常样本掩码
-
-    # 归一化处理
-    dist_scaler = MinMaxScaler()
-    B1_norm = dist_scaler.fit_transform(B1_cos_dist.reshape(-1, 1)).flatten()
-    B2_norm = dist_scaler.fit_transform(B2_cos_dist.reshape(-1, 1)).flatten()
-
     # 可视化配置
-    plt.figure(figsize=(20, 15))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(36, 14), gridspec_kw={'wspace': 0.15})
 
-    # ========= 绘制异常样本（五角星） =========
-    scatter_star = plt.scatter(
-        embedding[:1369][is_anomaly, 0],
-        embedding[:1369][is_anomaly, 1],
-        c=B1_norm[is_anomaly],  # 颜色编码保持不变
-        cmap=LinearSegmentedColormap.from_list("star_cmap", ["#4B0092", "#FFD700"]),
-        s=150 + 200 * B2_norm[is_anomaly],  # 放大尺寸补偿形状差异
-        marker='*',  # 关键修改点1：五角星标记
-        edgecolors='#8B0000',  # 深红色边缘
-        linewidths=1.2,
-        alpha=0.9
+    # ========= 子图1：Normal Text距离 =========
+    sc1 = ax1.scatter(
+        embedding[:1369, 0],  # 所有A点
+        embedding[:1369, 1],
+        c=B1_cos_dist,  # <-- 关键修改：使用B1距离
+        cmap=LinearSegmentedColormap.from_list("norm_cmap", ["#006400", "#98FB98"]),
+        s=100 + 200 * B2_cos_dist,  # 尺寸保留B2距离信息
+        marker='o',
+        edgecolor='#2F4F4F',
+        alpha=0.85
     )
+    # 标注B点
+    ax1.scatter(embedding[1369:, 0], embedding[1369:, 1],
+                c=['blue', 'red'], s=600, marker='X', edgecolor='gold', zorder=3)
+    ax1.set_title("Cosine Distance to Normal Text", fontsize=20, pad=18)
 
-    # ========= 绘制正常样本（圆形） =========
-    scatter_circle = plt.scatter(
-        embedding[:1369][~is_anomaly, 0],
-        embedding[:1369][~is_anomaly, 1],
-        c=B1_norm[~is_anomaly],
-        cmap=LinearSegmentedColormap.from_list("circle_cmap", ["#006400", "#98FB98"]),
-        s=30 + 100 * B2_norm[~is_anomaly],  # 原始尺寸配置
-        marker='o',  # 圆形标记
-        edgecolors='#2F4F4F',  # 石板灰边缘
-        linewidths=0.8,
-        alpha=0.7
+    # ========= 子图2：Anomaly Text距离 =========
+    sc2 = ax2.scatter(
+        embedding[:1369, 0],  # 所有A点
+        embedding[:1369, 1],
+        c=B2_cos_dist,  # <-- 关键修改：使用B2距离
+        cmap=LinearSegmentedColormap.from_list("anom_cmap", ["#4B0092", "#FFD700"]),
+        s=100 + 200 * B1_cos_dist,  # 尺寸展示B1距离信息
+        marker='o',
+        edgecolor='#8B0000',
+        alpha=0.85
     )
+    # 标注B点（与子图1一致）
+    ax2.scatter(embedding[1369:, 0], embedding[1369:, 1],
+                c=['blue', 'red'], s=600, marker='X', edgecolor='gold', zorder=3)
+    ax2.set_title("Cosine Distance to Anomaly Text", fontsize=20, pad=18)
 
-    # ========= 标注B向量 =========
-    plt.scatter(embedding[1369:, 0], embedding[1369:, 1],
-                c=['blue', 'red'], s=450, marker='X',
-                edgecolor='gold', linewidth=3, zorder=3)
+    # ========= 公共配置 =========
+    for ax in [ax1, ax2]:
+        ax.set_xlabel("UMAP 1", fontsize=16, labelpad=12)
+        ax.set_ylabel("UMAP 2", fontsize=16, labelpad=12)
+        ax.grid(alpha=0.18)
+        ax.tick_params(axis='both', which='major', labelsize=12)
 
-    # ========= 复合图例 =========
+    # 颜色条配置
+    cbar1 = fig.colorbar(sc1, ax=ax1, pad=0.02)
+    cbar1.set_label('Distance Scale', rotation=270, labelpad=30, fontsize=14)
+    cbar2 = fig.colorbar(sc2, ax=ax2, pad=0.02)
+    cbar2.set_label('Distance Scale', rotation=270, labelpad=30, fontsize=14)
+
+    # 统一图例
     legend_elements = [
-        plt.Line2D([0], [0], marker='*', linestyle='None',
-                   markersize=18, markerfacecolor='#FFD700',
-                   markeredgecolor='#8B0000', label='Anomaly (Star)'),
-        plt.Line2D([0], [0], marker='o', linestyle='None',
-                   markersize=12, markerfacecolor='#98FB98',
-                   markeredgecolor='#2F4F4F', label='Normal (Circle)'),
-        plt.Line2D([0], [0], marker='X', linestyle='None',
-                   markersize=15, markerfacecolor='blue',
-                   markeredgecolor='gold', label='Normal Text'),
-        plt.Line2D([0], [0], marker='X', linestyle='None',
-                   markersize=15, markerfacecolor='red',
-                   markeredgecolor='gold', label='Anomaly Text')
+        plt.Line2D([0], [0], marker='X', markersize=20,
+                   markerfacecolor='blue', markeredgecolor='gold',
+                   label='Normal Text (B0)'),
+        plt.Line2D([0], [0], marker='X', markersize=20,
+                   markerfacecolor='red', markeredgecolor='gold',
+                   label='Anomaly Text (B1)')
     ]
+    fig.legend(handles=legend_elements, loc='upper center',
+               bbox_to_anchor=(0.5, 1.02), ncol=2, fontsize=14)
 
-    # ========= 颜色条与布局优化 =========
-    cbar_star = plt.colorbar(scatter_star, pad=0.015)
-    cbar_star.set_label('Distance to Normal Text', rotation=270, labelpad=25)
-    cbar_circle = plt.colorbar(scatter_circle, pad=0.015)
-    cbar_circle.set_label('Distance to Anomaly Text', rotation=270, labelpad=25)
-
-    plt.legend(handles=legend_elements, loc='upper right', framealpha=0.95)
-    plt.title("Integrated Projection with Shape Encoding\n[Shape: Class | Color: B1 Distance | Size: B2 Distance]",
-              pad=20, fontsize=16)
-    plt.xlabel("UMAP 1", labelpad=14)
-    plt.ylabel("UMAP 2", labelpad=14)
-    plt.grid(alpha=0.15)
-    plt.tight_layout()
-    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=350, bbox_inches='tight')
+    plt.suptitle("Dual Projection Analysis: Text-Vision Alignment", y=1.05,
+                 fontsize=24, weight='bold')
+    plt.savefig(path + f'/dual_visualization{_id}.png', dpi=400,
+                bbox_inches='tight')
     plt.close()

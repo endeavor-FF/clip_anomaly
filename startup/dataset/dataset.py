@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from torch.utils.data import Dataset
 from PIL import Image
+import torchvision.transforms as transforms
 
 
 class CLIPDataset(Dataset):
@@ -51,10 +52,12 @@ class CLIPDataset(Dataset):
         if label == 0:
             # gt = np.zeros([img.shape[0], img.shape[0]])
             gt = Image.fromarray(np.zeros((img.size[0], img.size[1])), mode='L')
+            gt_a = Image.fromarray(np.zeros((37, 37)), mode='L')
         else:
             # gt = cv2.imread(gt, cv2.IMREAD_GRAYSCALE)
             gt = np.array(Image.open(gt_path).convert('L')) > 0
             gt = Image.fromarray(gt.astype(np.uint8) * 255, mode='L')
+            gt_a = Image.fromarray(gt.astype(np.uint8) * 255, mode='L')
 
             # gt[gt > 0] = 255
 
@@ -64,4 +67,13 @@ class CLIPDataset(Dataset):
         img_name = f'{self.category}-{img_type}-{os.path.basename(img_path[:-4])}'
         img = self.transform(img) if self.transform else None
         gt = self.target_transform(gt) if self.transform else None
-        return img, gt, label, img_name, img_type, img_path, gt_path
+        gt_a = self.custom_target_trans(gt_a)
+        return img, gt, label, img_name, img_type, img_path, gt_path, gt_a
+
+    def custom_target_trans(self):
+
+        return transforms.Compose([
+            transforms.Resize((37, 37)),
+            transforms.CenterCrop(37),
+            transforms.ToTensor()
+        ])
