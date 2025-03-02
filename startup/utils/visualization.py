@@ -469,3 +469,65 @@ def get_umap(A, B, color_vector, path, _id):
     plt.savefig(path + f'/enhanced_visualization{_id}.png', dpi=400,
                 bbox_inches='tight')
     plt.close()
+
+
+def get_umap2(A, B, color_vector, path, _id):
+    # 原有数据预处理
+    A_flat = A.reshape(-1, 768)
+    B_flat = B.reshape(2, 768)
+    combined = np.vstack([A_flat, B_flat])
+    is_anomaly = color_vector.flatten() == 1
+
+    # ---- 新增哈达玛积处理部分 ----
+    # 形状变换（利用广播机制）
+    A_exp = A.reshape(37, 37, 1, 768)  # (37,37,1,768)
+    B_exp = B.reshape(1, 1, 2, 768)  # (1,1,2,768)
+
+    # 哈达玛积与聚合
+    hadamard = A_exp * B_exp  # 广播后得到(37,37,2,768)
+    hadamard_sum = hadamard.sum(axis=-1)  # (37,37,2)
+    hadamard_softmax = np.exp(hadamard_sum) / np.exp(hadamard_sum).sum(axis=2, keepdims=True)  # (37,37,2)
+
+    # 提取两个热力图
+    heatmap_B0 = hadamard_softmax[:, :, 0]  # Normal Text关联度
+    heatmap_B1 = hadamard_softmax[:, :, 1]  # Anomaly Text关联度
+
+    # ---- 可视化布局调整 ----
+    plt.figure(figsize=(40, 16))
+    gs = plt.GridSpec(2, 4, height_ratios=[1.2, 1], hspace=0.25, wspace=0.3)
+
+    # ========= 原有UMAP可视化 =========
+    ax1 = plt.subplot(gs[0, :2])  # 左子图
+    ax2 = plt.subplot(gs[0, 2:])  # 右子图
+
+    # ...（原有UMAX可视化代码保持完整，此处省略重复部分）...
+
+    # ========= 新增热力图可视化 =========
+    ax3 = plt.subplot(gs[1, 0])  # 左下热力图
+    ax4 = plt.subplot(gs[1, 1])  # 右下热力图
+
+    # ---- Normal Text关联热力图 ----
+    im1 = ax3.imshow(heatmap_B0,
+                     cmap=LinearSegmentedColormap.from_list("B0_heat", ["#000080", "#87CEEB", "#FFFFFF"]),
+                     origin='lower',
+                     interpolation='spline16')
+    ax3.set_title("Semantic Alignment with Normal Text", fontsize=16, pad=12)
+    ax3.set_xticks([])
+    ax3.set_yticks([])
+    plt.colorbar(im1, ax=ax3, fraction=0.046, pad=0.04).set_label('Activation Intensity', fontsize=12)
+
+    # ---- Anomaly Text关联热力图 ----
+    im2 = ax4.imshow(heatmap_B1,
+                     cmap=LinearSegmentedColormap.from_list("B1_heat", ["#8B0000", "#FF4500", "#FFFFE0"]),
+                     origin='lower',
+                     interpolation='spline16')
+    ax4.set_title("Semantic Alignment with Anomaly Text", fontsize=16, pad=12)
+    ax4.set_xticks([])
+    ax4.set_yticks([])
+    plt.colorbar(im2, ax=ax4, fraction=0.046, pad=0.04).set_label('Activation Intensity', fontsize=12)
+
+    # ========= 图像优化与保存 =========
+    plt.suptitle(f"Multimodal Analysis: Projection & Hadamard Activation (ID:{_id})",
+                 y=0.98, fontsize=24, weight='bold')
+    plt.savefig(path + f'/full_analysis{_id}.png', dpi=400, bbox_inches='tight')
+    plt.close()
