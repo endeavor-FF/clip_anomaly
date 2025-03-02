@@ -203,10 +203,8 @@ def visualize_embeddings_img(img, ori_embedding, noise_embedding, idx):
     raw_img = np.asarray(raw_img, dtype=float)
     res.append(raw_img)
 
-
     ori_embedding = torch.mean(ori_embedding[:, 1:, :], dim=-1, keepdim=False)  # (b,1369)
     noise_embedding = torch.mean(noise_embedding[:, 1:, :], dim=-1, keepdim=False)
-
 
     side = int(ori_embedding.shape[-1] ** 0.5)
     ori_embedding = ori_embedding.reshape(ori_embedding.shape[0], 1, side, side)
@@ -239,10 +237,9 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 
-
 def get_pca_result(A, B, path, _id):
     # 合并并重塑数据
-    A_reshaped = A.reshape(1370, 768)
+    A_reshaped = A.reshape(518 * 518, 768)
     B_reshaped = B.reshape(2, 768)
     combined = np.vstack([A_reshaped, B_reshaped])
     # 标准化
@@ -288,6 +285,72 @@ def get_pca_result(A, B, path, _id):
     plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
 
 
+def get_pca_res(A, B, color_vector, path, _id):
+    # ---------- 新增颜色处理 ----------
+    # 重塑颜色向量并创建颜色映射
+    color_map = color_vector.flatten()  # 形状变为(1370,)
+    print(f'color_map:{color_map.shape}')
+    colors = ['yellow' if val == 1 else 'green' for val in color_map]
+    # ---------------------------------
 
+    # 合并并重塑数据
+    A_reshaped = A.reshape(-1, 768)
+    B_reshaped = B.reshape(2, 768)
+    combined = np.vstack([A_reshaped, B_reshaped])
 
+    # 标准化和降维（保持不变）
+    scaler = StandardScaler()
+    scaled_data = scaler.fit_transform(combined)
+    pca = PCA(n_components=2)
+    pca_result = pca.fit_transform(scaled_data)
 
+    # 分割结果
+    A_points = pca_result[:518 * 518]
+    B_points = pca_result[518 * 518:]
+
+    # 创建图形
+    plt.figure(figsize=(14, 9))
+
+    # ---------- 修改A向量绘图部分 ----------
+    # 绘制A向量（根据颜色向量着色）
+    scatter = plt.scatter(A_points[:, 0], A_points[:, 1],
+                          c=colors, alpha=0.7,
+                          edgecolors='black', linewidth=0.3,
+                          label='Vector A (colored)')
+    # ------------------------------------
+
+    # 绘制B向量（保持原样式）
+    plt.scatter(B_points[:, 0], B_points[:, 1],
+                c=['blue', 'red'], s=150,
+                edgecolor='white', marker='*',
+                label=['B1', 'B2'])
+
+    # ---------- 新增图例处理 ----------
+    # 创建自定义图例
+    legend_elements = [
+        plt.Line2D([0], [0], marker='o', color='w',
+                   markerfacecolor='yellow', markersize=8,
+                   label='Anomaly Vision Patch (Yellow)'),
+        plt.Line2D([0], [0], marker='o', color='w',
+                   markerfacecolor='green', markersize=8,
+                   label='Normal Vision Patch (Green)'),
+        plt.Line2D([0], [0], marker='*', color='w',
+                   markerfacecolor='blue', markersize=12,
+                   label='Normal Text'),
+        plt.Line2D([0], [0], marker='*', color='w',
+                   markerfacecolor='red', markersize=12,
+                   label='Anomaly Text')
+    ]
+    # ---------------------------------
+
+    # 增强可视化
+    plt.title('Dimensionality Reduction with Color Coding', fontsize=16)
+    plt.xlabel('Principal Component 1', fontsize=12)
+    plt.ylabel('Principal Component 2', fontsize=12)
+    plt.grid(alpha=0.3)
+    plt.legend(handles=legend_elements, loc='best')  # 修改图例引用
+    plt.tight_layout()
+
+    # 显示图形
+    # plt.show()
+    plt.savefig(path + f'vector_visualization{_id}.png', dpi=300, bbox_inches='tight')

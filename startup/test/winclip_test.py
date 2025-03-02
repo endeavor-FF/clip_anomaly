@@ -132,13 +132,20 @@ if __name__ == '__main__':
         stack_tensor = torch.stack(tokens)  # 4  1 1370 768
 
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
+        stack_tensor = stack_tensor[, 1:, ]
 
-        stack_tensor = stack_tensor / stack_tensor.norm(dim=-1, keepdim=True)
+        stack_tensor = stack_tensor.reshape(1, 37, 37, 768)
+        stack_tensor = stack_tensor.permute(0, 3, 1, 2)
+        x_resized = F.interpolate(stack_tensor, size=(518, 518), mode='bilinear', align_corners=False)
+        x_resized = x_resized.permute(0, 2, 3, 1)
+
+        x_resized = x_resized / x_resized.norm(dim=-1, keepdim=True)
         text = text / text.norm(dim=-1, keepdim=True)
         text = text.detach().cpu()
-        stack_tensor = stack_tensor.detach().cpu()
-
-        get_pca_result(stack_tensor, text, vis_path, idx)
+        x_resized = x_resized.detach().cpu()
+        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        gt_a = gt.detach().cpu()
+        get_pca_res(x_resized, text, gt_a, vis_path, idx)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
@@ -149,7 +156,6 @@ if __name__ == '__main__':
             class_map = class_map.tolist()
             scores_map = scores_map_lst
 
-        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         results['imgs_masks'].append(gt)
         results['gt_sp'].extend(label.detach().cpu())
         results['pr_sp'].extend(class_map)  # 图片级
