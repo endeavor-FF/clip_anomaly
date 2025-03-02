@@ -63,8 +63,10 @@ def custom_collate_fn(batch):
     img_types = [item[4] for item in batch]
     img_path = [item[5] for item in batch]
     gt_path = [item[6] for item in batch]
+    gt_a = [item[7] for item in batch]
     # 将图像和标签转换为张量
     images = torch.stack(images)  # 这里假设 images 是 torch 张量
     gt = torch.stack(gt)
     label = torch.tensor(label)
-    return images, gt, label, img_names, img_types, img_path, gt_path  # 返回图像张量、标签张量和路径列表
+    gt_a = torch.stack(gt_a)
+    return images, gt, label, img_names, img_types, img_path, gt_path,gt_a  # 返回图像张量、标签张量和路径列表
