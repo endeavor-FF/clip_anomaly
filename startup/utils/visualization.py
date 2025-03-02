@@ -631,79 +631,145 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
             similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
             similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
 
-    # ==================== 可视化引擎 ====================
-    plt.figure(figsize=(55, 26))
-    gs = plt.GridSpec(3, 5, height_ratios=[1.5, 1.2, 1], width_ratios=[1, 1, 1, 1, 0.8],
-                      hspace=0.35)
+    def save_single_plot(fig_id, plot_func, **kwargs):
+        """通用保存函数"""
+        fig = plt.figure(figsize=kwargs.get('figsize', (12, 8)))
+        plot_func(fig)
+        plt.savefig(f"{path}/{_id}_{fig_id}.png",
+                    dpi=kwargs.get('dpi', 300),
+                    bbox_inches='tight',
+                    facecolor='white')
+        plt.close(fig)
 
-    # ---------- UMAP投影视图 ----------
-    ax1 = plt.subplot(gs[0, :2])
-    scatter = ax1.scatter(img_coords[:, 0], img_coords[:, 1],
-                          c=labels[:-2], cmap='tab20', s=8, alpha=0.8)
-    ax1.scatter(B0_coord[0], B0_coord[1], marker='*', s=400,
-                edgecolor='black', linewidth=1, c='lime')
-    ax1.scatter(B1_coord[0], B1_coord[1], marker='*', s=400,
-                edgecolor='black', linewidth=1, c='orange')
-    ax1.set_title(f"UMAP Projection (n_neighbors={n_neighbors})", fontsize=16)
+    def plot_umap_2d(fig):
+        ax = fig.add_subplot(111)
+        scatter = ax.scatter(img_coords[:, 0], img_coords[:, 1],
+                             c=labels[:-2], cmap='tab20', s=25, alpha=0.8)
+        # 标记文本嵌入点
+        ax.scatter(B0_coord[0], B0_coord[1], marker='*', s=300,
+                   edgecolor='black', linewidth=1, c='lime')
+        ax.scatter(B1_coord[0], B1_coord[1], marker='*', s=300,
+                   edgecolor='black', linewidth=1, c='orange')
+        ax.set_title(f"UMAP 2D Projection (n_neighbors={n_neighbors})")
+        plt.colorbar(scatter, ax=ax).set_label('Cluster Label')
 
-    # ---------- 哈达玛热力图 ----------
-    ax2 = plt.subplot(gs[0, 2])
-    im0 = ax2.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
-                     interpolation='spline16', origin='lower')
-    plt.colorbar(im0, ax=ax2).set_label('B0 Activation')
+    save_single_plot("umap_2d", plot_umap_2d, figsize=(14, 10))
 
-    ax3 = plt.subplot(gs[0, 3])
-    im1 = ax3.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
-                     interpolation='spline16', origin='lower')
-    plt.colorbar(im1, ax=ax3).set_label('B1 Activation')
+    def plot_hadamard(fig):
+        ax1 = fig.add_subplot(121)
+        im0 = ax1.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
+                         interpolation='spline16', origin='lower')
+        plt.colorbar(im0, ax=ax1).set_label('B0 Activation')
 
-    # ---------- 二值掩码视图 ----------
-    ax4 = plt.subplot(gs[0, 4])
-    overlay_cmap = ListedColormap(['#00000000', '#FF450088'])
-    ax4.imshow(mask_vector, cmap=overlay_cmap,
-               interpolation='spline16', origin='lower')
-    ax4.set_title("Anomaly Overlay", fontsize=14, pad=12)
-    ax4.grid(False)
+        ax2 = fig.add_subplot(122)
+        im1 = ax2.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
+                         interpolation='spline16', origin='lower')
+        plt.colorbar(im1, ax=ax2).set_label('B1 Activation')
+        fig.suptitle("Hadamard Product Activation Maps")
 
-    # ---------- 相似度分析视图 ----------
-    # 相似度热力图
-    ax6 = plt.subplot(gs[1, :2])
-    im_sim0 = ax6.imshow(similarity_cube[:, :, 0], cmap='coolwarm',
-                         vmin=0, vmax=1, origin='lower')
-    plt.colorbar(im_sim0, ax=ax6).set_label(f'B0 {sim_type} Similarity')
+    save_single_plot("hadamard", plot_hadamard, figsize=(20, 8))
 
-    ax7 = plt.subplot(gs[1, 2:4])
-    im_sim1 = ax7.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
-                         origin='lower')
-    plt.colorbar(im_sim1, ax=ax7)
+    # ---------- 组件3：相似度分析视图 ----------
+    def plot_similarity(fig):
+        gs = fig.add_gridspec(2, 2, width_ratios=[3, 1])
 
-    # 相似度分布直方图
-    ax8 = plt.subplot(gs[1, 4:])
-    sns.histplot(similarity_cube[:, :, 0].flatten(), ax=ax8,
-                 color='blue', kde=True, label='B0')
-    sns.histplot(similarity_cube[:, :, 1].flatten(), ax=ax8,
-                 color='red', kde=True, label='B1')
-    ax8.legend()
-    ax8.set_xlabel(f"{sim_type.capitalize()} Similarity Distribution")
+        # 热力图
+        ax1 = fig.add_subplot(gs[0, 0])
+        im = ax1.imshow(similarity_cube[:, :, 0], cmap='coolwarm',
+                        vmin=0, vmax=1, origin='lower')
+        plt.colorbar(im, ax=ax1).set_label(f'B0 {sim_type} Similarity')
 
-    # ---------- 3D投影视图（可选）----------
-    if include_3d:
-        ax9 = plt.subplot(gs[2, :3], projection='3d')
-        sc = ax9.scatter(img_coords[:, 0], img_coords[:, 1], img_coords[:, 2],
-                         c=similarity_cube.mean(axis=2).flatten(),
-                         cmap='viridis', s=15)
-        ax9.view_init(elev=25, azim=45)
-        plt.colorbar(sc, ax=ax9).set_label('Mean Similarity')
+        # 直方图
+        ax2 = fig.add_subplot(gs[1, 0])
+        sns.histplot(similarity_cube[:, :, 0].flatten(), ax=ax2,
+                     color='blue', kde=True, label='B0')
+        sns.histplot(similarity_cube[:, :, 1].flatten(), ax=ax2,
+                     color='red', kde=True, label='B1')
+        ax2.legend()
 
-    # 保存结果
-    plt.suptitle(f"Comprehensive Analysis - ID:{_id}", y=0.95, fontsize=28)
-    plt.savefig(f"{path}/full_analysis_{_id}.png", dpi=400,
-                bbox_inches='tight', facecolor='white')
-    plt.close()
+        # 掩码叠加
+        ax3 = fig.add_subplot(gs[:, 1])
+        ax3.imshow(mask_vector, cmap=ListedColormap(['gray', 'yellow']),
+                   alpha=0.5, origin='lower')
+        ax3.set_title("Anomaly Mask Overlay")
 
-    return {
-        'umap_3d': umap_3d,
-        'hadamard_softmax': hadamard_softmax,
-        'similarity_cube': similarity_cube,
-        'scaler': scaler
-    }
+    save_single_plot("similarity", plot_similarity, figsize=(18, 12))
+
+    return 0
+    # # ==================== 可视化引擎 ====================
+    # plt.figure(figsize=(55, 26))
+    # gs = plt.GridSpec(3, 5, height_ratios=[1.5, 1.2, 1], width_ratios=[1, 1, 1, 1, 0.8],
+    #                   hspace=0.35)
+    #
+    # # ---------- UMAP投影视图 ----------
+    # ax1 = plt.subplot(gs[0, :2])
+    # scatter = ax1.scatter(img_coords[:, 0], img_coords[:, 1],
+    #                       c=labels[:-2], cmap='tab20', s=8, alpha=0.8)
+    # ax1.scatter(B0_coord[0], B0_coord[1], marker='*', s=400,
+    #             edgecolor='black', linewidth=1, c='lime')
+    # ax1.scatter(B1_coord[0], B1_coord[1], marker='*', s=400,
+    #             edgecolor='black', linewidth=1, c='orange')
+    # ax1.set_title(f"UMAP Projection (n_neighbors={n_neighbors})", fontsize=16)
+    #
+    # # ---------- 哈达玛热力图 ----------
+    # ax2 = plt.subplot(gs[0, 2])
+    # im0 = ax2.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
+    #                  interpolation='spline16', origin='lower')
+    # plt.colorbar(im0, ax=ax2).set_label('B0 Activation')
+    #
+    # ax3 = plt.subplot(gs[0, 3])
+    # im1 = ax3.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
+    #                  interpolation='spline16', origin='lower')
+    # plt.colorbar(im1, ax=ax3).set_label('B1 Activation')
+    #
+    # # ---------- 二值掩码视图 ----------
+    # ax4 = plt.subplot(gs[0, 4])
+    # overlay_cmap = ListedColormap(['#00000000', '#FF450088'])
+    # ax4.imshow(mask_vector, cmap=overlay_cmap,
+    #            interpolation='spline16', origin='lower')
+    # ax4.set_title("Anomaly Overlay", fontsize=14, pad=12)
+    # ax4.grid(False)
+    #
+    #
+    # # ---------- 相似度分析视图 ----------
+    # # 相似度热力图
+    # ax6 = plt.subplot(gs[1, :2])
+    # im_sim0 = ax6.imshow(similarity_cube[:, :, 0], cmap='coolwarm',
+    #                      vmin=0, vmax=1, origin='lower')
+    # plt.colorbar(im_sim0, ax=ax6).set_label(f'B0 {sim_type} Similarity')
+    #
+    # ax7 = plt.subplot(gs[1, 2:4])
+    # im_sim1 = ax7.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
+    #                      origin='lower')
+    # plt.colorbar(im_sim1, ax=ax7)
+    #
+    # # 相似度分布直方图
+    # ax8 = plt.subplot(gs[1, 4:])
+    # sns.histplot(similarity_cube[:, :, 0].flatten(), ax=ax8,
+    #              color='blue', kde=True, label='B0')
+    # sns.histplot(similarity_cube[:, :, 1].flatten(), ax=ax8,
+    #              color='red', kde=True, label='B1')
+    # ax8.legend()
+    # ax8.set_xlabel(f"{sim_type.capitalize()} Similarity Distribution")
+    #
+    # # ---------- 3D投影视图（可选）----------
+    # if include_3d:
+    #     ax9 = plt.subplot(gs[2, :3], projection='3d')
+    #     sc = ax9.scatter(img_coords[:, 0], img_coords[:, 1], img_coords[:, 2],
+    #                      c=similarity_cube.mean(axis=2).flatten(),
+    #                      cmap='viridis', s=15)
+    #     ax9.view_init(elev=25, azim=45)
+    #     plt.colorbar(sc, ax=ax9).set_label('Mean Similarity')
+    #
+    # # 保存结果
+    # plt.suptitle(f"Comprehensive Analysis - ID:{_id}", y=0.95, fontsize=28)
+    # plt.savefig(f"{path}/full_analysis_{_id}.png", dpi=400,
+    #             bbox_inches='tight', facecolor='white')
+    # plt.close()
+    #
+    # return {
+    #     'umap_3d': umap_3d,
+    #     'hadamard_softmax': hadamard_softmax,
+    #     'similarity_cube': similarity_cube,
+    #     'scaler': scaler
+    # }
