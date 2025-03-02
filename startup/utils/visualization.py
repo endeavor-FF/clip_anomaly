@@ -13,7 +13,7 @@ import torch.nn.functional as F
 import umap
 import torch
 from sklearn.preprocessing import MinMaxScaler
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap,ListedColormap
 
 
 def norm_map(anomaly_map_raw):
@@ -493,18 +493,18 @@ def get_umap2(A, B, color_vector, path, _id):
     heatmap_B1 = hadamard_softmax[:, :, 1]  # Anomaly Text关联度
 
     # ---- 可视化布局调整 ----
-    plt.figure(figsize=(40, 16))
-    gs = plt.GridSpec(2, 4, height_ratios=[1.2, 1], hspace=0.25, wspace=0.3)
+    plt.figure(figsize=(40, 20))  # 调整总画布尺寸
+    gs = plt.GridSpec(3, 4, height_ratios=[1.2, 1, 0.8], hspace=0.35, wspace=0.25)
 
-    # ========= 原有UMAP可视化 =========
-    ax1 = plt.subplot(gs[0, :2])  # 左子图
-    ax2 = plt.subplot(gs[0, 2:])  # 右子图
+    # ========= 原有可视化部分 =========
+    ax1 = plt.subplot(gs[0, :2])  # UMAP左图
+    ax2 = plt.subplot(gs[0, 2:])  # UMAP右图
+    ax3 = plt.subplot(gs[1, 0])  # 原B0热力图
+    ax4 = plt.subplot(gs[1, 1])  # 原B1热力图
 
-    # ...（原有UMAX可视化代码保持完整，此处省略重复部分）...
-
-    # ========= 新增热力图可视化 =========
-    ax3 = plt.subplot(gs[1, 0])  # 左下热力图
-    ax4 = plt.subplot(gs[1, 1])  # 右下热力图
+    # ========= 新增二值掩码热力图 =========
+    ax5 = plt.subplot(gs[1, 2])  # 新增左侧掩码图
+    ax6 = plt.subplot(gs[1, 3])  # 新增右侧掩码图
 
     # ---- Normal Text关联热力图 ----
     im1 = ax3.imshow(heatmap_B0,
@@ -521,13 +521,31 @@ def get_umap2(A, B, color_vector, path, _id):
                      cmap=LinearSegmentedColormap.from_list("B1_heat", ["#8B0000", "#FF4500", "#FFFFE0"]),
                      origin='lower',
                      interpolation='spline16')
+
+    im_bin1 = ax5.imshow(color_vector,
+                         cmap=ListedColormap(['#4169E1', '#DC143C']),  # 蓝-红二色
+                         interpolation='nearest',
+                         origin='lower')
+    ax5.set_title("Binary Mask Visualization", fontsize=16, pad=12)
+    ax5.grid(which='both', color='black', linestyle=':', alpha=0.3)
+
+    # 方式2：叠加透明度显示（右侧）
+    im_bin2 = ax6.imshow(color_vector,
+                         cmap=ListedColormap(['#00000000', '#DC143C66']),  # 透明-半透明红
+                         interpolation='spline16',
+                         origin='lower')
+    ax6.set_title("Overlay Transparency Display", fontsize=16, pad=12)
+
+    cax = plt.axes([0.92, 0.38, 0.01, 0.18])  # 颜色条位置调整
+    plt.colorbar(im_bin1, cax=cax, ticks=[0, 1]).set_ticklabels(['Normal', 'Anomaly'])
+
     ax4.set_title("Semantic Alignment with Anomaly Text", fontsize=16, pad=12)
     ax4.set_xticks([])
     ax4.set_yticks([])
     plt.colorbar(im2, ax=ax4, fraction=0.046, pad=0.04).set_label('Activation Intensity', fontsize=12)
 
     # ========= 图像优化与保存 =========
-    plt.suptitle(f"Multimodal Analysis: Projection & Hadamard Activation (ID:{_id})",
-                 y=0.98, fontsize=24, weight='bold')
-    plt.savefig(path + f'/full_analysis{_id}.png', dpi=400, bbox_inches='tight')
+    plt.suptitle(f"Full Spectrum Analysis: Projection & Activation & Mask (ID:{_id})",
+                 y=0.95, fontsize=24, weight='bold')
+    plt.savefig(path + f'/full_analysis_with_mask{_id}.png', dpi=400, bbox_inches='tight')
     plt.close()
