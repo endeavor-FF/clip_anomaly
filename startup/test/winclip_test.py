@@ -127,6 +127,9 @@ if __name__ == '__main__':
         gt_paths.extend(list(gt_path))
         img_names.extend(list(img_name))
         img = img.to(device)
+        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+        gt_a = gt.clone()
+        print(f'gt_a{gt_a.shape}')
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map, tokens, text = model(img, class_name)
@@ -145,8 +148,7 @@ if __name__ == '__main__':
         text = text / text.norm(dim=-1, keepdim=True)
         text = text.detach().cpu()
         x_resized = x_resized.detach().cpu()
-        gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        gt_a = gt.detach().cpu()
+
         if label[0] == 1:
             print('aaaaaa')
             get_pca_res(x_resized, text, gt_a, vis_path, idx)
