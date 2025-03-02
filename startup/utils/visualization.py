@@ -12,8 +12,14 @@ import os
 import torch.nn.functional as F
 import umap
 import torch
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from mpl_toolkits.mplot3d import Axes3D
+import seaborn as sns
 from sklearn.preprocessing import MinMaxScaler
-from matplotlib.colors import LinearSegmentedColormap,ListedColormap
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap
 
 
 def norm_map(anomaly_map_raw):
@@ -549,3 +555,155 @@ def get_umap2(A, B, color_vector, path, _id):
                  y=0.95, fontsize=24, weight='bold')
     plt.savefig(path + f'/full_analysis_with_mask{_id}.png', dpi=400, bbox_inches='tight')
     plt.close()
+
+
+def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
+                                sim_type='cosine', include_3d=True,
+                                random_state=42, n_neighbors=15):
+    """
+    完整的多模态分析可视化流水线
+
+    参数说明：
+    A: 形状(37,37,768)的3D张量 - 图像块特征矩阵
+    B: 形状(2,768)的矩阵 - 文本嵌入向量(正常/异常)
+    color_vector: 形状(37,37)的矩阵 - 异常标注（0正常/1异常）
+    mask_vector: 形状(37,37)的矩阵 - 二值掩码（0正常区域/1异常区域）
+    path: 结果保存路径
+    _id: 样本唯一标识符
+    sim_type: 相似度计算方式（cosine/euclidean）
+    include_3d: 是否包含3D投影
+    random_state: UMAP随机种子
+    n_neighbors: UMAP近邻参数
+    """
+    # ==================== 数据预处理阶段 ====================
+    # 特征标准化
+    scaler = StandardScaler()
+    A_flat = A.reshape(-1, 768)
+    A_norm = scaler.fit_transform(A_flat)
+    B_norm = scaler.transform(B)
+
+    # 合并数据用于UMAP训练
+    combined = np.vstack([A_norm, B_norm])
+    labels = np.hstack([color_vector.flatten(), [2, 3]])  # 2:B0,3:B1
+
+    # ==================== 降维计算阶段 ====================
+    # UMAP参数配置
+    umap_3d = umap.UMAP(
+        n_components=3,
+        n_neighbors=n_neighbors,
+        min_dist=0.1,
+        metric='cosine',
+        random_state=random_state
+    )
+
+    # 执行降维
+    umap_results = umap_3d.fit_transform(combined)
+
+    # 分离图像和文本的坐标
+    img_coords = umap_results[:-2]
+    B0_coord = umap_results[-2]
+    B1_coord = umap_results[-1]
+
+    # ==================== 哈达玛积计算 ====================
+    # 维度扩展
+    A_exp = A.reshape(37, 37, 1, 768)
+    B_exp = B.reshape(1, 1, 2, 768)
+
+    # 计算哈达玛积并聚合
+    hadamard = A_exp * B_exp
+    hadamard_sum = hadamard.sum(axis=-1)  # (37,37,2)
+
+    # Softmax归一化
+    hadamard_softmax = np.exp(hadamard_sum) / np.exp(hadamard_sum).sum(axis=2, keepdims=True)
+
+    # ==================== 相似度计算 ====================
+    def _cosine_sim(a, b):
+        return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
+
+    def _euclidean_sim(a, b):
+        return 1 / (1 + np.linalg.norm(a - b))
+
+    sim_func = _cosine_sim if sim_type == 'cosine' else _euclidean_sim
+    similarity_cube = np.zeros((37, 37, 2))
+
+    for i in range(37):
+        for j in range(37):
+            similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
+            similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
+
+    # ==================== 可视化引擎 ====================
+    plt.figure(figsize=(55, 26))
+    gs = plt.GridSpec(3, 5, height_ratios=[1.5, 1.2, 1], width_ratios=[1, 1, 1, 1, 0.8],
+                      hspace=0.35)
+
+    # ---------- UMAP投影视图 ----------
+    ax1 = plt.subplot(gs[0, :2])
+    scatter = ax1.scatter(img_coords[:, 0], img_coords[:, 1],
+                          c=labels[:-2], cmap='tab20', s=8, alpha=0.8)
+    ax1.scatter(B0_coord[0], B0_coord[1], marker='*', s=400,
+                edgecolor='black', linewidth=1, c='lime')
+    ax1.scatter(B1_coord[0], B1_coord[1], marker='*', s=400,
+                edgecolor='black', linewidth=1, c='orange')
+    ax1.set_title(f"UMAP Projection (n_neighbors={n_neighbors})", fontsize=16)
+
+    # ---------- 哈达玛热力图 ----------
+    ax2 = plt.subplot(gs[0, 2])
+    im0 = ax2.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
+                     interpolation='spline16', origin='lower')
+    plt.colorbar(im0, ax=ax2).set_label('B0 Activation')
+
+    ax3 = plt.subplot(gs[0, 3])
+    im1 = ax3.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
+                     interpolation='spline16', origin='lower')
+    plt.colorbar(im1, ax=ax3).set_label('B1 Activation')
+
+    # ---------- 二值掩码视图 ----------
+    ax4 = plt.subplot(gs[0, 4])
+    overlay_cmap = ListedColormap(['#00000000', '#FF450088'])
+    ax4.imshow(mask_vector, cmap=overlay_cmap,
+               interpolation='spline16', origin='lower')
+    ax4.set_title("Anomaly Overlay", fontsize=14, pad=12)
+    ax4.grid(False)
+
+    # ---------- 相似度分析视图 ----------
+    # 相似度热力图
+    ax6 = plt.subplot(gs[1, :2])
+    im_sim0 = ax6.imshow(similarity_cube[:, :, 0], cmap='coolwarm',
+                         vmin=0, vmax=1, origin='lower')
+    plt.colorbar(im_sim0, ax=ax6).set_label(f'B0 {sim_type} Similarity')
+
+    ax7 = plt.subplot(gs[1, 2:4])
+    im_sim1 = ax7.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
+                         origin='lower')
+    plt.colorbar(im_sim1, ax=ax7)
+
+    # 相似度分布直方图
+    ax8 = plt.subplot(gs[1, 4:])
+    sns.histplot(similarity_cube[:, :, 0].flatten(), ax=ax8,
+                 color='blue', kde=True, label='B0')
+    sns.histplot(similarity_cube[:, :, 1].flatten(), ax=ax8,
+                 color='red', kde=True, label='B1')
+    ax8.legend()
+    ax8.set_xlabel(f"{sim_type.capitalize()} Similarity Distribution")
+
+    # ---------- 3D投影视图（可选）----------
+    if include_3d:
+        ax9 = plt.subplot(gs[2, :3], projection='3d')
+        sc = ax9.scatter(img_coords[:, 0], img_coords[:, 1], img_coords[:, 2],
+                         c=similarity_cube.mean(axis=2).flatten(),
+                         cmap='viridis', s=15)
+        ax9.view_init(elev=25, azim=45)
+        plt.colorbar(sc, ax=ax9).set_label('Mean Similarity')
+
+    # 保存结果
+    plt.suptitle(f"Comprehensive Analysis - ID:{_id}", y=0.95, fontsize=28)
+    plt.savefig(f"{path}/full_analysis_{_id}.png", dpi=400,
+                bbox_inches='tight', facecolor='white')
+    plt.close()
+
+    return {
+        'umap_3d': umap_3d,
+        'hadamard_softmax': hadamard_softmax,
+        'similarity_cube': similarity_cube,
+        'scaler': scaler
+    }

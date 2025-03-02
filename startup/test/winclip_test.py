@@ -147,7 +147,8 @@ if __name__ == '__main__':
 
         if label[0] == 1:
             print('aaaaaa')
-            get_umap2(stack_tensor, text, gt_a, vis_path, idx)
+            full_visualization_pipeline(stack_tensor, text, gt_a, gt_a, vis_path,
+                                        idx, 'cosine', False)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
