@@ -369,65 +369,91 @@ def get_umap(A, B, color_vector, path, _id):
     A_flat = A.reshape(-1, 768)
     B_flat = B.reshape(2, 768)
     combined = np.vstack([A_flat, B_flat])
+    is_anomaly = color_vector.flatten() == 1  # <-- 新增：获取异常掩码
 
-    # 计算余弦距离（保留原始范围不归一化）
-    B1_cos_dist = np.array([cosine_distance(v, B_flat[0]) for v in A_flat])  # Normal Text距离
-    B2_cos_dist = np.array([cosine_distance(v, B_flat[1]) for v in A_flat])  # Anomaly Text距离
+    # 计算余弦距离（保留原始范围）
+    B1_dist = np.array([cosine_distance(v, B_flat[0]) for v in A_flat])
+    B2_dist = np.array([cosine_distance(v, B_flat[1]) for v in A_flat])
 
     # UMAP降维
     reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=50, min_dist=0.3)
     embedding = reducer.fit_transform(combined)
 
-    # 可视化配置
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(36, 14), gridspec_kw={'wspace': 0.15})
+    # ========= 可视化配置 =========
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(38, 14), gridspec_kw={'wspace': 0.12})
 
-    # ========= 子图1：Normal Text距离 =========
+    # ----- 子图1：Normal Text距离 -----
+    # 异常样本（五角星）
+    ax1.scatter(
+        embedding[:1369][is_anomaly, 0],
+        embedding[:1369][is_anomaly, 1],
+        c=B1_dist[is_anomaly],  # 异常样本颜色编码
+        cmap=LinearSegmentedColormap.from_list("anom_cmap", ["#4B0092", "#FFD700"]),
+        s=300 + 400 * B2_dist[is_anomaly],  # 尺寸强化异常响应
+        marker='*',
+        edgecolor='#8B0000',
+        alpha=0.9
+    )
+    # 正常样本（圆形）
     sc1 = ax1.scatter(
-        embedding[:1369, 0],  # 所有A点
-        embedding[:1369, 1],
-        c=B1_cos_dist,  # <-- 关键修改：使用B1距离
+        embedding[:1369][~is_anomaly, 0],
+        embedding[:1369][~is_anomaly, 1],
+        c=B1_dist[~is_anomaly],  # 正常样本颜色编码
         cmap=LinearSegmentedColormap.from_list("norm_cmap", ["#006400", "#98FB98"]),
-        s=100 + 200 * B2_cos_dist,  # 尺寸保留B2距离信息
+        s=80 + 150 * B2_dist[~is_anomaly],
         marker='o',
         edgecolor='#2F4F4F',
-        alpha=0.85
+        alpha=0.75
     )
-    # 标注B点
-    ax1.scatter(embedding[1369:, 0], embedding[1369:, 1],
-                c=['blue', 'red'], s=600, marker='X', edgecolor='gold', zorder=3)
-    ax1.set_title("Cosine Distance to Normal Text", fontsize=20, pad=18)
 
-    # ========= 子图2：Anomaly Text距离 =========
-    sc2 = ax2.scatter(
-        embedding[:1369, 0],  # 所有A点
-        embedding[:1369, 1],
-        c=B2_cos_dist,  # <-- 关键修改：使用B2距离
+    # ----- 子图2：Anomaly Text距离 -----
+    # 异常样本（五角星）
+    ax2.scatter(
+        embedding[:1369][is_anomaly, 0],
+        embedding[:1369][is_anomaly, 1],
+        c=B2_dist[is_anomaly],  # 异常样本颜色编码
         cmap=LinearSegmentedColormap.from_list("anom_cmap", ["#4B0092", "#FFD700"]),
-        s=100 + 200 * B1_cos_dist,  # 尺寸展示B1距离信息
-        marker='o',
+        s=300 + 400 * B1_dist[is_anomaly],  # 尺寸强化异常响应
+        marker='*',
         edgecolor='#8B0000',
-        alpha=0.85
+        alpha=0.9
     )
-    # 标注B点（与子图1一致）
-    ax2.scatter(embedding[1369:, 0], embedding[1369:, 1],
-                c=['blue', 'red'], s=600, marker='X', edgecolor='gold', zorder=3)
-    ax2.set_title("Cosine Distance to Anomaly Text", fontsize=20, pad=18)
+    # 正常样本（圆形）
+    sc2 = ax2.scatter(
+        embedding[:1369][~is_anomaly, 0],
+        embedding[:1369][~is_anomaly, 1],
+        c=B2_dist[~is_anomaly],  # 正常样本颜色编码
+        cmap=LinearSegmentedColormap.from_list("norm_cmap", ["#006400", "#98FB98"]),
+        s=80 + 150 * B1_dist[~is_anomaly],
+        marker='o',
+        edgecolor='#2F4F4F',
+        alpha=0.75
+    )
 
-    # ========= 公共配置 =========
+    # ========= 公共元素配置 =========
     for ax in [ax1, ax2]:
-        ax.set_xlabel("UMAP 1", fontsize=16, labelpad=12)
-        ax.set_ylabel("UMAP 2", fontsize=16, labelpad=12)
-        ax.grid(alpha=0.18)
-        ax.tick_params(axis='both', which='major', labelsize=12)
+        # 标注B点
+        ax.scatter(embedding[1369:, 0], embedding[1369:, 1],
+                   c=['blue', 'red'], s=700, marker='X',
+                   edgecolor='gold', linewidth=2.5, zorder=3)
+        ax.set_xlabel("UMAP 1", fontsize=16)
+        ax.set_ylabel("UMAP 2", fontsize=16)
+        ax.grid(alpha=0.2)
 
-    # 颜色条配置
+    # 颜色条与图例
     cbar1 = fig.colorbar(sc1, ax=ax1, pad=0.02)
-    cbar1.set_label('Distance Scale', rotation=270, labelpad=30, fontsize=14)
+    cbar1.set_label('Normal Text Distance', rotation=270, labelpad=35, fontsize=14, loc='left')
     cbar2 = fig.colorbar(sc2, ax=ax2, pad=0.02)
-    cbar2.set_label('Distance Scale', rotation=270, labelpad=30, fontsize=14)
+    cbar2.set_label('Anomaly Text Distance', rotation=270, labelpad=35, fontsize=14, loc='right')
 
-    # 统一图例
+    # 复合图例（整合形状与颜色信息）
     legend_elements = [
+        plt.Line2D([0], [0], marker='*', markersize=25,
+                   markerfacecolor='#FFD700', markeredgecolor='#8B0000',
+                   label='Anomaly Sample (Star)'),
+        plt.Line2D([0], [0], marker='o', markersize=15,
+                   markerfacecolor='#98FB98', markeredgecolor='#2F4F4F',
+                   label='Normal Sample (Circle)'),
         plt.Line2D([0], [0], marker='X', markersize=20,
                    markerfacecolor='blue', markeredgecolor='gold',
                    label='Normal Text (B0)'),
@@ -436,10 +462,10 @@ def get_umap(A, B, color_vector, path, _id):
                    label='Anomaly Text (B1)')
     ]
     fig.legend(handles=legend_elements, loc='upper center',
-               bbox_to_anchor=(0.5, 1.02), ncol=2, fontsize=14)
+               bbox_to_anchor=(0.5, 1.02), ncol=4, fontsize=14)
 
-    plt.suptitle("Dual Projection Analysis: Text-Vision Alignment", y=1.05,
-                 fontsize=24, weight='bold')
-    plt.savefig(path + f'/dual_visualization{_id}.png', dpi=400,
+    plt.suptitle("Multidimensional Projection: Class × Distance × Text Alignment",
+                 y=1.05, fontsize=24, weight='bold')
+    plt.savefig(path + f'/enhanced_visualization{_id}.png', dpi=400,
                 bbox_inches='tight')
     plt.close()
