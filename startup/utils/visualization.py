@@ -358,14 +358,20 @@ def get_pca_res(A, B, color_vector, path, _id):
     plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
 
 
+def cosine_distance(vec, target):
+    dot_product = np.dot(vec, target)
+    norm_product = np.linalg.norm(vec) * np.linalg.norm(target)
+    return 1 - (dot_product / (norm_product + 1e-8))  # 添加极小值防止除零
+
+
 def get_umap(A, B, color_vector, path, _id):
     # 数据预处理部分保持不变
     A_flat = A.reshape(-1, 768)
     B_flat = B.reshape(2, 768)
     combined = np.vstack([A_flat, B_flat])
 
-    B1_dist = np.linalg.norm(A_flat - B_flat[0], axis=1)
-    B2_dist = np.linalg.norm(A_flat - B_flat[1], axis=1)
+    B1_cos_dist = np.array([cosine_distance(v, B_flat[0]) for v in A_flat])
+    B2_cos_dist = np.array([cosine_distance(v, B_flat[1]) for v in A_flat])
 
     reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=50, min_dist=0.3)
     embedding = reducer.fit_transform(combined)
@@ -375,8 +381,8 @@ def get_umap(A, B, color_vector, path, _id):
 
     # 归一化处理
     dist_scaler = MinMaxScaler()
-    B1_norm = dist_scaler.fit_transform(B1_dist.reshape(-1, 1)).flatten()
-    B2_norm = dist_scaler.fit_transform(B2_dist.reshape(-1, 1)).flatten()
+    B1_norm = dist_scaler.fit_transform(B1_cos_dist.reshape(-1, 1)).flatten()
+    B2_norm = dist_scaler.fit_transform(B2_cos_dist.reshape(-1, 1)).flatten()
 
     # 可视化配置
     plt.figure(figsize=(20, 15))
