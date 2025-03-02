@@ -130,7 +130,11 @@ if __name__ == '__main__':
         scores_map_lst, class_map, tokens, text = model(img, class_name)
 
         stack_tensor = torch.stack(tokens)  # 4  1370 768
+        print(f'stack_tensor:{stack_tensor.shape}')
+
         stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=True)  # 1 1370 768
+        print(f'stack_tensor:{stack_tensor.shape}')
+
         stack_tensor = stack_tensor.norm(dim=-1)
         print(f'tokens[0]:{tokens[0].shape}')
 
