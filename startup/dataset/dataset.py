@@ -67,7 +67,8 @@ class CLIPDataset(Dataset):
         img_name = f'{self.category}-{img_type}-{os.path.basename(img_path[:-4])}'
         img = self.transform(img) if self.transform else None
         gt = self.target_transform(gt) if self.transform else None
-        gt_a = self.custom_target_trans(gt_a)
+        trans_gt = self.custom_target_trans()
+        gt_a = trans_gt(gt_a)
         return img, gt, label, img_name, img_type, img_path, gt_path, gt_a
 
     def custom_target_trans(self):
