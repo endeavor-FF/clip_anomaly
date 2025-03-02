@@ -105,6 +105,8 @@ if __name__ == '__main__':
     device = args.device
     class_name = kwargs['class_name']
     vis_path = args.vis_path
+    if not os.path.exists(vis_path):
+        os.mkdir(vis_path)
     vis_path = os.path.join(vis_path, class_name)
     if not os.path.exists(vis_path):
         os.mkdir(vis_path)
