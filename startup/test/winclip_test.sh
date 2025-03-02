@@ -22,8 +22,8 @@ mvtec_classes=('carpet' 'grid' 'leather' 'tile' 'wood' 'bottle' 'cable' 'capsule
 
 scales_switch="false"
 device=cuda
-save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/visa"
-vis_path="/root/autodl-tmp/clip_anomaly/startup/test_result/winclip_visual"
+save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/mvtec"
+vis_path="/root/autodl-tmp/clip_anomaly/startup/test_result/winclip_visual_mvtec"
 experiment_name="clip_sur_three"
 # 遍历数组
 for item in "${visa_classes[@]}"; do
