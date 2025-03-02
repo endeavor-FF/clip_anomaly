@@ -129,7 +129,7 @@ if __name__ == '__main__':
         img = img.to(device)
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         gt_a = gt.clone()
-        print(f'gt_a{gt_a.shape}')  # 1 1 518 518
+        # print(f'gt_a{gt_a.shape}')  # 1 1 518 518
         if model.precision == 'fp16':
             img = img.half()
         scores_map_lst, class_map, tokens, text = model(img, class_name)
