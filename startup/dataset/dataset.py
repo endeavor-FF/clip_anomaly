@@ -57,7 +57,6 @@ class CLIPDataset(Dataset):
             # gt = cv2.imread(gt, cv2.IMREAD_GRAYSCALE)
             gt = np.array(Image.open(gt_path).convert('L')) > 0
             gt = Image.fromarray(gt.astype(np.uint8) * 255, mode='L')
-            gt_a = Image.fromarray(gt.astype(np.uint8) * 255, mode='L')
 
             # gt[gt > 0] = 255
 
@@ -68,7 +67,7 @@ class CLIPDataset(Dataset):
         img = self.transform(img) if self.transform else None
         gt = self.target_transform(gt) if self.transform else None
         trans_gt = self.custom_target_trans()
-        gt_a = trans_gt(gt_a)
+        gt_a = trans_gt(gt)
         # print(f'gt_a{gt_a.shape}')
         return img, gt, label, img_name, img_type, img_path, gt_path, gt_a
 
