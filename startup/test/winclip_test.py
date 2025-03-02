@@ -122,7 +122,6 @@ if __name__ == '__main__':
     start_time = time.time()
     img_paths, gt_paths, img_names = [], [], []
     for idx, items in enumerate(test_dataloader):
-        print(f'items:{len(items)}')
         img, gt, label, img_name, img_type, img_path, gt_path, gt_a = items
         img_paths.extend(list(img_path))
         gt_paths.extend(list(gt_path))
