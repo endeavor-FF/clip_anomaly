@@ -77,7 +77,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
 
         # pair_feat_lst, text_feature, lst = model(img)
         aug = img.clone()
-        pair_results, _, _ = model(img, aug)
+        pair_results, _, text, test_lst = model(img, aug)
+        # test_lst  b 1370 768
         # lst[0] b 1369 768  学生网络的每层特征
         # augs 为教师特征
         # text_feature = text_feature.unsqueeze(dim=1)  # b 1 2 768

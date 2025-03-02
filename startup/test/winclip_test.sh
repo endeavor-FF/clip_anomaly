@@ -23,11 +23,13 @@ visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
 scales_switch="false"
 device=cuda
 save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/visa"
+vis_path="/root/autodl-tmp/clip_anomaly/startup/test_result/winclip_visual"
 experiment_name="clip_sur_three"
 # 遍历数组
 for item in "${visa_classes[@]}"; do
     python "$SCRIPT_DIR/winclip_test.py" --data_path "$data_path" --batch_size "$batch_size" --class-name "$item" \
     --scales_switch "$scales_switch" --device "cuda" --save_path "$save_path" --vis "true" \
-    --experiment_name "$experiment_name"
+    --experiment_name "$experiment_name" \
+    --vis_path "$vis_path"
 done
 #nohup bash winclip_test.sh > output_shell.log 2>&1 &

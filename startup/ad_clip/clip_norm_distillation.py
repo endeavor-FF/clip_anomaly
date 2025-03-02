@@ -428,9 +428,7 @@ class MRKD4AD(nn.Module):
         for num in range(len(de_features)):
             result.append((de_features[num], multi_layer_fusions[-(num + 1)]))
 
-        return result, aug_lst, text_features
-
-
+        return result, aug_lst, text_features, post_patch_tokens
 
     def get_transform(self):
         return self.preprocess_train, self.preprocess_val

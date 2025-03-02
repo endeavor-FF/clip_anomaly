@@ -32,4 +32,4 @@ python "$SCRIPT_DIR/train_clip_norm_distillation.py" --train_datasets_name "$tra
 --save_freq "$save_freq" \
 --class_list "cable" \
 
-#nohup bash train_clip_norm_distillation.sh > dice_continue_aug.log 2>&1 &
+#nohup bash train_clip_norm_distillation.sh > dice_aug.log 2>&1 &

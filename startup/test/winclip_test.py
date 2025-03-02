@@ -18,6 +18,7 @@ import torch
 from scipy.ndimage import gaussian_filter
 from collections import defaultdict
 from startup.utils import *
+
 from tabulate import tabulate
 
 
@@ -78,6 +79,7 @@ def get_args():
     parser.add_argument('--batch_size', type=int, default=1)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
     parser.add_argument("--root-dir", type=str, default="./result_winclip")
+    parser.add_argument("--vis_path", type=str, default="../test_result/winclip_visual")
     parser.add_argument("--load-memory", type=str2bool, default=True)
     parser.add_argument("--cal-pro", type=str2bool, default=False)
 
@@ -101,6 +103,9 @@ if __name__ == '__main__':
     test_dataloader, test_dataset_inst = get_dataloader_from_args(phase='test', trans=preprocess,
                                                                   target_trans=target_transform, **kwargs)
     device = args.device
+    vis_path = args.vis_path
+    if not os.path.exists(vis_path):
+        os.mkdir(vis_path)
 
     model = Vanilla(args, device=device).to(device)
 
@@ -120,7 +125,13 @@ if __name__ == '__main__':
         img = img.to(device)
         if model.precision == 'fp16':
             img = img.half()
-        scores_map_lst, class_map = model(img, class_name)
+        scores_map_lst, class_map, tokens, text = model(img, class_name)
+
+        stack_tensor = torch.stack(tokens)  # 4 1 1370 768
+        stack_tensor = torch.mean(stack_tensor, dim=0, keepdim=False)  # 1 1370 768
+        stack_tensor = stack_tensor.norm(dim=-1)
+
+        get_pca_result(stack_tensor, text, vis_path, idx)
 
         if isinstance(scores_map_lst, list):
             scores_map = torch.stack(scores_map_lst)  # (4,12,518,518)
@@ -172,6 +183,7 @@ if __name__ == '__main__':
         file_path = os.path.join(save_dir, f'{class_name}_metric.txt')
         with open(file_path, 'w', encoding='utf-8') as file:
             file.write(content)
-        visualizer(img_paths, results['anomaly_maps'], img_size=518, cls_name=img_names, save_path=save_dir, cls_type=class_name,
-                       gt_paths=gt_paths)
+        visualizer(img_paths, results['anomaly_maps'], img_size=518, cls_name=img_names, save_path=save_dir,
+                   cls_type=class_name,
+                   gt_paths=gt_paths)
         logger.info("可视化完成")

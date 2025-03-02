@@ -231,3 +231,63 @@ def visualize_embeddings_img(img, ori_embedding, noise_embedding, idx):
     res.append(vis_map_noise)
     result = he_cheng(res)
     cv2.imwrite(f'./{idx}_write.png', result)
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+
+
+def get_pca_result(A, B, path, _id):
+    # 合并并重塑数据
+    A_reshaped = A.reshape(1370, 768)
+    B_reshaped = B.reshape(2, 768)
+    combined = np.vstack([A_reshaped, B_reshaped])
+    # 标准化
+    scaler = StandardScaler()
+    scaled_data = scaler.fit_transform(combined)
+    # 降维（PCA到2维）
+    pca = PCA(n_components=2)
+    pca_result = pca.fit_transform(scaled_data)
+
+    # 分割结果
+    A_points = pca_result[:1370]
+    B1_point = pca_result[1370]  # 第一个B数据点
+    B2_point = pca_result[1371]  # 第二个B数据点
+
+    # 创建图形
+    plt.figure(figsize=(12, 8))
+
+    # 绘制A向量（黑色）
+    plt.scatter(A_points[:, 0], A_points[:, 1],
+                color='black', alpha=0.6,
+                label='Vector A (1370 points)')
+
+    # 绘制B向量（蓝色和红色）
+    plt.scatter(B1_point[0], B1_point[1],
+                color='blue', s=120, edgecolor='white',
+                marker='s', label='Vector B1')
+    plt.scatter(B2_point[0], B2_point[1],
+                color='red', s=120, edgecolor='white',
+                marker='D', label='Vector B2')
+
+    # 增强可视化效果
+    plt.title('High-Dimensional Vector Visualization', fontsize=14)
+    plt.xlabel('Principal Component 1', fontsize=12)
+    plt.ylabel('Principal Component 2', fontsize=12)
+    plt.grid(alpha=0.2)
+    plt.legend()
+    plt.tight_layout()
+
+    # # 显示图形
+    # plt.show()
+    # #
+    # 保存图形到本地
+    plt.savefig(path + f'/vector_visualization{_id}.png', dpi=300, bbox_inches='tight')
+
+
+
+
+
