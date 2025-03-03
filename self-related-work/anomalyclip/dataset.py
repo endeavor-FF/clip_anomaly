@@ -3,6 +3,7 @@ import json
 import random
 from PIL import Image
 import numpy as np
+import torchvision.transforms as transforms
 import torch
 import os
 from cutpaste import CutPaste
@@ -59,6 +60,11 @@ class Dataset(data.Dataset):
         self.length = len(self.data_all)
 
         self.obj_list, self.class_name_map_class_id = generate_class_info(dataset_name)
+        self.trans_ = transforms.Compose([
+            transforms.Resize((37, 37)),
+            transforms.CenterCrop(37),
+            transforms.ToTensor()
+        ])
 
     def __len__(self):
         return self.length
@@ -68,7 +74,7 @@ class Dataset(data.Dataset):
         img_path, mask_path, cls_name, specie_name, anomaly = data['img_path'], data['mask_path'], data['cls_name'], \
             data['specie_name'], data['anomaly']
         img = Image.open(os.path.join(self.root, img_path))
-        _, aug_img, aug_mask = cutpaste(img)
+        # _, aug_img, aug_mask = cutpaste(img)
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[0], img.size[1])), mode='L')
         else:
@@ -79,14 +85,11 @@ class Dataset(data.Dataset):
                 img_mask = np.array(Image.open(os.path.join(self.root, mask_path)).convert('L')) > 0
                 img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode='L')
         # transforms
-        aug_img = self.transform(aug_img) if self.transform is not None else img
         img = self.transform(img) if self.transform is not None else img
         img_mask = self.target_transform(
             img_mask) if self.target_transform is not None and img_mask is not None else img_mask
-        aug_mask = self.target_transform(
-            aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
         img_mask = [] if img_mask is None else img_mask
-        aug_mask = [] if aug_mask is None else aug_mask
+
         return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
                 'img_path': os.path.join(self.root, img_path), "cls_id": self.class_name_map_class_id[cls_name],
-                'aug_img': aug_img, 'aug_mask': aug_mask}
+                'mask_aug': self.trans_(img_mask)}

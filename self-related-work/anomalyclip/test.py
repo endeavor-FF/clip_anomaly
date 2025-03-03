@@ -8,7 +8,7 @@ from utils import normalize
 from dataset import Dataset
 from logger import get_logger
 from tqdm import tqdm
-
+from visualization import full_visualization_pipeline
 import os
 import random
 import numpy as np
@@ -86,6 +86,7 @@ def test(args):
         cls_name = items['cls_name']
         cls_id = items['cls_id']
         gt_mask = items['img_mask']
+        mask_aug = items['mask_aug']
         gt_mask[gt_mask > 0.5], gt_mask[gt_mask <= 0.5] = 1, 0
         results[cls_name[0]]['imgs_masks'].append(gt_mask)  # px
         results[cls_name[0]]['gt_sp'].extend(items['anomaly'].detach().cpu())
@@ -97,19 +98,21 @@ def test(args):
             image_features = image_features / image_features.norm(dim=-1, keepdim=True)
 
             text_probs = image_features @ text_features.permute(0, 2, 1)
-            print(f'image_features:{image_features.shape}')
+            # print(f'image_features:{image_features.shape}')
             # image_features:torch.Size([1, 768])
-            print(f'text_features:{text_features.shape}')
+
             # text_features:torch.Size([1, 2, 768])
 
             text_probs = (text_probs / 0.07).softmax(-1)
-            print(f'text_probs:{text_probs.shape}')
+            # print(f'text_probs:{text_probs.shape}')
             # text_probs:torch.Size([1, 1, 2])
             text_probs = text_probs[:, 0, 1]
             anomaly_map_list = []
+            tokens_lst = []
             for idx, patch_feature in enumerate(patch_features):
                 if idx >= args.feature_map_layer[0]:
                     patch_feature = patch_feature / patch_feature.norm(dim=-1, keepdim=True)
+                    tokens_lst.append(patch_feature)
                     similarity, _ = AnomalyCLIP_lib.compute_similarity(patch_feature, text_features[0])
                     # similarity (B,1370,2)
                     similarity_map = AnomalyCLIP_lib.get_similarity_map(similarity[:, 1:, :], args.image_size)
@@ -119,12 +122,16 @@ def test(args):
                     anomaly_map_list.append(anomaly_map)
 
             anomaly_map = torch.stack(anomaly_map_list)
-
+            tokens_feats = torch.stack(tokens_lst)
+            tokens_feats = torch.mean(tokens_feats, dim=0, keepdim=False)
+            print(f'tokens_feats:{tokens_feats.shape}')
+            print(f'text_features:{text_features.shape}')
             anomaly_map = anomaly_map.sum(dim=0)
             results[cls_name[0]]['pr_sp'].extend(text_probs.detach().cpu())
             anomaly_map = torch.stack(
                 [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in anomaly_map.detach().cpu()], dim=0)
             results[cls_name[0]]['anomaly_maps'].append(anomaly_map)
+            # full_visualization_pipeline()
             visualizer(items['img_path'], anomaly_map.detach().cpu().numpy(), args.image_size, args.save_path, cls_name)
 
     table_ls = []
