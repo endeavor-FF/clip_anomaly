@@ -17,7 +17,6 @@ import seaborn as sns
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 
-
 def visualizer(pathes, anomaly_map, img_size, save_path, cls_name):
     for idx, path in enumerate(pathes):
         cls = path.split('/')[-2]
@@ -40,7 +39,7 @@ def apply_ad_scoremap(image, scoremap, alpha=0.5):
     return (alpha * np_image + (1 - alpha) * scoremap).astype(np.uint8)
 
 
-def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
+def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
     """
@@ -58,37 +57,13 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    # ==================== 数据预处理阶段 ====================
-    # 特征标准化
-    scaler = StandardScaler()
-    A_flat = A.reshape(-1, 768)
-    A_norm = scaler.fit_transform(A_flat)
-    B_norm = scaler.transform(B)
-
-    # 合并数据用于UMAP训练
-    combined = np.vstack([A_norm, B_norm])
-    labels = np.hstack([color_vector.flatten(), [2, 3]])  # 2:B0,3:B1
-
-    # ==================== 降维计算阶段 ====================
-    # UMAP参数配置
-    umap_3d = umap.UMAP(
-        n_components=3,
-        n_neighbors=n_neighbors,
-        min_dist=0.1,
-        metric='cosine',
-        random_state=random_state
-    )
-
-    # 执行降维
-    umap_results = umap_3d.fit_transform(combined)
-
-    # 分离图像和文本的坐标
-    img_coords = umap_results[:-2]
-    B0_coord = umap_results[-2]
-    B1_coord = umap_results[-1]
 
     # ==================== 哈达玛积计算 ====================
     # 维度扩展
+    path_name = str(path_name)
+    path_name_lst = path_name.split('/')
+    pathh = '-'.join(path_name_lst[-5:])
+    path += pathh
     A_exp = A.reshape(37, 37, 1, 768)
     B_exp = B.reshape(1, 1, 2, 768)
 
@@ -113,6 +88,7 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
         for j in range(37):
             similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
             similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
+    visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path, _id)
 
     def save_single_plot(fig_id, plot_func, **kwargs):
         """通用保存函数"""
@@ -124,53 +100,91 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
                     facecolor='white')
         plt.close(fig)
 
-    def plot_umap_2d(fig):
-        ax = fig.add_subplot(111)
-        scatter = ax.scatter(img_coords[:, 0], img_coords[:, 1],
-                             c=labels[:-2], cmap='tab20', s=25, alpha=0.8)
-        # 标记文本嵌入点
-        b0 = ax.scatter(B0_coord[0], B0_coord[1], marker='*', s=300,
-                        edgecolor='black', linewidth=1, c='lime')
-        b1 = ax.scatter(B1_coord[0], B1_coord[1], marker='*', s=300,
-                        edgecolor='black', linewidth=1, c='orange')
-        ax.set_title(f"UMAP 2D Projection (n_neighbors={n_neighbors})")
-        plt.colorbar(scatter, ax=ax).set_label('Cluster Label')
-        # 添加图例
-        ax.legend(handles=[b0, b1], loc='upper right', title="Markers")
-
-    save_single_plot("umap_2d", plot_umap_2d, figsize=(14, 10))
-
     def plot_hadamard(fig):
         ax1 = fig.add_subplot(121)
         im0 = ax1.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
                          interpolation='spline16', origin='lower')
-        plt.colorbar(im0, ax=ax1).set_label('B0 Activation')
+        plt.colorbar(im0, ax=ax1).set_label('Normal Activation')
 
         ax2 = fig.add_subplot(122)
         im1 = ax2.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
                          interpolation='spline16', origin='lower')
-        plt.colorbar(im1, ax=ax2).set_label('B1 Activation')
+        plt.colorbar(im1, ax=ax2).set_label('Anomaly Activation')
         fig.suptitle("Hadamard Product Activation Maps")
 
     save_single_plot("hadamard", plot_hadamard, figsize=(20, 8))
 
     # ---------- 组件3：相似度分析视图 ----------
     def plot_similarity(fig):
-        gs = fig.add_gridspec(1, 2, width_ratios=[3, 1])  # 调整网格布局为1行2列
+        # gs = fig.add_gridspec(1, 2, width_ratios=[1, 1])  # 调整网格布局为1行2列
 
         # 热力图
-        ax1 = fig.add_subplot(gs[0, 0])
-        im = ax1.imshow(similarity_cube[:, :, 0], cmap='coolwarm',
+        ax1 = fig.add_subplot(121)
+        im = ax1.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
                         vmin=0, vmax=1, origin='lower')
-        plt.colorbar(im, ax=ax1).set_label(f'B0 {sim_type} Similarity')
+        plt.colorbar(im, ax=ax1).set_label(f'Anomaly Text {sim_type} Similarity')
 
         # 掩码叠加
-        ax3 = fig.add_subplot(gs[0, 1])
+        ax3 = fig.add_subplot(122)
         ax3.imshow(mask_vector, cmap='coolwarm',  # 使用与热力图相同的颜色映射
                    vmin=0, vmax=1,  # 限制值范围与热力图一致
                    origin='lower')
-        ax3.set_title("Anomaly Mask Overlay")
+        ax3.set_title("Anomaly True Mask")
 
-    save_single_plot("similarity", plot_similarity, figsize=(18, 12))
+    save_single_plot("similarity", plot_similarity, figsize=(20, 8))
 
     return 0
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+import umap
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+def visualize_feature_space(A, B, color_vector, path, _id, title="Multimodal Vector Space"):
+    """
+    可视化 A 向量和 B 向量在特征空间中的分布。
+
+    参数:
+        A (np.ndarray): 形状为 (1369, 768) 的图像块特征矩阵。
+        B (np.ndarray): 形状为 (2, 768) 的文本嵌入向量矩阵。
+        color_vector (np.ndarray): 形状为 (1369,) 的异常标注矩阵（0 正常，1 异常）。
+        title (str): 图的标题，默认为 "Feature Space Visualization"。
+    """
+    # 合并 A 和 B 用于降维
+    combined = np.vstack((A, B))
+
+    # 使用 UMAP 降维到 2D
+    reducer = umap.UMAP(random_state=42)
+    embedding = reducer.fit_transform(combined)
+
+    # 分离降维后的 A 和 B
+    A_2d = embedding[:A.shape[0], :]
+    B_2d = embedding[A.shape[0]:, :]
+
+    # 设置画布大小
+    plt.figure(figsize=(12, 8))
+
+    # 绘制 A 向量的数据点
+    plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
+                c='lightgreen', s=50, alpha=0.8, label='Normal Patch Feature')
+    plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
+                c='lightcoral', s=50, alpha=0.8, label='Anomaly Patch Feature')
+
+    # 绘制 B 向量的数据点
+    plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=300,
+                c='darkgreen', edgecolor='black', linewidth=1, label='Normal Text Feature')
+    plt.scatter(B_2d[1, 0], B_2d[1, 1], marker='*', s=300,
+                c='darkred', edgecolor='black', linewidth=1, label='Anomaly Text Feature')
+
+    # 添加标题和图例
+    plt.title(title)
+    plt.legend(loc='upper right')
+    plt.xlabel("Dimension 1")
+    plt.ylabel("Dimension 2")
+    plt.savefig(f"{path}/{_id}_Feature Space Visualization.png",
+                dpi=300,
+                bbox_inches='tight',
+                facecolor='white')
+    plt.close()

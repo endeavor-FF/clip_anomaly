@@ -37,7 +37,7 @@ def test(args):
     features_list = args.features_list
     dataset_dir = args.data_path
     save_path = args.save_path
-    dataset_name = args.dataset
+    # dataset_name = args.dataset
 
     logger = get_logger(args.save_path)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -69,7 +69,7 @@ def test(args):
         metrics[obj]['image-ap'] = 0
 
     prompt_learner = AnomalyCLIP_PromptLearner(model.to("cpu"), AnomalyCLIP_parameters)
-    checkpoint = torch.load(args.checkpoint_path)
+    checkpoint = torch.load(args.checkpoint_path, map_location='cpu')
     prompt_learner.load_state_dict(checkpoint["prompt_learner"])
     prompt_learner.to(device)
     model.to(device)
@@ -79,18 +79,21 @@ def test(args):
     text_features = model.encode_text_learn(prompts, tokenized_prompts, compound_prompts_text).float()
     text_features = torch.stack(torch.chunk(text_features, dim=0, chunks=2), dim=1)
     text_features = text_features / text_features.norm(dim=-1, keepdim=True)
-
+    path = '/Users/fengfeng/Desktop/anomalyclip_ckp'
     model.to(device)
-    for idx, items in enumerate(tqdm(test_dataloader)):
+    for ii, items in enumerate(tqdm(test_dataloader)):
+        if items['anomaly'][0] == 0:
+            continue
         image = items['img'].to(device)
         cls_name = items['cls_name']
         cls_id = items['cls_id']
         gt_mask = items['img_mask']
         mask_aug = items['mask_aug']
         gt_mask[gt_mask > 0.5], gt_mask[gt_mask <= 0.5] = 1, 0
+        mask_aug[mask_aug > 0.5], mask_aug[mask_aug <= 0.5] = 1, 0
         results[cls_name[0]]['imgs_masks'].append(gt_mask)  # px
         results[cls_name[0]]['gt_sp'].extend(items['anomaly'].detach().cpu())
-
+        ii += 1
         with torch.no_grad():
             image_features, patch_features = model.encode_image(image, features_list, DPAM_layer=20)
             print(f'patch_features:{len(patch_features)},shape:{patch_features[0].shape}')
@@ -124,91 +127,99 @@ def test(args):
             anomaly_map = torch.stack(anomaly_map_list)
             tokens_feats = torch.stack(tokens_lst)
             tokens_feats = torch.mean(tokens_feats, dim=0, keepdim=False)
-            print(f'tokens_feats:{tokens_feats.shape}')
-            print(f'text_features:{text_features.shape}')
+            print(f'tokens_feats:{tokens_feats.shape}')  # [1, 1370, 768])
+            tokens_feats = tokens_feats[:, 1:, :]
+            tokens_feats = tokens_feats.reshape(1, 37, 37, 768).squeeze().detach().cpu()
+            print(f'text_features:{text_features.shape}')  # [1, 2, 768])
             anomaly_map = anomaly_map.sum(dim=0)
+            mask_aug = mask_aug.squeeze().detach().cpu()
             results[cls_name[0]]['pr_sp'].extend(text_probs.detach().cpu())
             anomaly_map = torch.stack(
                 [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in anomaly_map.detach().cpu()], dim=0)
             results[cls_name[0]]['anomaly_maps'].append(anomaly_map)
-            # full_visualization_pipeline()
+            if items['anomaly'][0] == 1:
+                full_visualization_pipeline(tokens_feats, text_features.squeeze().detach().cpu(), mask_aug, mask_aug,
+                                            path, ii, str(items['img_path'][0]))
             visualizer(items['img_path'], anomaly_map.detach().cpu().numpy(), args.image_size, args.save_path, cls_name)
 
-    table_ls = []
-    image_auroc_list = []
-    image_ap_list = []
-    pixel_auroc_list = []
-    pixel_aupro_list = []
-    for obj in obj_list:
-        table = []
-        table.append(obj)
-        results[obj]['imgs_masks'] = torch.cat(results[obj]['imgs_masks'])
-        results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu().numpy()
-        if args.metrics == 'image-level':
-            image_auroc = image_level_metrics(results, obj, "image-auroc")
-            image_ap = image_level_metrics(results, obj, "image-ap")
-            table.append(str(np.round(image_auroc * 100, decimals=1)))
-            table.append(str(np.round(image_ap * 100, decimals=1)))
-            image_auroc_list.append(image_auroc)
-            image_ap_list.append(image_ap)
-        elif args.metrics == 'pixel-level':
-            pixel_auroc = pixel_level_metrics(results, obj, "pixel-auroc")
-            pixel_aupro = pixel_level_metrics(results, obj, "pixel-aupro")
-            table.append(str(np.round(pixel_auroc * 100, decimals=1)))
-            table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-            pixel_auroc_list.append(pixel_auroc)
-            pixel_aupro_list.append(pixel_aupro)
-        elif args.metrics == 'image-pixel-level':
-            image_auroc = image_level_metrics(results, obj, "image-auroc")
-            image_ap = image_level_metrics(results, obj, "image-ap")
-            pixel_auroc = pixel_level_metrics(results, obj, "pixel-auroc")
-            pixel_aupro = pixel_level_metrics(results, obj, "pixel-aupro")
-            table.append(str(np.round(pixel_auroc * 100, decimals=1)))
-            table.append(str(np.round(pixel_aupro * 100, decimals=1)))
-            table.append(str(np.round(image_auroc * 100, decimals=1)))
-            table.append(str(np.round(image_ap * 100, decimals=1)))
-            image_auroc_list.append(image_auroc)
-            image_ap_list.append(image_ap)
-            pixel_auroc_list.append(pixel_auroc)
-            pixel_aupro_list.append(pixel_aupro)
-        table_ls.append(table)
-
-    if args.metrics == 'image-level':
-        # logger
-        table_ls.append(['mean',
-                         str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
-                         str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
-        headers = ['objects', 'image_auroc', 'image_ap']
-        # results = tabulate(table_ls, headers=['objects', 'image_auroc', 'image_ap'], tablefmt="pipe")
-    elif args.metrics == 'pixel-level':
-        # logger
-        table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
-                         str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1))
-                         ])
-        headers = ['objects', 'pixel_auroc', 'pixel_aupro']
-        # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro'], tablefmt="pipe")
-    elif args.metrics == 'image-pixel-level':
-        # logger
-        table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
-                         str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1)),
-                         str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
-                         str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
-        headers = ['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap']
-        # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'], tablefmt="pipe")
-    results = '| ' + ' | '.join(headers) + ' |\n'
-    results += '| ' + ' | '.join(['-' * len(header) for header in headers]) + ' |\n'
-    for row in table_ls:
-        results += '| ' + ' | '.join(row) + ' |\n'
-    logger.info("\n%s", results)
-    print('打印完成')
+    # table_ls = []
+    # image_auroc_list = []
+    # image_ap_list = []
+    # pixel_auroc_list = []
+    # pixel_aupro_list = []
+    # for obj in obj_list:
+    #     table = []
+    #     table.append(obj)
+    #     results[obj]['imgs_masks'] = torch.cat(results[obj]['imgs_masks'])
+    #     results[obj]['anomaly_maps'] = torch.cat(results[obj]['anomaly_maps']).detach().cpu().numpy()
+    #     if args.metrics == 'image-level':
+    #         image_auroc = image_level_metrics(results, obj, "image-auroc")
+    #         image_ap = image_level_metrics(results, obj, "image-ap")
+    #         table.append(str(np.round(image_auroc * 100, decimals=1)))
+    #         table.append(str(np.round(image_ap * 100, decimals=1)))
+    #         image_auroc_list.append(image_auroc)
+    #         image_ap_list.append(image_ap)
+    #     elif args.metrics == 'pixel-level':
+    #         pixel_auroc = pixel_level_metrics(results, obj, "pixel-auroc")
+    #         pixel_aupro = pixel_level_metrics(results, obj, "pixel-aupro")
+    #         table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+    #         table.append(str(np.round(pixel_aupro * 100, decimals=1)))
+    #         pixel_auroc_list.append(pixel_auroc)
+    #         pixel_aupro_list.append(pixel_aupro)
+    #     elif args.metrics == 'image-pixel-level':
+    #         image_auroc = image_level_metrics(results, obj, "image-auroc")
+    #         image_ap = image_level_metrics(results, obj, "image-ap")
+    #         pixel_auroc = pixel_level_metrics(results, obj, "pixel-auroc")
+    #         pixel_aupro = pixel_level_metrics(results, obj, "pixel-aupro")
+    #         table.append(str(np.round(pixel_auroc * 100, decimals=1)))
+    #         table.append(str(np.round(pixel_aupro * 100, decimals=1)))
+    #         table.append(str(np.round(image_auroc * 100, decimals=1)))
+    #         table.append(str(np.round(image_ap * 100, decimals=1)))
+    #         image_auroc_list.append(image_auroc)
+    #         image_ap_list.append(image_ap)
+    #         pixel_auroc_list.append(pixel_auroc)
+    #         pixel_aupro_list.append(pixel_aupro)
+    #     table_ls.append(table)
+    #
+    # if args.metrics == 'image-level':
+    #     # logger
+    #     table_ls.append(['mean',
+    #                      str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
+    #                      str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
+    #     headers = ['objects', 'image_auroc', 'image_ap']
+    #     # results = tabulate(table_ls, headers=['objects', 'image_auroc', 'image_ap'], tablefmt="pipe")
+    # elif args.metrics == 'pixel-level':
+    #     # logger
+    #     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
+    #                      str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1))
+    #                      ])
+    #     headers = ['objects', 'pixel_auroc', 'pixel_aupro']
+    #     # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro'], tablefmt="pipe")
+    # elif args.metrics == 'image-pixel-level':
+    #     # logger
+    #     table_ls.append(['mean', str(np.round(np.mean(pixel_auroc_list) * 100, decimals=1)),
+    #                      str(np.round(np.mean(pixel_aupro_list) * 100, decimals=1)),
+    #                      str(np.round(np.mean(image_auroc_list) * 100, decimals=1)),
+    #                      str(np.round(np.mean(image_ap_list) * 100, decimals=1))])
+    #     headers = ['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap']
+    #     # results = tabulate(table_ls, headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'], tablefmt="pipe")
+    # results = '| ' + ' | '.join(headers) + ' |\n'
+    # results += '| ' + ' | '.join(['-' * len(header) for header in headers]) + ' |\n'
+    # for row in table_ls:
+    #     results += '| ' + ' | '.join(row) + ' |\n'
+    # logger.info("\n%s", results)
+    # print('打印完成')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser("AnomalyCLIP", add_help=True)
     # paths
-    parser.add_argument("--data_path", type=str, default="./data/visa", help="path to test train_dataset")
+    parser.add_argument("--data_path", type=str, default="/Users/fengfeng/Desktop/VisA_20220922",
+                        help="path to test train_dataset")
+    parser.add_argument("--dataset", type=str, default="visa", help="path to test train_dataset")
     parser.add_argument("--save_path", type=str, default='./results/', help='path to save results')
-    parser.add_argument("--checkpoint_path", type=str, default='./checkpoint/', help='path to checkpoint')
+    parser.add_argument("--checkpoint_path", type=str, default='/Users/fengfeng/Desktop/anomalyclip_ckp/epoch_15.pth',
+                        help='path to checkpoint')
     # model
     parser.add_argument("--train_dataset", type=str, default='mvtec')
     parser.add_argument("--features_list", type=int, nargs="+", default=[6, 12, 18, 24], help="features used")

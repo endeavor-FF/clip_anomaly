@@ -146,7 +146,7 @@ def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_a
     if name in _MODELS:
         # model_path = _download(_MODELS[name], download_root or os.path.expanduser("~/.cache/clip"))
         model_path = _download(_MODELS[name],
-                               download_root or os.path.expanduser("/remote-home/iot_zhouqihang/root/.cache/clip"))
+                               download_root or os.path.expanduser("/Users/fengfeng/.cache/clip"))
     elif os.path.isfile(name):
         model_path = name
     else:

@@ -9,6 +9,10 @@ import os
 from cutpaste import CutPaste
 
 cutpaste = CutPaste(transform=False)
+'''
+['candle', 'capsules', 'cashew', 'chewinggum', 'fryum', 'macaroni1', 'macaroni2',
+                    'pcb1', 'pcb2', 'pcb3', 'pcb4', 'pipe_fryum']
+'''
 
 
 def generate_class_info(dataset_name):
@@ -17,8 +21,7 @@ def generate_class_info(dataset_name):
         obj_list = ['carpet', 'bottle', 'hazelnut', 'leather', 'cable', 'capsule', 'grid', 'pill',
                     'transistor', 'metal_nut', 'screw', 'toothbrush', 'zipper', 'tile', 'wood']
     elif dataset_name == 'visa':
-        obj_list = ['candle', 'capsules', 'cashew', 'chewinggum', 'fryum', 'macaroni1', 'macaroni2',
-                    'pcb1', 'pcb2', 'pcb3', 'pcb4', 'pipe_fryum']
+        obj_list = ['chewinggum']
     elif dataset_name == 'mpdd':
         obj_list = ['bracket_black', 'bracket_brown', 'bracket_white', 'connector', 'metal_plate', 'tubes']
     elif dataset_name == 'btad':
@@ -57,9 +60,15 @@ class Dataset(data.Dataset):
         self.cls_names = list(meta_info.keys())
         for cls_name in self.cls_names:
             self.data_all.extend(meta_info[cls_name])
-        self.length = len(self.data_all)
 
         self.obj_list, self.class_name_map_class_id = generate_class_info(dataset_name)
+        tmp = []
+        for items in self.data_all:
+            if items['cls_name'] in self.obj_list:
+                tmp.append(items)
+        self.data_all = tmp
+        self.length = len(self.data_all)
+
         self.trans_ = transforms.Compose([
             transforms.Resize((37, 37)),
             transforms.CenterCrop(37),
@@ -86,10 +95,10 @@ class Dataset(data.Dataset):
                 img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode='L')
         # transforms
         img = self.transform(img) if self.transform is not None else img
-        img_mask = self.target_transform(
+        _img_mask = self.target_transform(
             img_mask) if self.target_transform is not None and img_mask is not None else img_mask
-        img_mask = [] if img_mask is None else img_mask
+        _img_mask = [] if _img_mask is None else _img_mask
 
-        return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
+        return {'img': img, 'img_mask': _img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
                 'img_path': os.path.join(self.root, img_path), "cls_id": self.class_name_map_class_id[cls_name],
                 'mask_aug': self.trans_(img_mask)}
