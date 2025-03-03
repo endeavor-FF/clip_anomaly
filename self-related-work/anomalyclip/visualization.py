@@ -39,6 +39,9 @@ def apply_ad_scoremap(image, scoremap, alpha=0.5):
     return (alpha * np_image + (1 - alpha) * scoremap).astype(np.uint8)
 
 
+import os
+
+
 def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
@@ -64,6 +67,9 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
     path += pathh
+    path_str = path.split('.')[0]
+    if not os.path.exists(path_str):
+        os.mkdir(path_str)
     A_exp = A.reshape(37, 37, 1, 768)
     B_exp = B.reshape(1, 1, 2, 768)
 
@@ -88,13 +94,13 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
         for j in range(37):
             similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
             similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
-    visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path, _id)
+    visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path_str, _id)
 
     def save_single_plot(fig_id, plot_func, **kwargs):
         """通用保存函数"""
         fig = plt.figure(figsize=kwargs.get('figsize', (12, 8)))
         plot_func(fig)
-        plt.savefig(f"{path}/{_id}_{fig_id}.png",
+        plt.savefig(f"{path_str}/{_id}_{fig_id}.png",
                     dpi=kwargs.get('dpi', 300),
                     bbox_inches='tight',
                     facecolor='white')
