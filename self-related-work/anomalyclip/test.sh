@@ -9,7 +9,7 @@ t_n_ctx=(4)
 for i in "${!depth[@]}";do
     for j in "${!n_ctx[@]}";do
     ## train on the VisA train_dataset
-        base_dir=${depth[i]}_${n_ctx[j]}_${t_n_ctx[0]}_multiscale_visa
+        base_dir=${depth[i]}_${n_ctx[j]}_${t_n_ctx[0]}_multiscale
         save_dir=/root/autodl-tmp/work/AnomalyCLIP/checkpoints/${base_dir}/
         CUDA_VISIBLE_DEVICES=${device} python test.py --dataset mvtec \
         --data_path /root/autodl-tmp/Mvtec --save_path ./results/${base_dir}/zero_shot \
