@@ -67,7 +67,7 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
     path += pathh
-    path_str = path.split('.')[0]
+    path_str = path
     if not os.path.exists(path_str):
         os.mkdir(path_str)
     A_exp = A.reshape(37, 37, 1, 768)
