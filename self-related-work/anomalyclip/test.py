@@ -79,7 +79,9 @@ def test(args):
     text_features = model.encode_text_learn(prompts, tokenized_prompts, compound_prompts_text).float()
     text_features = torch.stack(torch.chunk(text_features, dim=0, chunks=2), dim=1)
     text_features = text_features / text_features.norm(dim=-1, keepdim=True)
-    path = '/Users/fengfeng/Desktop/anomalyclip_ckp'
+    path = './vis/'
+    if not os.path.exists(path):
+        os.mkdir(path)
     model.to(device)
     for ii, items in enumerate(tqdm(test_dataloader)):
         if items['anomaly'][0] == 0:
