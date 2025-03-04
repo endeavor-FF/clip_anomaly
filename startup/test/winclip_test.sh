@@ -9,21 +9,21 @@ echo $PYTHONPATH
 # 执行 winclip_test.py
 data_path="/root/autodl-tmp/Mvtec"
 batch_size=1
-mvtec_classes=('bottle' 'cable' 'carpet' 'grid' 'leather' 'tile' 'wood'   'capsule' 'hazelnut' 'metal_nut' 'pill' \
-               'screw' 'toothbrush' 'transistor' 'zipper')
+#mvtec_classes=('bottle' 'cable' 'carpet' 'grid' 'leather' 'tile' 'wood'   'capsule' 'hazelnut' 'metal_nut' 'pill' \
+#               'screw' 'toothbrush' 'transistor' 'zipper')
 #mvtec_classes=('metal_nut' 'pill' \
 #               'screw' 'toothbrush' 'transistor' 'zipper')
 #visa_classes=('candle' 'capsules' 'cashew' 'chewinggum'
 #                'fryum' 'macaroni1' 'macaroni2',
 #                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
-#visa_classes=('chewinggum'
-#                'fryum' 'macaroni1' 'macaroni2',
-#                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
+visa_classes=('chewinggum'
+                'fryum' 'macaroni1' 'macaroni2',
+                'pcb1' 'pcb2' 'pcb3' 'pcb4' 'pipe_fryum')
 
 scales_switch="false"
 device=cuda
-save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/mvtec"
-vis_path="/root/autodl-tmp/clip_anomaly/startup/test_result/winclip_visual_mvtec"
+save_path="/root/autodl-tmp/clip_anomaly/startup/test_result/visa"
+vis_path="/root/autodl-tmp/clip_anomaly/startup/test_result/winclip_visual_visa"
 experiment_name="clip_sur_three"
 # 遍历数组
 for item in "${mvtec_classes[@]}"; do
