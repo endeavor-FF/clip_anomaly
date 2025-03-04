@@ -7,7 +7,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 winclip_test.py
-data_path="/root/autodl-tmp/Visa"
+data_path="/root/autodl-tmp/visa"
 batch_size=1
 #mvtec_classes=('bottle' 'cable' 'carpet' 'grid' 'leather' 'tile' 'wood'   'capsule' 'hazelnut' 'metal_nut' 'pill' \
 #               'screw' 'toothbrush' 'transistor' 'zipper')
