@@ -21,7 +21,7 @@ def generate_class_info(dataset_name):
         obj_list = ['carpet', 'bottle', 'hazelnut', 'leather', 'cable', 'capsule', 'grid', 'pill',
                     'transistor', 'metal_nut', 'screw', 'toothbrush', 'zipper', 'tile', 'wood']
     elif dataset_name == 'visa':
-        obj_list = ['chewinggum']
+        obj_list = ['chewinggum', 'fryum']
     elif dataset_name == 'mpdd':
         obj_list = ['bracket_black', 'bracket_brown', 'bracket_white', 'connector', 'metal_plate', 'tubes']
     elif dataset_name == 'btad':
