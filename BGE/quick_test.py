@@ -60,7 +60,7 @@ test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 
 
 model = BGE4AS(cfg)
-print(cfg.size)
+print(cfg)
 # model = model.from_pretrained("openai/clip-vit-base-patch32")
 # processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
 processor = CLIPImageProcessor(size=518, crop_size=518)
