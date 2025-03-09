@@ -29,7 +29,7 @@ normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
 obj = 'bottle'
 MODEL_NAME = "BAAI/BGE-VL-large"  # or "BAAI/BGE-VL-large"
 cfg = CLIPConfig.from_pretrained("./config_large.json")
-
+cfg.vision_config.image_size = 518
 target_trans = transforms.Compose([
     transforms.Resize((518, 518)),
     transforms.CenterCrop(518),
@@ -60,7 +60,7 @@ test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 
 
 model = BGE4AS(cfg)
-print(model)
+print(cfg.size)
 # model = model.from_pretrained("openai/clip-vit-base-patch32")
 # processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
 processor = CLIPImageProcessor(size=518, crop_size=518)
