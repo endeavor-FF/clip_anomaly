@@ -104,6 +104,7 @@ for idx, item in enumerate(par):
             anomaly_text_lst, padding=True, return_tensors="pt"
         )
         anomaly_text_features = model.get_text_features(**anomaly_inputs_text)
+        print(f'anomaly_text_features:{anomaly_text_features.shape}')
         anomaly_text_features = torch.mean(
             anomaly_text_features, dim=0, keepdim=True
         ).unsqueeze(dim=1)
