@@ -115,7 +115,7 @@
       "0": "LABEL_0",
       "1": "LABEL_1"
     },
-    "image_size": 224,
+    "image_size": 518,
     "initializer_factor": 1.0,
     "initializer_range": 0.02,
     "intermediate_size": 4096,
