@@ -14,7 +14,7 @@ def get_scores(en_f, text_feature):
     en_f_map = en_f_map.sum(-1)  # b 1369 2 768
     # en_f_map = en_f_map.softmax(dim=-1)
     en_f_map = en_f_map.permute(0, 2, 1).reshape(b, -1, side, side)
-    a_map_en = F.interpolate(en_f_map, size=224, mode='bilinear')  # b 2 518 518
+    a_map_en = F.interpolate(en_f_map, size=518, mode='bilinear')  # b 2 518 518
     a_map_en = torch.softmax(a_map_en, dim=1)
     a_map_en = a_map_en[:, 1, :, :]  # b 518 518
     return a_map_en
@@ -46,7 +46,7 @@ def get_vision_scores(normal_vision, inference_vision):
     
     # 重塑为图像形状并上采样
     similarity = similarity.reshape(b, side, side)
-    similarity = F.interpolate(similarity.unsqueeze(1), size=224, mode='bilinear')  # [b, 1, 518, 518]
+    similarity = F.interpolate(similarity.unsqueeze(1), size=518, mode='bilinear')  # [b, 1, 518, 518]
     
     return similarity.squeeze(1)  # [b, 518, 518]
 def cal_pro_score(masks, amaps, max_step=200, expect_fpr=0.3):

@@ -9,7 +9,7 @@
 import torch
 import torchvision.transforms as transforms
 from tabulate import tabulate
-from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer
+from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer, CLIPImageProcessor
 from BGE4AS import BGE4AS
 from PIL import Image
 from dataset import MVTecDataset
@@ -61,9 +61,10 @@ test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 print(cfg)
 model = BGE4AS(cfg)
 # model = model.from_pretrained("openai/clip-vit-base-patch32")
-processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
+# processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
+processor = CLIPImageProcessor(size=518, crop_size=518)
 tokenizer = AutoTokenizer.from_pretrained("openai/clip-vit-base-patch32")
-print(processor)
+# print(processor)
 # image = Image.open("/Users/fengfeng/Downloads/IMG_7421.PNG")
 # inputs_text = tokenizer(
 #     ["a photo of a cat", "a photo of a dog"], padding=True, return_tensors="pt"
@@ -136,22 +137,29 @@ gt_cal = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt_cal], ax
 pr_mul_cal = np.array(results[obj]['anomaly_mul_maps'])
 
 pixel_mul_auroc = roc_auc_score(gt_cal.ravel(), pr_mul_cal.ravel())
+print(f'pixel_mul_auroc:{pixel_mul_auroc}')
 
 if len(gt_cal.shape) == 4:
     gt_cal = gt_cal.squeeze(1)
 if len(pr_mul_cal.shape) == 4:
     pr_mul_cal = pr_mul_cal.squeeze(1)
 mul_pro = cal_pro_score(gt_cal, pr_mul_cal)
+print(f'mul_pro:{mul_pro}')
 
 pr_vision_cal = np.array(results[obj]['anomaly_vision_maps'])
 
 pixel_vision_auroc = roc_auc_score(gt_cal.ravel(), pr_vision_cal.ravel())
+print(f'pixel_vision_auroc:{pixel_vision_auroc}')
 
 if len(gt_cal.shape) == 4:
     gt_cal = gt_cal.squeeze(1)
 if len(pr_vision_cal.shape) == 4:
     pr_vision_cal = pr_vision_cal.squeeze(1)
 vision_pro = cal_pro_score(gt_cal, pr_vision_cal)
+print(f'vision_pro:{vision_pro}')
+
+
+
 table.append(str(np.round(pixel_mul_auroc * 100, decimals=1)))
 table.append(str(np.round(mul_pro * 100, decimals=1)))
 table.append(str(np.round(pixel_vision_auroc * 100, decimals=1)))
