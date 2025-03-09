@@ -101,5 +101,5 @@ class MVTecDataset(data.Dataset):
             "img_mask": img_mask,
             "cls_name": cls_name,
             "anomaly": anomaly,
-            "img_path": img_path,  # 只返回路径，不返回PIL图像
+            "img_path": os.path.join(self.root, img_path),  # 只返回路径，不返回PIL图像
         }
