@@ -109,6 +109,7 @@ for idx, item in enumerate(par):
         image_features, normal_vision_features
     )
     gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+    print(gt.shape)
     results[cls_name[0]]['imgs_masks'].append(gt)
     results[cls_name[0]]['anomaly_mul_maps'].append(multimodal_map.detach().cpu().numpy())  # (b,518,518)
     results[cls_name[0]]['anomaly_vision_maps'].append(vision_map.detach().cpu().numpy())  # (b,518,518)
