@@ -83,6 +83,7 @@ class MVTecDataset(data.Dataset):
             data["specie_name"],
             data["anomaly"],
         )
+        img = Image.open(os.path.join(self.root, img_path))
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode="L")
         else:
