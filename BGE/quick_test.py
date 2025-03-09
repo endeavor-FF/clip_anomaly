@@ -29,6 +29,7 @@ normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
 obj = 'bottle'
 MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
 cfg = CLIPConfig.from_pretrained("./config.json")
+
 target_trans = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.CenterCrop(224),
@@ -53,7 +54,7 @@ def text_pooling(category):
 
 
 mvtec_dataset = MVTecDataset(
-    root="/root/autodl-tmp/Mvtec", product_list=[f"{obj}"]
+    root="/root/autodl-tmp/Mvtec", product_list=[f"{obj}"], target_trans=target_trans
 )
 test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 
@@ -87,7 +88,6 @@ for idx, item in enumerate(par):
     inputs_vision = processor(
         images=img, return_tensors="pt"
     )
-    gt = target_trans(gt)
 
     image_features = model.get_image_ori_features(**inputs_vision)
 

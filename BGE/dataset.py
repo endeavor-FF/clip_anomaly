@@ -40,18 +40,22 @@ template_level_prompts = [
     'a photo of the {} for anomaly detection',
     'a photo of a {} for anomaly detection'
 ]
+
+
 class MVTecDataset(data.Dataset):
     def __init__(
-        self,
-        root,
-        dataset="mvtec",
-        product_list=None,
-        train_data="test",
+            self,
+            root,
+            dataset="mvtec",
+            product_list=None,
+            train_data="test",
+            target_trans=None,
     ):
         self.root = root
         self.data_all = []
         meta_info = json.load(open(f"{self.root}/meta_{dataset}.json", "r"))
         meta_info = meta_info[train_data]
+        self.target_trans = target_trans
 
         if product_list is not None:
             keys = meta_info.keys()
@@ -89,8 +93,8 @@ class MVTecDataset(data.Dataset):
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode="L")
         else:
             img_mask = (
-                np.array(Image.open(os.path.join(self.root, mask_path)).convert("L"))
-                > 0
+                    np.array(Image.open(os.path.join(self.root, mask_path)).convert("L"))
+                    > 0
             )
             img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode="L")
 
@@ -98,7 +102,7 @@ class MVTecDataset(data.Dataset):
         img_mask = torch.from_numpy(np.array(img_mask)).float()
 
         return {
-            "img_mask": img_mask,
+            "img_mask": img_mask if self.target_trans is not None else img_mask,
             "cls_name": cls_name,
             "anomaly": anomaly,
             "img_path": os.path.join(self.root, img_path),  # 只返回路径，不返回PIL图像
