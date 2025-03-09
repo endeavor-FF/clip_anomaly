@@ -6,6 +6,7 @@
 @Date   : 2025/3/7 16:06
 @Desc   :
 """
+import torch
 from PIL import Image
 import torch.utils.data as data
 import json
@@ -93,9 +94,12 @@ class MVTecDataset(data.Dataset):
             )
             img_mask = Image.fromarray(img_mask.astype(np.uint8) * 255, mode="L")
 
+        # 将PIL图像转换为张量
+        img_mask = torch.from_numpy(np.array(img_mask)).float()
+
         return {
             "img_mask": img_mask,
             "cls_name": cls_name,
             "anomaly": anomaly,
-            "img_path": os.path.join(self.root, img_path),
+            "img_path": img_path,  # 只返回路径，不返回PIL图像
         }
