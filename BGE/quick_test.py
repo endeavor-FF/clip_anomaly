@@ -20,7 +20,7 @@ from dataset import (
 )
 from utils import get_scores,get_vision_scores
 
-normal_img_path = ""
+normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
 
 
 def text_pooling(category):
@@ -40,7 +40,7 @@ def text_pooling(category):
 
 
 mvtec_dataset = MVTecDataset(
-    root="/Users/fengfeng/Desktop/new_mvtec", product_list=["bottle"]
+    root="/root/autodl-tmp/Mvtec", product_list=["bottle"]
 )
 test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
