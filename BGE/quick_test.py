@@ -27,8 +27,8 @@ from collections import defaultdict
 
 normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
 obj = 'bottle'
-MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
-cfg = CLIPConfig.from_pretrained("./config.json")
+MODEL_NAME = "BAAI/BGE-VL-large"  # or "BAAI/BGE-VL-large"
+cfg = CLIPConfig.from_pretrained("./config_large.json")
 
 target_trans = transforms.Compose([
     transforms.Resize((224, 224)),
@@ -60,7 +60,7 @@ test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
 
 print(cfg)
 model = BGE4AS(cfg)
-model = model.from_pretrained("openai/clip-vit-base-patch32")
+# model = model.from_pretrained("openai/clip-vit-base-patch32")
 processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
 tokenizer = AutoTokenizer.from_pretrained("openai/clip-vit-base-patch32")
 # image = Image.open("/Users/fengfeng/Downloads/IMG_7421.PNG")
@@ -119,7 +119,7 @@ for idx, item in enumerate(par):
         image_features, normal_vision_features
     )
     gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-    print(gt.shape)
+    # print(gt.shape) 1 1 224 224
     results[cls_name[0]]['imgs_masks'].append(gt)
     results[cls_name[0]]['anomaly_mul_maps'].append(multimodal_map.detach().cpu().numpy())  # (b,518,518)
     results[cls_name[0]]['anomaly_vision_maps'].append(vision_map.detach().cpu().numpy())  # (b,518,518)
