@@ -7,6 +7,7 @@
 @Desc   :
 """
 import torch
+from tabulate import tabulate
 from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer
 from BGE4AS import BGE4AS
 from PIL import Image
@@ -18,11 +19,15 @@ from dataset import (
     state_level_normal_prompts,
     state_level_abnormal_prompts,
 )
-from utils import get_scores,get_vision_scores
+import numpy as np
+from utils import get_scores, get_vision_scores, cal_pro_score
+from sklearn.metrics import roc_auc_score
+from collections import defaultdict
 
 normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
-
-
+obj = 'bottle'
+MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
+cfg = CLIPConfig.from_pretrained("./config.json")
 def text_pooling(category):
     normal_phrases = []
     abnormal_phrases = []
@@ -40,11 +45,10 @@ def text_pooling(category):
 
 
 mvtec_dataset = MVTecDataset(
-    root="/root/autodl-tmp/Mvtec", product_list=["bottle"]
+    root="/root/autodl-tmp/Mvtec", product_list=[f"{obj}"]
 )
 test_dataloader = DataLoader(mvtec_dataset, batch_size=1, shuffle=True)
-MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
-cfg = CLIPConfig.from_pretrained("./config.json")
+
 print(cfg)
 model = BGE4AS(cfg)
 model = model.from_pretrained("openai/clip-vit-base-patch32")
@@ -63,9 +67,9 @@ tokenizer = AutoTokenizer.from_pretrained("openai/clip-vit-base-patch32")
 # print(image_features.shape)  # 1 50 512
 par = tqdm(test_dataloader)
 normal_img = processor(images=Image.open(normal_img_path), return_tensors="pt")
-
+results = defaultdict(lambda: defaultdict(list))
 for idx, item in enumerate(par):
-    img_mask, cls_name, anomaly, img_path = (
+    gt, cls_name, anomaly, img_path = (
         item["img_mask"],
         item["cls_name"],
         item["anomaly"],
@@ -102,8 +106,46 @@ for idx, item in enumerate(par):
         image_features[:, 1:, :], text_features.unsqueeze(dim=0)
     )
     vision_map = get_vision_scores(
-        image_features,normal_vision_features
+        image_features, normal_vision_features
     )
-    print(multimodal_map.shape)
-    print(vision_map.shape)
+    gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+    results[cls_name[0]]['imgs_masks'].append(gt)
+    results[cls_name[0]]['anomaly_mul_maps'].append(multimodal_map.detach().cpu().numpy())  # (b,518,518)
+    results[cls_name[0]]['anomaly_vision_maps'].append(vision_map.detach().cpu().numpy())  # (b,518,518)
 
+
+table = [f'{obj}']
+table_ls = []
+results[obj]['anomaly_mul_maps'] = np.concatenate(results[obj]['anomaly_mul_maps'], axis=0)  # (b 518 518)
+results[obj]['anomaly_vision_maps'] = np.concatenate(results[obj]['anomaly_vision_maps'], axis=0)  # (b 518 518)
+
+gt_cal = results[obj]['imgs_masks']
+gt_cal = np.concatenate([tensor.squeeze(dim=1).numpy() for tensor in gt_cal], axis=0)
+pr_mul_cal = np.array(results[obj]['anomaly_mul_maps'])
+
+pixel_mul_auroc = roc_auc_score(gt_cal.ravel(), pr_mul_cal.ravel())
+
+if len(gt_cal.shape) == 4:
+    gt_cal = gt_cal.squeeze(1)
+if len(pr_mul_cal.shape) == 4:
+    pr_mul_cal = pr_mul_cal.squeeze(1)
+mul_pro = cal_pro_score(gt_cal, pr_mul_cal)
+
+pr_vision_cal = np.array(results[obj]['anomaly_vision_maps'])
+
+pixel_vision_auroc = roc_auc_score(gt_cal.ravel(), pr_vision_cal.ravel())
+
+if len(gt_cal.shape) == 4:
+    gt_cal = gt_cal.squeeze(1)
+if len(pr_vision_cal.shape) == 4:
+    pr_vision_cal = pr_vision_cal.squeeze(1)
+vision_pro = cal_pro_score(gt_cal, pr_vision_cal)
+table.append(str(np.round(pixel_mul_auroc * 100, decimals=1)))
+table.append(str(np.round(mul_pro * 100, decimals=1)))
+table.append(str(np.round(pixel_vision_auroc * 100, decimals=1)))
+table.append(str(np.round(vision_pro * 100, decimals=1)))
+table_ls.append(table)
+result = tabulate(table_ls,
+                  headers=['objects', 'pixel_mul_auroc', 'pixel_mul_aupro','pixel_vision_auroc', 'pixel_vision_aupro'],
+                  tablefmt="pipe")
+print(result)
