@@ -31,8 +31,8 @@ MODEL_NAME = "BAAI/BGE-VL-large"  # or "BAAI/BGE-VL-large"
 cfg = CLIPConfig.from_pretrained("./config_large.json")
 
 target_trans = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.CenterCrop(224),
+    transforms.Resize((518, 518)),
+    transforms.CenterCrop(518),
     transforms.ToTensor()
 ])
 
@@ -63,6 +63,7 @@ model = BGE4AS(cfg)
 # model = model.from_pretrained("openai/clip-vit-base-patch32")
 processor = AutoProcessor.from_pretrained("openai/clip-vit-base-patch32")
 tokenizer = AutoTokenizer.from_pretrained("openai/clip-vit-base-patch32")
+print(processor)
 # image = Image.open("/Users/fengfeng/Downloads/IMG_7421.PNG")
 # inputs_text = tokenizer(
 #     ["a photo of a cat", "a photo of a dog"], padding=True, return_tensors="pt"
