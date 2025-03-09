@@ -7,6 +7,7 @@
 @Desc   :
 """
 import torch
+import torchvision.transforms as transforms
 from tabulate import tabulate
 from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer
 from BGE4AS import BGE4AS
@@ -28,6 +29,12 @@ normal_img_path = "/root/autodl-tmp/Mvtec/bottle/train/good/000.png"
 obj = 'bottle'
 MODEL_NAME = "BAAI/BGE-VL-base"  # or "BAAI/BGE-VL-large"
 cfg = CLIPConfig.from_pretrained("./config.json")
+target_trans = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.CenterCrop(224),
+        transforms.ToTensor()
+    ])
+
 def text_pooling(category):
     normal_phrases = []
     abnormal_phrases = []
@@ -75,8 +82,12 @@ for idx, item in enumerate(par):
         item["anomaly"],
         item["img_path"],
     )
+    img = Image.open(item["img_path"][0])
     inputs_vision = processor(
-        images=Image.open(item["img_path"][0]), return_tensors="pt"
+        images=img, return_tensors="pt"
+    )
+    gt = processor(
+        images=gt, return_tensors="pt"
     )
 
     image_features = model.get_image_ori_features(**inputs_vision)
@@ -114,7 +125,6 @@ for idx, item in enumerate(par):
     results[cls_name[0]]['anomaly_mul_maps'].append(multimodal_map.detach().cpu().numpy())  # (b,518,518)
     results[cls_name[0]]['anomaly_vision_maps'].append(vision_map.detach().cpu().numpy())  # (b,518,518)
 
-
 table = [f'{obj}']
 table_ls = []
 results[obj]['anomaly_mul_maps'] = np.concatenate(results[obj]['anomaly_mul_maps'], axis=0)  # (b 518 518)
@@ -147,6 +157,6 @@ table.append(str(np.round(pixel_vision_auroc * 100, decimals=1)))
 table.append(str(np.round(vision_pro * 100, decimals=1)))
 table_ls.append(table)
 result = tabulate(table_ls,
-                  headers=['objects', 'pixel_mul_auroc', 'pixel_mul_aupro','pixel_vision_auroc', 'pixel_vision_aupro'],
+                  headers=['objects', 'pixel_mul_auroc', 'pixel_mul_aupro', 'pixel_vision_auroc', 'pixel_vision_aupro'],
                   tablefmt="pipe")
 print(result)
