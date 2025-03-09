@@ -83,30 +83,6 @@ class MVTecDataset(data.Dataset):
             data["specie_name"],
             data["anomaly"],
         )
-        
-        # 添加loaddata函数来加载图像
-        def loaddata(self, img_path):
-            """加载并预处理图像数据
-            
-            Args:
-                img_path (str): 图像路径
-                
-            Returns:
-                PIL.Image: 加载的图像
-            """
-            try:
-                img = Image.open(os.path.join(self.root, img_path)).convert('RGB')
-                return img
-            except Exception as e:
-                print(f"加载图像失败 {img_path}: {str(e)}")
-                return None
-                
-        # 在__getitem__中使用loaddata
-        img = self.loaddata(img_path)
-        
-        if img is None:
-            raise ValueError(f"无法加载图像: {img_path}")
-            
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode="L")
         else:
