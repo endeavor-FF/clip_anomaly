@@ -14,7 +14,7 @@ from torchvision.transforms import InterpolationMode
 BICUBIC = InterpolationMode.BICUBIC
 from PIL import Image
 
-path = ''
+path = '/root/autodl-tmp/Visa/candle/Data/Images/Normal/0562.JPG'
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model, preprocess = CS_CLIP.load("CS-RN50", device=device)
 model.eval()
