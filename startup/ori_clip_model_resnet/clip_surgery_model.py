@@ -67,12 +67,13 @@ class Attention(nn.Module):
         self.proj = nn.Linear(out_dim, dim)
         self.proj_drop = nn.Dropout(proj_drop)
         self.settings = settings
-        print(f'self.proj:{out_dim}---{dim}')
+        print(f'self.proj:{out_dim}---{dim}')  # self.proj:1024---2048
 
     def forward(self, x):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
+        print(f"q:{q.shape},k:{k.shape},v:{v.shape}")
 
         # original self-attention for the original path
         attn_ori = (q @ k.transpose(-2, -1)) * self.scale
