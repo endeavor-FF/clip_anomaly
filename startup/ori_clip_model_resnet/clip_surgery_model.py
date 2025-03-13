@@ -100,8 +100,11 @@ class Attention(nn.Module):
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
         x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # clip_surgery
         # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
-        print(f"xxxxxxx:{x.shape}")
+        print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
         x = self.proj_drop(self.proj(x))
+        print(f'self.proj.in_features:{self.proj.in_features}')
+        print(f'self.proj.out_features:{self.proj.out_features}')
+
         x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
 
