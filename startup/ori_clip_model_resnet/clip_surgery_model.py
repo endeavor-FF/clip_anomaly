@@ -56,7 +56,8 @@ class Bottleneck(nn.Module):
 
 # implement attention module for v-v self-attention
 class Attention(nn.Module):
-    def __init__(self, out_dim, dim, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0., settings=''):
+    def __init__(self, out_dim, dim, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0.,
+                 settings=''):
         super().__init__()
         self.num_heads = num_heads
         head_dim = dim // num_heads
@@ -89,15 +90,15 @@ class Attention(nn.Module):
             scale = self.scale * 8
         else:
             scale = self.scale
-        
+
         # self-attention, higher temperate for resnets performs better
         attn = (q @ k.transpose(-2, -1)) * scale
         attn = (attn).softmax(dim=-1)
         attn = self.attn_drop(attn)
 
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
-        x = (attn @ v).transpose(1, 2).reshape(B, N, C) # clip_surgery
-        #x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
+        x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # clip_surgery
+        # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
         x = self.proj_drop(self.proj(x))
         x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
@@ -118,12 +119,12 @@ class AttentionPool2d(nn.Module):
         self.num_heads = num_heads
         self.output_dim = output_dim
 
-
     def forward(self, x):
         # reform transformer layer after init and load weights, using v only
         if self.attn == None:
             self.attn = Attention(self.output_dim, self.embed_dim, self.num_heads, True)
-            self.attn.qkv.weight = torch.nn.Parameter(torch.cat([self.v_proj.weight, self.v_proj.weight, self.v_proj.weight], 0))
+            self.attn.qkv.weight = torch.nn.Parameter(
+                torch.cat([self.v_proj.weight, self.v_proj.weight, self.v_proj.weight], 0))
             self.attn.qkv.bias = torch.nn.Parameter(torch.cat([self.v_proj.bias, self.v_proj.bias, self.v_proj.bias]))
             self.attn.proj.weight = self.c_proj.weight
             self.attn.proj.bias = self.c_proj.bias
@@ -196,18 +197,26 @@ class ModifiedResNet(nn.Module):
     def forward(self, x):
         def stem(x):
             x = self.relu1(self.bn1(self.conv1(x)))
+            print()
             x = self.relu2(self.bn2(self.conv2(x)))
             x = self.relu3(self.bn3(self.conv3(x)))
             x = self.avgpool(x)
             return x
 
         x = x.type(self.conv1.weight.dtype)
+        print(f'0.x:{x.shape}')
         x = stem(x)
+        print(f'1.x:{x.shape}')
         x = self.layer1(x)
+        print(f'2.x:{x.shape}')
         x = self.layer2(x)
+        print(f'3.x:{x.shape}')
         x = self.layer3(x)
+        print(f'4.x:{x.shape}')
         x = self.layer4(x)
+        print(f'5.x:{x.shape}')
         x = self.attnpool(x)
+        print(f'6.x:{x.shape}')
 
         # shape BNC
         return x
@@ -260,7 +269,7 @@ class ResidualAttentionBlock(nn.Module):
                 x_res, x_ori_res = x_res
                 x_ori += x_ori_res
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x += x_res # skip ffn for the new path
+                x += x_res  # skip ffn for the new path
                 return [x, x_ori]
 
             # start of dual path
@@ -316,9 +325,9 @@ class VisionTransformer(nn.Module):
 
         # reform the architecture during first inference
         if self.attn == None:
-            
+
             # apply architecture surgery on the last 6 blocks
-            for i in range(1, 7): # surgery 7, maskclip 2
+            for i in range(1, 7):  # surgery 7, maskclip 2
                 self.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
                 self.attn.qkv.weight.data = self.transformer.resblocks[-i].attn.in_proj_weight.clone()
                 self.attn.qkv.bias.data = self.transformer.resblocks[-i].attn.in_proj_bias.clone()
@@ -329,7 +338,9 @@ class VisionTransformer(nn.Module):
         x = self.conv1(x)  # shape = [*, width, grid, grid]
         x = x.reshape(x.shape[0], x.shape[1], -1)  # shape = [*, width, grid ** 2]
         x = x.permute(0, 2, 1)  # shape = [*, grid ** 2, width]
-        x = torch.cat([self.class_embedding.to(x.dtype) + torch.zeros(x.shape[0], 1, x.shape[-1], dtype=x.dtype, device=x.device), x], dim=1)  # shape = [*, grid ** 2 + 1, width]
+        x = torch.cat(
+            [self.class_embedding.to(x.dtype) + torch.zeros(x.shape[0], 1, x.shape[-1], dtype=x.dtype, device=x.device),
+             x], dim=1)  # shape = [*, grid ** 2 + 1, width]
         side = int((self.positional_embedding.shape[0] - 1) ** 0.5)
         new_side = int((x.shape[1] - 1) ** 0.5)
 
@@ -346,7 +357,7 @@ class VisionTransformer(nn.Module):
 
         x = x.permute(1, 0, 2)  # NLD -> LND
         x, x_ori = self.transformer(x)
-        x[0, :, :] = x_ori[0, :, :] # clip_surgery
+        x[0, :, :] = x_ori[0, :, :]  # clip_surgery
         x = x.permute(1, 0, 2)  # LND -> NLD
 
         x = self.ln_post(x)

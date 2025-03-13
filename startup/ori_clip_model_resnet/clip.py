@@ -147,6 +147,8 @@ def load(name: str, device: Union[str, torch.device] = "cuda" if torch.cuda.is_a
             state_dict = torch.load(opened_file, map_location="cpu")
 
     if not jit:
+        print(f'state_dict:{state_dict}')
+        print(f'model.state_dict():{model.state_dict()}')
         model = build_model(name, state_dict or model.state_dict()).to(device)
         if str(device) == "cpu":
             model.float()

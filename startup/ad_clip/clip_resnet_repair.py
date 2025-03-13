@@ -8,8 +8,20 @@
 """
 import torch
 import startup.ori_clip_model_resnet as CS_CLIP
+from torchvision.transforms import Compose, Resize, ToTensor, Normalize
+from torchvision.transforms import InterpolationMode
 
+BICUBIC = InterpolationMode.BICUBIC
+from PIL import Image
+
+path = ''
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model, preprocess = CS_CLIP.load("CS-RN50", device=device)
 model.eval()
-print(model)
+preprocess = Compose([Resize((224, 224), interpolation=BICUBIC), ToTensor(),
+                      Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711))])
+pil_img = Image.open(path)
+image = preprocess(pil_img).unsqueeze(0).to(device)
+image_features = model.encode_image(image)
+
+print(f'image_features:{image_features.shape}')
