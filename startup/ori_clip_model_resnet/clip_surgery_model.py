@@ -102,9 +102,12 @@ class Attention(nn.Module):
         # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
         print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
         x = self.proj_drop(self.proj(x))
-        print(f'self.proj.in_features:{self.proj.in_features}')
-        print(f'self.proj.out_features:{self.proj.out_features}')
-
+        # print(f'self.proj.in_features:{self.proj.in_features}')
+        # print(f'self.proj.out_features:{self.proj.out_features}')
+        '''
+        self.proj.in_features:1024
+        self.proj.out_features:2048
+        '''
         x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
 
@@ -117,6 +120,7 @@ class AttentionPool2d(nn.Module):
         self.q_proj = nn.Linear(embed_dim, embed_dim)
         self.v_proj = nn.Linear(embed_dim, embed_dim)
         self.c_proj = nn.Linear(embed_dim, output_dim or embed_dim)
+
         self.num_heads = num_heads
 
         self.attn = None
@@ -132,6 +136,8 @@ class AttentionPool2d(nn.Module):
                 torch.cat([self.v_proj.weight, self.v_proj.weight, self.v_proj.weight], 0))
             self.attn.qkv.bias = torch.nn.Parameter(torch.cat([self.v_proj.bias, self.v_proj.bias, self.v_proj.bias]))
             self.attn.proj.weight = self.c_proj.weight
+            print(f"self.c_proj.in_features:{self.c_proj.in_features}")
+            print(f"self.c_proj.out_features:{self.c_proj.out_features}")
             self.attn.proj.bias = self.c_proj.bias
 
         x = x.reshape(x.shape[0], x.shape[1], x.shape[2] * x.shape[3]).permute(2, 0, 1)  # NCHW -> (HW)NC 49 1 2048
@@ -188,7 +194,7 @@ class ModifiedResNet(nn.Module):
         self.layer3 = self._make_layer(width * 4, layers[2], stride=2)
         self.layer4 = self._make_layer(width * 8, layers[3], stride=2)
 
-        embed_dim = width * 32  # the ResNet feature dimension 64 * 32 = 2048
+        embed_dim = width * 32  # the ResNet feature dimension 64 * 32 = 2048  input_resolution == 224
         self.attnpool = AttentionPool2d(input_resolution // 32, embed_dim, heads, output_dim)
 
     def _make_layer(self, planes, blocks, stride=1):
