@@ -464,7 +464,7 @@ class MRKD4AD(nn.Module):
 
 #
 if __name__ == '__main__':
-    model = CLIPDistill4AD(1)
+    model = MRKD4AD(1)
     print(model)
     x = torch.randn(6, 3, 518, 518)
     result = model(x, x)

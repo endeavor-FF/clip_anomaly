@@ -9,7 +9,7 @@
 import torch
 import torchvision.transforms as transforms
 from tabulate import tabulate
-from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer, CLIPImageProcessor
+from transformers import AutoModel, CLIPConfig, AutoProcessor, AutoTokenizer, CLIPImageProcessor,LlavaNextProcessor
 from BGE4AS import BGE4AS
 from PIL import Image
 from dataset import MVTecDataset
