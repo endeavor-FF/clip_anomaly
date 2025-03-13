@@ -63,7 +63,7 @@ class Attention(nn.Module):
         head_dim = dim // num_heads
         self.scale = qk_scale or head_dim ** -0.5
 
-        self.qkv = nn.Linear(dim, dim * 3, bias=qkv_bias)
+        self.qkv = nn.Linear(dim, dim * 3, bias=qkv_bias)  # 2048 * 3
         self.attn_drop = nn.Dropout(attn_drop)
         self.proj = nn.Linear(out_dim, dim)
         self.proj_drop = nn.Dropout(proj_drop)
@@ -129,7 +129,7 @@ class AttentionPool2d(nn.Module):
             self.attn.proj.weight = self.c_proj.weight
             self.attn.proj.bias = self.c_proj.bias
 
-        x = x.reshape(x.shape[0], x.shape[1], x.shape[2] * x.shape[3]).permute(2, 0, 1)  # NCHW -> (HW)NC
+        x = x.reshape(x.shape[0], x.shape[1], x.shape[2] * x.shape[3]).permute(2, 0, 1)  # NCHW -> (HW)NC 49 1 2048
         x = torch.cat([x.mean(dim=0, keepdim=True), x], dim=0)  # (HW+1)NC
 
         side = int((self.positional_embedding.shape[0] - 1) ** 0.5)
@@ -143,6 +143,7 @@ class AttentionPool2d(nn.Module):
             self.positional_embedding.data = torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)
 
         x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
+        print(f'____x:{x.shape}')
         x, x_ori = self.attn(x.transpose(0, 1))
 
         # cls token from the original path, and img tokens from the new path
@@ -182,7 +183,7 @@ class ModifiedResNet(nn.Module):
         self.layer3 = self._make_layer(width * 4, layers[2], stride=2)
         self.layer4 = self._make_layer(width * 8, layers[3], stride=2)
 
-        embed_dim = width * 32  # the ResNet feature dimension
+        embed_dim = width * 32  # the ResNet feature dimension 64 * 32 = 2048
         self.attnpool = AttentionPool2d(input_resolution // 32, embed_dim, heads, output_dim)
 
     def _make_layer(self, planes, blocks, stride=1):
@@ -203,19 +204,19 @@ class ModifiedResNet(nn.Module):
             return x
 
         x = x.type(self.conv1.weight.dtype)
-        print(f'0.x:{x.shape}')
+        print(f'0.x:{x.shape}')  # torch.Size([1, 3, 224, 224])
         x = stem(x)
-        print(f'1.x:{x.shape}')
+        print(f'1.x:{x.shape}')  # torch.Size([1, 64, 56, 56])
         x = self.layer1(x)
-        print(f'2.x:{x.shape}')
+        print(f'2.x:{x.shape}')  # torch.Size([1, 256, 56, 56])
         x = self.layer2(x)
-        print(f'3.x:{x.shape}')
+        print(f'3.x:{x.shape}')  # torch.Size([1, 512, 28, 28])
         x = self.layer3(x)
-        print(f'4.x:{x.shape}')
+        print(f'4.x:{x.shape}')  # torch.Size([1, 1024, 14, 14])
         x = self.layer4(x)
-        print(f'5.x:{x.shape}')
+        print(f'5.x:{x.shape}')  # x:torch.Size([1, 2048, 7, 7])
         x = self.attnpool(x)
-        print(f'6.x:{x.shape}')
+        print(f'6.x:{x.shape}')  # torch.Size([1, 50, 1024])
 
         # shape BNC
         return x
