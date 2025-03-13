@@ -62,12 +62,12 @@ class Attention(nn.Module):
         self.num_heads = num_heads
         head_dim = dim // num_heads
         self.scale = qk_scale or head_dim ** -0.5
-
         self.qkv = nn.Linear(dim, dim * 3, bias=qkv_bias)  # 2048 * 3
         self.attn_drop = nn.Dropout(attn_drop)
         self.proj = nn.Linear(out_dim, dim)
         self.proj_drop = nn.Dropout(proj_drop)
         self.settings = settings
+        print(f'self.proj:{out_dim}---{dim}')
 
     def forward(self, x):
         B, N, C = x.shape
@@ -143,7 +143,7 @@ class AttentionPool2d(nn.Module):
             self.positional_embedding.data = torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)
 
         x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
-        print(f'____x:{x.shape}')
+        # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
         x, x_ori = self.attn(x.transpose(0, 1))
 
         # cls token from the original path, and img tokens from the new path
