@@ -73,7 +73,7 @@ class Attention(nn.Module):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
-        print(f"q:{q.shape},k:{k.shape},v:{v.shape}")
+        # print(f"q:{q.shape},k:{k.shape},v:{v.shape}") # q:torch.Size([1, 32, 50, 64])
 
         # original self-attention for the original path
         attn_ori = (q @ k.transpose(-2, -1)) * self.scale
@@ -100,6 +100,7 @@ class Attention(nn.Module):
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
         x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # clip_surgery
         # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
+        print(f"xxxxxxx:{x.shape}")
         x = self.proj_drop(self.proj(x))
         x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
