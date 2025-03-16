@@ -21,6 +21,7 @@ import torchvision.transforms as transforms
 import argparse
 import torch.nn as nn
 
+
 class FocalCustomLoss(nn.Module):
     def __init__(self, alpha=0.25, gamma=2.0, reduction='mean'):
         """
@@ -58,6 +59,8 @@ class FocalCustomLoss(nn.Module):
             return loss.sum()
         else:
             return loss  # 'none' 时返回逐像素 loss
+
+
 def get_similarity_map(sm, shape):
     # sm (B,1369,2)  shape 518
     side = int(sm.shape[1] ** 0.5)  # 37
@@ -275,17 +278,31 @@ def train(args):
             gt_normal[gt_normal >= -1] = 0
             loss = 0
             loss_1 = 0
-
+            cos_sim = F.cosine_similarity(text_feats[:, 0, :], text_feats[:, 1, :], dim=1)
+            print(f'cos_sim:{cos_sim}')
             text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
-            normal_map_lst = []
-            for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
-                feat = feat / feat.norm(dim=-1, keepdim=True)
-                # eat:torch.Size([14, 785, 1024])
-                # text_feats:torch.Size([1, 2, 1024])
-                similarity, _ = compute_similarity(feat, text_feats)
-                similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
-                anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
-                normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
+            diff_maps_list = []
+            # for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
+            #     feat = feat / feat.norm(dim=-1, keepdim=True)
+            #     # eat:torch.Size([14, 785, 1024])
+            #     # text_feats:torch.Size([1, 2, 1024])
+            #     similarity, _ = compute_similarity(feat, text_feats)
+            #     similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
+            #     anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
+            #     normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
+            for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat), (cls_repair_vision_feat, x)]:
+                feat_r = feat_r[:, 1:, :]
+                feat = feat[:, 1:, :]
+                side = feat_r.shape[1]
+                side = (side ** 0.5)
+                sim = feat_r * feat  # 14 28 28 1024
+                sim = sim.reshape(feat_r.shape[0], side, side, -1)
+                similarity = sim.sum(-1)
+                similarity = (similarity / 0.07).sigmoid(-1)
+                anomaly_map = get_similarity_map(similarity, image_size)
+                anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h w 2
+                diff_maps_list.append(anomaly_map.squeeze())
+
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
@@ -300,9 +317,9 @@ def train(args):
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             loss = loss / len(anomaly_map_lst)
-            for num in range(len(normal_map_lst)):
-                loss_1 += loss_focal(normal_map_lst[num], gt_normal)
-                loss_1 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
+            for num in range(len(diff_maps_list)):
+                loss_1 += loss_focal(diff_maps_list[num], gt)
+                loss_1 += loss_dice(diff_maps_list[num][:, 1, :, :], gt)
             loss_1 = loss_1 / len(anomaly_map_lst)
             (loss + loss_1).backward()  # 计算梯度
             # loss_1.backward()
@@ -333,6 +350,7 @@ def train(args):
         # ---------------------------- End evaluation ----------------------------------------#
         # logger.info(f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n')
         # contents += f'epoch_{epoch + cur_epoch}#### gate_mean:{np.mean([i for i in gate_mean])} std:{np.mean([i for i in noise_std])}\n'
+
         logger.info(
             f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}  \n')
         contents += f'epoch_{epoch + cur_epoch}#### loss_base:{np.mean([i.detach().cpu() for i in loss_list])}\n'
