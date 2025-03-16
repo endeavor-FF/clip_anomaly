@@ -123,11 +123,6 @@ class AttentionPool2d(nn.Module):
         self.c_proj = nn.Linear(embed_dim, output_dim or embed_dim)
 
         self.num_heads = num_heads
-        new_pos = self.positional_embedding[1:, :].reshape(-1, 7, 7, embed_dim).permute(0, 3, 1, 2)
-        new_pos = torch.nn.functional.interpolate(new_pos, (28, 28), mode='bilinear')
-        new_pos = new_pos.reshape(-1, embed_dim, 28 * 28).transpose(1, 2)
-        self.register_parameter('positional_embedding_new',
-                                nn.Parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)))
         self.embed_dim = embed_dim
         self.num_heads = num_heads
         self.output_dim = output_dim
@@ -156,19 +151,19 @@ class AttentionPool2d(nn.Module):
         new_side = int((x.shape[0] - 1) ** 0.5)
 
         # update the position embedding during inference for varied input size
-        if side == new_side:
-            # new_pos = self.positional_embedding[1:, :].reshape(-1, side, side, x.shape[-1]).permute(0, 3, 1, 2)
-            # new_pos = torch.nn.functional.interpolate(new_pos, (new_side, new_side), mode='bilinear')
-            # new_pos = new_pos.reshape(-1, x.shape[-1], new_side * new_side).transpose(1, 2)
-            # self.positional_embedding.data = torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)
-            x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
+        if side != new_side:
+            new_pos = self.positional_embedding[1:, :].reshape(-1, side, side, x.shape[-1]).permute(0, 3, 1, 2)
+            new_pos = torch.nn.functional.interpolate(new_pos, (new_side, new_side), mode='bilinear')
+            new_pos = new_pos.reshape(-1, x.shape[-1], new_side * new_side).transpose(1, 2)
+            positional_embedding = nn.Parameter( torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
+            x = x + positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
             # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
             x, x_ori = self.attn(x.transpose(0, 1))
 
             # cls token from the original path, and img tokens from the new path
             x[:, 0, :] = x_ori[:, 0, :]
         else:
-            x = x + self.positional_embedding_new[:, None, :].to(x.dtype)  # (HW+1)NC
+            x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
             # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
             x, x_ori = self.attn(x.transpose(0, 1))
 

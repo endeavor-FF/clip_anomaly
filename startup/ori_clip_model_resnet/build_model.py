@@ -1,7 +1,7 @@
 from torch import nn
 from .clip_model import CLIP
 from .clip_surgery_model import CLIPSurgery
-
+import torch
 
 def convert_weights(model: nn.Module):
     """Convert applicable model parameters to fp16"""
@@ -72,5 +72,6 @@ def build_model(name: str, state_dict: dict):
             del state_dict[key]
 
     # convert_weights(model)
-    model.load_state_dict(state_dict, state_dict=False)
+    # torch.nn.init.normal_(model.visual.attnpool.positional_embedding_new, mean=0, std=0.02)
+    model.load_state_dict(state_dict)
     return model.eval()
