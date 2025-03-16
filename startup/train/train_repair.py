@@ -235,7 +235,7 @@ def train(args):
 
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
             gt_normal = gt.clone()
-            gt_normal[gt_normal >= 0] = 1
+            gt_normal[gt_normal >= 0] = 0
             loss = 0
             loss_1 = 0
 

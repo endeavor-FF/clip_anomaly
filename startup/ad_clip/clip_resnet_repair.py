@@ -55,7 +55,7 @@ class EnhancedCMARNet(nn.Module):
         # print(f'visual_seq:{visual_seq.shape}')
         # print(f'text_feat:{text_feat.shape}')
         text_feat = text_feat.expand(visual_seq.shape[0], text_feat.shape[1], text_feat.shape[-1])
-        print(f"text_feat:{text_feat.shape}")
+        # print(f"text_feat:{text_feat.shape}")
         attn_output, _ = self.cross_attn(
             query=visual_seq,
             key=text_feat,
