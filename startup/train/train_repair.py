@@ -242,8 +242,6 @@ def train(args):
             normal_map_lst = []
             for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
-                print(f'feat:{feat.shape}')
-                print(f'text_feats:{text_feats.shape}')
                 # eat:torch.Size([14, 785, 1024])
                 # text_feats:torch.Size([1, 2, 1024])
                 similarity, _ = compute_similarity(feat, text_feats)
@@ -259,6 +257,7 @@ def train(args):
                 anomaly_map_lst.append(anomaly_map)
 
             for num in range(len(anomaly_map_lst)):
+                print(f'anomaly_map_lst[num].shape:{anomaly_map_lst[num].shape}')
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             for num in range(len(normal_map_lst)):
