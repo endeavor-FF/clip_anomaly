@@ -5,7 +5,9 @@ from torch import nn
 from torch.nn import functional as F
 
 from .utils import freeze_batch_norm_2d
-#from open_clip.transformer import Attention
+
+
+# from open_clip.transformer import Attention
 
 class Bottleneck(nn.Module):
     expansion = 4
@@ -54,6 +56,7 @@ class Bottleneck(nn.Module):
         out = self.act3(out)
         return out
 
+
 '''
 class AttentionPool2d(nn.Module):
     def __init__(self, spacial_dim: int, embed_dim: int, num_heads: int, output_dim: int = None):
@@ -92,8 +95,10 @@ class AttentionPool2d(nn.Module):
         return x[0]
 '''
 
+
 class Attention(nn.Module):
-    def __init__(self, out_dim, dim, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0., settings=''):
+    def __init__(self, out_dim, dim, num_heads=8, qkv_bias=False, qk_scale=None, attn_drop=0., proj_drop=0.,
+                 settings=''):
         super().__init__()
         self.num_heads = num_heads
         head_dim = dim // num_heads
@@ -126,18 +131,19 @@ class Attention(nn.Module):
             scale = self.scale * 8
         else:
             scale = self.scale
-        
+
         # self-attention, higher temperate for resnets performs better
         attn = (q @ k.transpose(-2, -1)) * scale
         attn = (attn).softmax(dim=-1)
         attn = self.attn_drop(attn)
 
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
-        #x = (attn @ v).transpose(1, 2).reshape(B, N, C) # clip_surgery
-        x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
+        # x = (attn @ v).transpose(1, 2).reshape(B, N, C) # clip_surgery
+        x = v.transpose(1, 2).reshape(B, N, C)  # mask_clip
         x = self.proj_drop(self.proj(x))
         x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
+
 
 class AttentionPool2d(nn.Module):
     def __init__(self, spacial_dim: int, embed_dim: int, num_heads: int, output_dim: int = None):
@@ -148,18 +154,22 @@ class AttentionPool2d(nn.Module):
         self.v_proj = nn.Linear(embed_dim, embed_dim)
         self.c_proj = nn.Linear(embed_dim, output_dim or embed_dim)
         self.num_heads = num_heads
+        new_pos = self.positional_embedding[1:, :].reshape(-1, 7, 7, embed_dim).permute(0, 3, 1, 2)
+        new_pos = torch.nn.functional.interpolate(new_pos, (28, 28), mode='bilinear')
+        new_pos = new_pos.reshape(-1, embed_dim, 28 * 28).transpose(1, 2)
+        self.positional_embedding_new = nn.parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
 
         self.attn = None
         self.embed_dim = embed_dim
         self.num_heads = num_heads
         self.output_dim = output_dim
 
-
     def forward(self, x):
         # reform transformer layer after init and load weights, using v only
         if self.attn == None:
             self.attn = Attention(self.output_dim, self.embed_dim, self.num_heads, True)
-            self.attn.qkv.weight = torch.nn.Parameter(torch.cat([self.v_proj.weight, self.v_proj.weight, self.v_proj.weight], 0))
+            self.attn.qkv.weight = torch.nn.Parameter(
+                torch.cat([self.v_proj.weight, self.v_proj.weight, self.v_proj.weight], 0))
             self.attn.qkv.bias = torch.nn.Parameter(torch.cat([self.v_proj.bias, self.v_proj.bias, self.v_proj.bias]))
             self.attn.proj.weight = self.c_proj.weight
             self.attn.proj.bias = self.c_proj.bias
@@ -171,18 +181,23 @@ class AttentionPool2d(nn.Module):
         new_side = int((x.shape[0] - 1) ** 0.5)
 
         # update the position embedding during inference for varied input size
-        if side != new_side:
-            new_pos = self.positional_embedding[1:, :].reshape(-1, side, side, x.shape[-1]).permute(0, 3, 1, 2)
-            new_pos = torch.nn.functional.interpolate(new_pos, (new_side, new_side), mode='bilinear')
-            new_pos = new_pos.reshape(-1, x.shape[-1], new_side * new_side).transpose(1, 2)
-            self.positional_embedding.data = torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)
+        if side == new_side:
+            # new_pos = self.positional_embedding[1:, :].reshape(-1, side, side, x.shape[-1]).permute(0, 3, 1, 2)
+            # new_pos = torch.nn.functional.interpolate(new_pos, (new_side, new_side), mode='bilinear')
+            # new_pos = new_pos.reshape(-1, x.shape[-1], new_side * new_side).transpose(1, 2)
+            # self.positional_embedding.data = torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)
+            x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
+            x, x_ori = self.attn(x.transpose(0, 1))
 
-        x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
-        x, x_ori = self.attn(x.transpose(0, 1))
+            # cls token from the original path, and img tokens from the new path
+            x[:, 0, :] = x_ori[:, 0, :]
+        else:
+            x = x + self.positional_embedding_new[:, None, :].to(x.dtype)
+            x, x_ori = self.attn(x.transpose(0, 1))
+            x[:, 0, :] = x_ori[:, 0, :]
 
-        # cls token from the original path, and img tokens from the new path
-        x[:, 0, :] = x_ori[:, 0, :]
         return x
+
 
 class ModifiedResNet(nn.Module):
     """

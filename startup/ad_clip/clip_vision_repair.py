@@ -111,7 +111,7 @@ class UnifiedPRepair(nn.Module):
         # 特征修复（仅使用异常文本引导）
         abnormal_text_expanded = abnormal_text.expand(-1, n, -1)  # (b,1369,768)
         fused_feats = torch.cat([img_flat, abnormal_text_expanded], dim=-1)
-        repaired_feats_flat = self.repair_mlp(attn_output)
+        repaired_feats_flat = self.repair_mlp(fused_feats)
 
         # 加权融合
         # final_feats_flat = img_flat + repair_weight * repaired_feats_flat
