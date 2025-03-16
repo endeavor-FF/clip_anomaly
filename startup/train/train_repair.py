@@ -247,17 +247,17 @@ def train(args):
                 similarity, _ = compute_similarity(feat, text_feats)
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
-                normal_map_lst.append(anomaly_map)
+                normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
                 similarity, _ = compute_similarity(feat, text_feats)
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
-                anomaly_map_lst.append(anomaly_map)
+                anomaly_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
 
             for num in range(len(anomaly_map_lst)):
-                print(f'anomaly_map_lst[num].shape:{anomaly_map_lst[num].shape}')
+                # anomaly_map_lst[num].shape:torch.Size([14, 2, 224, 224])
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             for num in range(len(normal_map_lst)):
