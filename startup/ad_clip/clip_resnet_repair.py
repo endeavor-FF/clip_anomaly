@@ -50,14 +50,14 @@ class EnhancedCMARNet(nn.Module):
 
     def forward(self, visual_feat, text_feat):
         # visual_feat bs 28 28 d  or bs 7 7 d
-        # text_feat bs 2 d
+        # text_feat 1 2 1024
         visual_seq = visual_feat.permute(1, 0, 2)  # [N, B, D]
         print(f'visual_seq:{visual_seq.shape}')
         print(f'text_feat:{text_feat.shape}')
         attn_output, _ = self.cross_attn(
             query=visual_seq,
-            key=text_feat.permute(1, 0, 2),
-            value=text_feat.permute(1, 0, 2)
+            key=text_feat,
+            value=text_feat
         )
         visual_features = attn_output.permute(1, 0, 2)
         for layer in self.repair_layers:
