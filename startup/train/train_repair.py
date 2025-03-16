@@ -299,6 +299,7 @@ def train(args):
                 sim = sim.reshape(feat_r.shape[0], side, side, -1)
                 similarity = sim.sum(-1)
                 similarity = torch.sigmoid(similarity)
+                print(f'similarity:{similarity.shape}')
                 anomaly_map = get_similarity_map(similarity, image_size)
                 anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h w 2
                 diff_maps_list.append(anomaly_map.squeeze())
