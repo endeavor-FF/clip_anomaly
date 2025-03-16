@@ -29,7 +29,7 @@ class FocalCustomLoss(nn.Module):
         :param gamma: 调节难易样本损失的衰减程度，默认2.0
         :param reduction: 计算方式，可选 'mean', 'sum', or 'none'
         """
-        super(FocalLoss, self).__init__()
+        super(FocalCustomLoss, self).__init__()
         self.alpha = alpha
         self.gamma = gamma
         self.reduction = reduction
