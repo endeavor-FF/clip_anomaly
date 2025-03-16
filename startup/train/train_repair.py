@@ -264,8 +264,10 @@ def train(args):
             for num in range(len(normal_map_lst)):
                 loss_1 += loss_focal(anomaly_map_lst[num], gt_normal)
                 loss_1 += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt_normal)
-
-            (loss + loss_1).backward()  # 计算梯度
+            print(f'loss_1.shape:{loss_1.shape}')
+            print(f'loss.shape:{loss.shape}')
+            loss.backward()  # 计算梯度
+            loss_1.backward()
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
