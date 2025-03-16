@@ -63,10 +63,10 @@ class EnhancedCMARNet(nn.Module):
         )
         visual_features = attn_output
         for layer in self.repair_layers:
-            original_feat = visual_features.clone()
+            # original_feat = visual_features.clone()
             visual_features = layer(visual_features)
-            gate = self.gate_network(torch.cat([original_feat, visual_features], dim=-1))
-            visual_features = gate * visual_features + (1 - gate) * original_feat
+            # gate = self.gate_network(torch.cat([original_feat, visual_features], dim=-1))
+            # visual_features = gate * visual_features + (1 - gate) * original_feat
         return visual_features
 
 
