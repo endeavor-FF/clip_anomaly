@@ -8,7 +8,7 @@ echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=14
 epochs=30
-save_freq=10
+save_freq=1
 learning_rate=1e-4
 train_datasets_name='mvtec'
 val_datasets_name='visa'
