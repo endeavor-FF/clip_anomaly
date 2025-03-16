@@ -265,7 +265,7 @@ def train(args):
                 loss_1 += loss_focal(normal_map_lst[num], gt_normal)
                 loss_1 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
 
-            (loss + loss_1).backward()  # 计算梯度
+            (loss).backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
                 optimizer.step()
