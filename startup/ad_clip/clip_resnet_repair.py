@@ -61,7 +61,7 @@ class EnhancedCMARNet(nn.Module):
             key=text_feat,
             value=text_feat
         )
-        # visual_features = attn_output.permute(1, 0, 2)
+        visual_features = attn_output
         for layer in self.repair_layers:
             original_feat = visual_features.clone()
             visual_features = layer(visual_features)
