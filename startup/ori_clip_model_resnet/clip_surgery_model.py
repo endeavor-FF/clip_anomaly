@@ -126,7 +126,8 @@ class AttentionPool2d(nn.Module):
         new_pos = self.positional_embedding[1:, :].reshape(-1, 7, 7, embed_dim).permute(0, 3, 1, 2)
         new_pos = torch.nn.functional.interpolate(new_pos, (28, 28), mode='bilinear')
         new_pos = new_pos.reshape(-1, embed_dim, 28 * 28).transpose(1, 2)
-        self.positional_embedding_new = nn.Parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
+        self.register_parameter('positional_embedding_new',
+                                nn.Parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0)))
         self.embed_dim = embed_dim
         self.num_heads = num_heads
         self.output_dim = output_dim
@@ -173,7 +174,6 @@ class AttentionPool2d(nn.Module):
 
             # cls token from the original path, and img tokens from the new path
             x[:, 0, :] = x_ori[:, 0, :]
-
 
         return x
 
