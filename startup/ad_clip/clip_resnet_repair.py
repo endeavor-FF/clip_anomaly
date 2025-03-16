@@ -52,7 +52,8 @@ class EnhancedCMARNet(nn.Module):
         # visual_feat bs 28 28 d  or bs 7 7 d
         # text_feat bs 2 d
         visual_seq = visual_feat.permute(1, 0, 2)  # [N, B, D]
-
+        print(f'visual_seq:{visual_seq.shape}')
+        print(f'text_feat:{text_feat.shape}')
         attn_output, _ = self.cross_attn(
             query=visual_seq,
             key=text_feat.permute(1, 0, 2),
