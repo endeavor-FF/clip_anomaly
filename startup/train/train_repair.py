@@ -256,14 +256,14 @@ def train(args):
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 anomaly_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
-            print(f'gt:{gt.shape}')
+            print(f'gt:{gt.shape}') # 14 224 224
             print(f'gt_normal:{gt_normal.shape}')
             for num in range(len(anomaly_map_lst)):
                 # anomaly_map_lst[num].shape:torch.Size([14, 2, 224, 224])
-                loss += loss_focal(anomaly_map_lst[num], gt)
+                # loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             for num in range(len(normal_map_lst)):
-                loss_1 += loss_focal(normal_map_lst[num], gt_normal)
+                # loss_1 += loss_focal(normal_map_lst[num], gt_normal)
                 loss_1 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
 
             (loss).backward()  # 计算梯度
