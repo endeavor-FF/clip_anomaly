@@ -101,7 +101,7 @@ class Attention(nn.Module):
         x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
         x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # clip_surgery
         # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
-        print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
+        # print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
         x = self.proj_drop(self.proj(x))
         # print(f'self.proj.in_features:{self.proj.in_features}')
         # print(f'self.proj.out_features:{self.proj.out_features}')
@@ -226,7 +226,7 @@ class ModifiedResNet(nn.Module):
             return x
 
         x = x.type(self.conv1.weight.dtype)
-        print(f'0.x:{x.shape}')  # torch.Size([1, 3, 224, 224])
+        # print(f'0.x:{x.shape}')  # torch.Size([1, 3, 224, 224])
         x = stem(x)
         print(f'1.x:{x.shape}')  # torch.Size([1, 64, 56, 56])
         x = self.layer1(x)
