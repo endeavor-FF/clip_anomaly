@@ -197,9 +197,7 @@ class CLIP4Repair(nn.Module):
         return self.model.visual.attnpool(x)
 
     def text_encoder_forward(self, x):
-        x_text = self.tokenizer(x)
-        x_text.to(self.device)
-
+        x_text = x
         x = self.model.token_embedding(x_text).type(self.dtype)  # [batch_size, n_ctx, d_model]
 
         x = x + self.model.positional_embedding.type(self.dtype)
@@ -214,7 +212,9 @@ class CLIP4Repair(nn.Module):
         return x
 
     def forward(self, x):
-        text_feats = self.text_encoder_forward(['a normal photo of object', 'a anomaly photo of object'])
+        x_text = self.tokenizer(['a normal photo of object', 'a anomaly photo of object'])
+        x_text.to(self.device)
+        text_feats = self.text_encoder_forward(x_text)
         text_feats = text_feats.unsqueeze(0)  # 1 2 1024
         x, feats = self.model.encode_image_layer(x)
         ori_layer_1, ori_layer_2, ori_layer_3 = feats[:3]
