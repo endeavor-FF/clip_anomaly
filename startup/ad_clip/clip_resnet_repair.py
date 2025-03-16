@@ -198,6 +198,7 @@ class CLIP4Repair(nn.Module):
 
     def text_encoder_forward(self, x):
         x_text = self.tokenizer(x)
+        x_text.to(self.device)
 
         x = self.model.token_embedding(x_text).type(self.dtype)  # [batch_size, n_ctx, d_model]
 

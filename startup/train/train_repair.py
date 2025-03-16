@@ -222,9 +222,10 @@ def train(args):
         for items in train_tqdm:
             idx += 1
             image = items['img'].to(device)
+            gt = items['img_mask'].squeeze().to(device)
             repair_multimodal_vision_feat, multimodal_vision_feat, cls_repair_vision_feat, x, text_feats = model(image)
             # bs 7 1024
-            gt = items['img_mask'].squeeze().to(device)
+
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
             gt_normal = gt.clone()
             gt_normal[gt_normal >= 0] = 1
