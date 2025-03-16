@@ -349,8 +349,8 @@ def train(args):
 
 if __name__ == '__main__':
     args = get_args()
-    # setup_seed(444)
-    # train(args)
+    setup_seed(444)
+    train(args)
     '''
     idx:6:x_len:1370
     idx:12:x_len:2
@@ -358,10 +358,10 @@ if __name__ == '__main__':
     idx:24:x_len:2
     '''
 
-    loss_focal = FocalLoss()
-    m = torch.randn(14, 2, 244, 244)
-    m = m.softmax(dim=1)
-    gt = torch.randn(14, 244, 244)
-    gt[gt > 0], gt[gt <= 0] = 1, 0
-    loss = loss_focal(m, gt)
-    loss_dice = BinaryDiceLoss()
+    # loss_focal = FocalLoss()
+    # m = torch.randn(14, 2, 244, 244)
+    # m = m.softmax(dim=1)
+    # gt = torch.randn(14, 244, 244)
+    # gt[gt > 0], gt[gt <= 0] = 1, 0
+    # loss = loss_focal(m, gt)
+    # loss_dice = BinaryDiceLoss()
