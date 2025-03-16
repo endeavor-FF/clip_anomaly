@@ -300,8 +300,8 @@ def train(args):
                 similarity = sim.sum(-1, keepdims=True)
                 similarity = torch.sigmoid(similarity)
                 print(f'similarity:{similarity.shape}')
-                anomaly_map = get_similarity_map(similarity, image_size)
-                anomaly_map = torch.softmax(anomaly_map, dim=-1)  # b h w 2
+                sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
+                anomaly_map = torch.sigmoid(sm)  # b h w 2
                 diff_maps_list.append(anomaly_map.squeeze())
 
             anomaly_map_lst = []
