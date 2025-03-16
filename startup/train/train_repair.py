@@ -294,7 +294,7 @@ def train(args):
                 feat_r = feat_r[:, 1:, :]
                 feat = feat[:, 1:, :]
                 side = feat_r.shape[1]
-                side = (side ** 0.5)
+                side = int(side ** 0.5)
                 sim = feat_r * feat  # 14 28 28 1024
                 sim = sim.reshape(feat_r.shape[0], side, side, -1)
                 similarity = sim.sum(-1)
