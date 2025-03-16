@@ -19,8 +19,45 @@ from tqdm import tqdm
 from loguru import logger
 import torchvision.transforms as transforms
 import argparse
+import torch.nn as nn
 
+class FocalCustomLoss(nn.Module):
+    def __init__(self, alpha=0.25, gamma=2.0, reduction='mean'):
+        """
+        Focal Loss for pixel-wise classification.
+        :param alpha: 平衡正负类别的权重因子，默认0.25
+        :param gamma: 调节难易样本损失的衰减程度，默认2.0
+        :param reduction: 计算方式，可选 'mean', 'sum', or 'none'
+        """
+        super(FocalLoss, self).__init__()
+        self.alpha = alpha
+        self.gamma = gamma
+        self.reduction = reduction
 
+    def forward(self, pred, target):
+        """
+        :param pred: 形状 (batch_size, 2, 224, 224)，已 softmax 归一化的概率
+        :param target: 形状 (batch_size, 224, 224)，类别索引（0：正常，1：异常）
+        :return: 计算后的 Focal Loss 值
+        """
+        # 1. 获取类别 1（异常）的概率
+        p_t = pred[:, 1, :, :]  # (batch_size, 224, 224)
+
+        # 2. 计算 focal loss 所需的 pt
+        pt = p_t * target + (1 - p_t) * (1 - target)  # 如果 target=1，则用 p_t，否则用 (1 - p_t)
+
+        # 3. 计算 focal loss
+        focal_weight = self.alpha * target + (1 - self.alpha) * (1 - target)  # 类别权重
+        focal_weight = focal_weight * ((1 - pt) ** self.gamma)  # 重点关注困难样本
+        loss = -focal_weight * torch.log(pt + 1e-8)  # 避免 log(0) 的数值错误
+
+        # 4. 计算最终 loss
+        if self.reduction == 'mean':
+            return loss.mean()
+        elif self.reduction == 'sum':
+            return loss.sum()
+        else:
+            return loss  # 'none' 时返回逐像素 loss
 def get_similarity_map(sm, shape):
     # sm (B,1369,2)  shape 518
     side = int(sm.shape[1] ** 0.5)  # 37
@@ -219,7 +256,7 @@ def train(args):
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
-    loss_focal = FocalLoss()
+    loss_focal = FocalCustomLoss()
     loss_dice = BinaryDiceLoss()
     for epoch in range(epochs - cur_epoch):
         epoch += 1
@@ -262,10 +299,11 @@ def train(args):
                 # anomaly_map_lst[num].shape:torch.Size([14, 2, 224, 224])
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
+            loss = loss / len(anomaly_map_lst)
             for num in range(len(normal_map_lst)):
                 loss_1 += loss_focal(normal_map_lst[num], gt_normal)
                 loss_1 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
-
+            loss_1 = loss_1 / len(anomaly_map_lst)
             (loss + loss_1).backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
@@ -311,11 +349,19 @@ def train(args):
 
 if __name__ == '__main__':
     args = get_args()
-    setup_seed(444)
-    train(args)
+    # setup_seed(444)
+    # train(args)
     '''
     idx:6:x_len:1370
     idx:12:x_len:2
     idx:18:x_len:2
     idx:24:x_len:2
     '''
+
+    loss_focal = FocalLoss()
+    m = torch.randn(14, 2, 244, 244)
+    m = m.softmax(dim=1)
+    gt = torch.randn(14, 244, 244)
+    gt[gt > 0], gt[gt <= 0] = 1, 0
+    loss = loss_focal(m, gt)
+    loss_dice = BinaryDiceLoss()
