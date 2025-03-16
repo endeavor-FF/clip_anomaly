@@ -176,9 +176,9 @@ class LearnableTokenCLIP(nn.Module):
 
 
 class CLIP4Repair(nn.Module):
-    def __init__(self):
+    def __init__(self, device):
         super().__init__()
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = device
         self.model, self.trans = CS_CLIP.load("CS-RN50", device=self.device)
         self.model.eval()
         self.tokenizer = CS_CLIP.tokenize

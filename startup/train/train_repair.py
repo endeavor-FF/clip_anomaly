@@ -142,11 +142,12 @@ def train(args):
         logger.info(f'{arg}: {getattr(args, arg)}')
         contents += f'{arg}: {getattr(args, arg)}'
 
-    model = CLIP4Repair()
+    model = CLIP4Repair(device)
     model.fusion_module.train()
     model.repair_module.train()
     tokens_parameters = model.text_encoder.get_trainable_params()
     model.to(device)
+    print(f'device:{device}')
     cur_epoch = 0
     if args.resume_ckp != '':
         match = re.search(r'epoch_(\d+)', args.resume_ckp)
