@@ -97,7 +97,7 @@ class FusionNet(nn.Module):
 class LearnableTokenCLIP(nn.Module):
     def __init__(self,
                  text_model,
-                 num_tokens=4,
+                 num_tokens=11,
                  train_layers=11,
                  insert_position=7):  # 指定插入位置
         super().__init__()
