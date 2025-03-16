@@ -43,8 +43,10 @@ def compute_similarity(image_features, text_features, t=2):
     prob_1 = image_features[:, :1, :] @ text_features.permute(0, 2, 1)  # (B,1,768) @ (b,768,2) -> b 1 2
     b, n_t, n_i, c = image_features.shape[0], text_features.shape[1], image_features.shape[1], image_features.shape[
         2]
-    print(f'b, n_t, n_i, c:{b, n_t, n_i, c}')
-    feats = image_features.reshape(b, n_i, 1, c) * text_features.reshape(b, 1, n_t, c)  # 哈达玛积
+    # print(f'b, n_t, n_i, c:{b, n_t, n_i, c}')  # 14 2 785 1024
+    text_features = text_features.unsqueeze(dim=0)
+    text_features = text_features.expand(b, 1, n_t, c)
+    feats = image_features.reshape(b, n_i, 1, c) * text_features  # 哈达玛积
     # 14 785 1 1024    14 1 2 1024
     similarity = feats.sum(-1)  # (B,1370,2)
     # print(f'similarity:{similarity.shape}') # similarity:torch.Size([b, 1370, 2])
