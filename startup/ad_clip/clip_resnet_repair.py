@@ -38,7 +38,7 @@ class HybridRepairLayer(nn.Module):
 class EnhancedCMARNet(nn.Module):
     def __init__(self, num_layers):
         super().__init__()
-        self.cross_attn = nn.MultiheadAttention(1024, num_heads=8)
+        self.cross_attn = nn.MultiheadAttention(1024, num_heads=8,batch_first=True)
         self.repair_layers = nn.ModuleList([
             HybridRepairLayer(proj_dim=1024)
             for _ in range(num_layers)
@@ -51,7 +51,7 @@ class EnhancedCMARNet(nn.Module):
     def forward(self, visual_feat, text_feat):
         # visual_feat bs 28 28 d  or bs 7 7 d
         # text_feat 1 2 1024
-        visual_seq = visual_feat.permute(1, 0, 2)  # [N, B, D]
+        visual_seq = visual_feat  # [N, B, D]
         # print(f'visual_seq:{visual_seq.shape}')
         # print(f'text_feat:{text_feat.shape}')
         text_feat = text_feat.expand(visual_seq.shape[0], text_feat.shape[1], text_feat.shape[-1])
@@ -61,7 +61,7 @@ class EnhancedCMARNet(nn.Module):
             key=text_feat,
             value=text_feat
         )
-        visual_features = attn_output.permute(1, 0, 2)
+        # visual_features = attn_output.permute(1, 0, 2)
         for layer in self.repair_layers:
             original_feat = visual_features.clone()
             visual_features = layer(visual_features)
@@ -350,6 +350,14 @@ if __name__ == '__main__':
     # category = 'hazelnut'
     # model = CLIP4Repair()
     # x = model(torch.randn(1, 3, 224, 224))
+    # net = nn.MultiheadAttention(1024, num_heads=8, batch_first=True)
+    #
+    # attn_output, _ = net(
+    #     query=torch.randn(14, 785, 1024),
+    #     key=torch.randn(14, 2, 1024),
+    #     value=torch.randn(14, 2, 1024)
+    # )
+    # attn_output
     pass
 
     # target_layers = [
