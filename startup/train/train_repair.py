@@ -236,6 +236,8 @@ def train(args):
             normal_map_lst = []
             for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
+                print(f'feat:{feat.shape}')
+                print(f'text_feats:{text_feats.shape}')
                 similarity, _ = compute_similarity(feat, text_feats)
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
