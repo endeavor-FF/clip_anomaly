@@ -237,6 +237,7 @@ def train(args):
             gt_normal = gt.clone()
             gt_normal[gt_normal >= 0] = 1
             loss = 0
+            loss_1 = 0
 
             text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
             normal_map_lst = []
@@ -261,17 +262,17 @@ def train(args):
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             for num in range(len(normal_map_lst)):
-                loss += loss_focal(anomaly_map_lst[num], gt_normal)
-                loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt_normal)
+                loss_1 += loss_focal(anomaly_map_lst[num], gt_normal)
+                loss_1 += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt_normal)
 
-            (loss).backward()  # 计算梯度
+            (loss + loss_1).backward()  # 计算梯度
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
-                loss_list.append(loss)
+                loss_list.append(loss + loss_1)
                 print(
-                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item()}\n'
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n'
                 del loss, repair_multimodal_vision_feat, multimodal_vision_feat, cls_repair_vision_feat, x, text_feats
                 torch.cuda.empty_cache()
             else:
