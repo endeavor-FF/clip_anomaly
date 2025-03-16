@@ -158,7 +158,6 @@ class AttentionPool2d(nn.Module):
         new_pos = torch.nn.functional.interpolate(new_pos, (28, 28), mode='bilinear')
         new_pos = new_pos.reshape(-1, embed_dim, 28 * 28).transpose(1, 2)
         self.positional_embedding_new = nn.parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
-
         self.attn = None
         self.embed_dim = embed_dim
         self.num_heads = num_heads
