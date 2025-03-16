@@ -303,7 +303,7 @@ def train(args):
             save_dict = {
                 'linear_fusion': model.fusion_module.state_dict(),
                 'prompt_learner': model.repair_module.state_dict(),
-                'text_tokens': model.get_trainable_dict()}
+                'text_tokens': model.text_encoder.get_trainable_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(contents)
