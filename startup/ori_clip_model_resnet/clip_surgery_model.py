@@ -4,6 +4,7 @@ from typing import Tuple, Union
 import numpy as np
 import torch
 from torch import nn
+from typing import List
 
 
 class Bottleneck(nn.Module):
@@ -123,10 +124,10 @@ class AttentionPool2d(nn.Module):
 
         self.num_heads = num_heads
 
-        self.attn = None
         self.embed_dim = embed_dim
         self.num_heads = num_heads
         self.output_dim = output_dim
+        self.attn = None
 
     def forward(self, x):
         # reform transformer layer after init and load weights, using v only
@@ -138,6 +139,10 @@ class AttentionPool2d(nn.Module):
             self.attn.proj.weight = self.c_proj.weight
             print(f"self.c_proj.in_features:{self.c_proj.in_features}")
             print(f"self.c_proj.out_features:{self.c_proj.out_features}")
+            '''
+            self.c_proj.in_features:2048
+            self.c_proj.out_features:1024
+            '''
             self.attn.proj.bias = self.c_proj.bias
 
         x = x.reshape(x.shape[0], x.shape[1], x.shape[2] * x.shape[3]).permute(2, 0, 1)  # NCHW -> (HW)NC 49 1 2048
@@ -223,14 +228,55 @@ class ModifiedResNet(nn.Module):
         x = self.layer2(x)
         print(f'3.x:{x.shape}')  # torch.Size([1, 512, 28, 28])
         x = self.layer3(x)
-        print(f'4.x:{x.shape}')  # torch.Size([1, 1024, 14, 14])
+        print(f'4.x:{x.shape}')  # torch.Size([1, 1024, 14, 14]) # 在dim维度上叠加
         x = self.layer4(x)
         print(f'5.x:{x.shape}')  # x:torch.Size([1, 2048, 7, 7])
+        '''
+        attnpool 将 2048的向量进行注意力均值池化
+        '''
         x = self.attnpool(x)
         print(f'6.x:{x.shape}')  # torch.Size([1, 50, 1024])
 
         # shape BNC
         return x
+
+    def forward(self, x, feature_list: List = None):
+        def stem(x):
+            x = self.relu1(self.bn1(self.conv1(x)))
+            x = self.relu2(self.bn2(self.conv2(x)))
+            x = self.relu3(self.bn3(self.conv3(x)))
+            x = self.avgpool(x)
+            return x
+
+        x = x.type(self.conv1.weight.dtype)
+        # print(f'0.x:{x.shape}')  # torch.Size([1, 3, 224, 224])
+        x = stem(x)
+        # print(f'1.x:{x.shape}')  # torch.Size([1, 64, 56, 56])
+        x = self.layer1(x)
+        feature_list.append(x.clone())
+        # print(f'2.x:{x.shape}')  # torch.Size([1, 256, 56, 56])
+        x = self.layer2(x)
+        feature_list.append(x.clone())
+
+        # print(f'3.x:{x.shape}')  # torch.Size([1, 512, 28, 28])
+        x = self.layer3(x)
+        feature_list.append(x.clone())
+
+        # print(f'4.x:{x.shape}')  # torch.Size([1, 1024, 14, 14]) # 在dim维度上叠加
+        x = self.layer4(x)
+        feature_list.append(x.clone())
+
+        # print(f'5.x:{x.shape}')  # x:torch.Size([1, 2048, 7, 7])
+        '''
+        attnpool 将 2048的向量进行注意力均值池化
+        '''
+        x = self.attnpool(x)
+        feature_list.append(x.clone())
+
+        # print(f'6.x:{x.shape}')  # torch.Size([1, 50, 1024])
+
+        # shape BNC
+        return x, feature_list
 
 
 class LayerNorm(nn.LayerNorm):
@@ -476,6 +522,9 @@ class CLIPSurgery(nn.Module):
 
     def encode_image(self, image):
         return self.visual(image.type(self.dtype))
+
+    def encode_image_layer(self, image):
+        return self.visual(image.type(self.dtype), [])
 
     def encode_text(self, text):
         x = self.token_embedding(text).type(self.dtype)  # [batch_size, n_ctx, d_model]

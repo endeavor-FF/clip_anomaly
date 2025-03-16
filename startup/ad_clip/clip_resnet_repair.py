@@ -7,36 +7,353 @@
 @Desc   : 
 """
 import torch
+import torch.nn.functional as F
 import startup.ori_clip_model_resnet as CS_CLIP
 from torchvision.transforms import Compose, Resize, ToTensor, Normalize
 from torchvision.transforms import InterpolationMode
 import torch.nn as nn
+import torchvision.transforms as transforms
+from torchvision.utils import make_grid
+import matplotlib.pyplot as plt
+import numpy as np
 
 BICUBIC = InterpolationMode.BICUBIC
 from PIL import Image
 
-path = '/root/autodl-tmp/Visa/candle/Data/Images/Normal/0562.JPG'
-device = "cuda" if torch.cuda.is_available() else "cpu"
-model, preprocess = CS_CLIP.load("CS-RN50", device=device)
-model.eval()
-preprocess = Compose([Resize((224, 224), interpolation=BICUBIC), ToTensor(),
-                      Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711))])
-pil_img = Image.open(path)
-image = preprocess(pil_img).unsqueeze(0).to(device)
-image_features = model.encode_image(image)
 
-print(f'image_features:{image_features.shape}')
+class HybridRepairLayer(nn.Module):
+    def __init__(self, proj_dim):
+        super().__init__()
+        self.transformer = nn.TransformerEncoderLayer(proj_dim, nhead=8)
+        self.conv_block = nn.Sequential(
+            nn.Conv1d(proj_dim, proj_dim, kernel_size=3, padding=1),
+            nn.GroupNorm(8, proj_dim)
+        )
 
-'''
-0.x:torch.Size([1, 3, 224, 224])
-1.x:torch.Size([1, 64, 56, 56])
-2.x:torch.Size([1, 256, 56, 56])
-3.x:torch.Size([1, 512, 28, 28])
-4.x:torch.Size([1, 1024, 14, 14])
-5.x:torch.Size([1, 2048, 7, 7])
-6.x:torch.Size([1, 50, 1024])
-image_features:torch.Size([1, 50, 1024])
-# '''
-# a = nn.Linear(1024, 2048)
-# b = torch.randn(1, 50, 2048)
-# print(a(b).shape)
+    def forward(self, x):
+        x = self.transformer(x)
+        return x + self.conv_block(x.permute(0, 2, 1)).permute(0, 2, 1)
+
+
+class EnhancedCMARNet(nn.Module):
+    def __init__(self, num_layers):
+        super().__init__()
+        self.cross_attn = nn.MultiheadAttention(1024, num_heads=8)
+        self.repair_layers = nn.ModuleList([
+            HybridRepairLayer(proj_dim=1024)
+            for _ in range(num_layers)
+        ])
+        self.gate_network = nn.Sequential(
+            nn.Linear(1024 * 2, 1024),
+            nn.Sigmoid()
+        )
+
+    def forward(self, visual_feat, text_feat):
+        # visual_feat bs 28 28 d  or bs 7 7 d
+        # text_feat bs 2 d
+        visual_seq = visual_feat.permute(1, 0, 2)  # [N, B, D]
+
+        attn_output, _ = self.cross_attn(
+            query=visual_seq,
+            key=text_feat.permute(1, 0, 2),
+            value=text_feat.permute(1, 0, 2)
+        )
+        visual_features = attn_output.permute(1, 0, 2)
+        for layer in self.repair_layers:
+            original_feat = visual_features.clone()
+            visual_features = layer(visual_features)
+            gate = self.gate_network(torch.cat([original_feat, visual_features], dim=-1))
+            visual_features = gate * visual_features + (1 - gate) * original_feat
+        return visual_features
+
+
+class FusionNet(nn.Module):
+    def __init__(self):
+        super(FusionNet, self).__init__()
+        self.downsample_conv = nn.Conv2d(256, 256, kernel_size=3, stride=2, padding=1)
+        self.upsample_conv = nn.ConvTranspose2d(1024, 1024, kernel_size=4, stride=2, padding=1)
+        self.self_attention = nn.MultiheadAttention(embed_dim=1792, num_heads=8)
+        self.channel_transform = nn.Conv2d(1792, 2048, kernel_size=1)
+
+    def forward(self, x):
+        '''
+        bs d w h
+        '''
+        layer1, layer2, layer3 = x
+        layer1 = self.downsample_conv(layer1)
+        layer3 = self.upsample_conv(layer3)
+        fusion_feat = torch.concat([layer1, layer2, layer3], dim=1)
+        bs, c, h, w = fusion_feat.shape
+        fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)
+        attn_output, _ = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
+        attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)
+        output = self.channel_transform(attn_output)
+        return output  # bs c h w
+
+
+class LearnableTokenCLIP(nn.Module):
+    def __init__(self,
+                 text_model,
+                 num_tokens=4,
+                 train_layers=11,
+                 insert_position=7):  # 指定插入位置
+        super().__init__()
+
+        # 加载原始CLIP模型
+        self.text_encoder = text_model
+        self.token_dim = self.text_encoder.width
+
+        # 冻结所有参数
+        for param in self.text_encoder.parameters():
+            param.requires_grad = False
+
+        # 为前N层注入可学习token
+        self.num_tokens = num_tokens
+        self.train_layers = train_layers
+        self.insert_position = insert_position  # 保存插入位置
+        self._inject_learnable_tokens()
+
+    def _inject_learnable_tokens(self):
+        """分层注入可学习token参数"""
+        for layer_idx in range(self.train_layers):
+            # 为每层创建独立token
+            tokens = nn.Parameter(
+                torch.randn(self.num_tokens, self.token_dim) * 0.02
+            )
+            self.register_parameter(
+                f"learn_tokens_{layer_idx}", tokens
+            )
+
+            # 修改前向传播方法
+            original_layer = self.text_encoder.resblocks[layer_idx]
+            self.text_encoder.resblocks[layer_idx] = (
+                self._wrap_layer(original_layer, tokens, layer_idx)
+            )
+
+    def _wrap_layer(self, original_layer, tokens, idx):
+        """创建新的层包装器"""
+
+        class CustomLayer(nn.Module):
+            def __init__(self, layer, tokens, insert_position, idx):
+                super().__init__()
+                self.layer = layer
+                self.tokens = tokens
+                self.idx = idx
+                self.insert_position = insert_position
+                self.token_norm = nn.LayerNorm(self.layer.ln_1.normalized_shape[0])
+
+            def forward(self, hidden_states, *args, **kwargs):
+                # 获取可学习token并归一化
+                learned_tokens = self.token_norm(self.tokens).unsqueeze(0).expand(hidden_states.size(0), -1, -1)
+
+                # 在指定位置插入可学习token
+                extended_states = torch.cat([
+                    hidden_states[:, :self.insert_position, :],  # 插入位置前的部分
+                    learned_tokens,  # 可学习token
+                    hidden_states[:, self.insert_position + self.tokens.shape[0]:, :]  # 插入位置后的部分
+                ], dim=1)
+
+                # 执行原始层计算
+                extended_states = extended_states.permute(1, 0, 2)
+                outputs = self.layer(extended_states, *args, **kwargs)
+                extended_states = outputs
+                if self.idx != 10:
+                    extended_states = extended_states.permute(1, 0, 2)
+
+                return extended_states
+
+        return CustomLayer(original_layer, tokens, self.insert_position, idx)
+
+    def get_trainable_params(self):
+        """获取可训练参数"""
+        return [p for n, p in self.named_parameters() if "learn_tokens_" in n]
+
+    def get_trainable_dict(self):
+        return {name: param for name, param in self.named_parameters() if "learn_tokens_" in name}
+
+    def forward(self, input_ids, **kwargs):
+        return self.text_encoder(input_ids, **kwargs)
+
+
+class CLIP4Repair(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.model, self.trans = CS_CLIP.load("CS-RN50", device=self.device)
+        self.model.eval()
+        self.tokenizer = CS_CLIP.tokenize
+        self.text_encoder = LearnableTokenCLIP(text_model=self.model.transformer)
+        self.dtype = self.model.dtype
+        self.fusion_module = FusionNet()
+        self.repair_module = EnhancedCMARNet(2)
+
+    def get_trans(self):
+        return self.trans
+
+    def get_attn_pooling(self, x):
+        '''
+        x [bs,2048,h,w]
+        '''
+        return self.model.visual.attnpool(x)
+
+    def text_encoder_forward(self, x):
+        x_text = self.tokenizer(x)
+
+        x = self.model.token_embedding(x_text).type(self.dtype)  # [batch_size, n_ctx, d_model]
+
+        x = x + self.model.positional_embedding.type(self.dtype)
+        # x = x.permute(1, 0, 2)  # NLD -> LND
+        x = self.text_encoder(x)
+        x = x.permute(1, 0, 2)  # LND -> NLD
+        x = self.model.ln_final(x).type(self.dtype)
+
+        # x.shape = [batch_size, n_ctx, transformer.width]
+        # take features from the eot embedding (eot_token is the highest number in each sequence)
+        x = x[torch.arange(x.shape[0]), x_text.argmax(dim=-1)] @ self.model.text_projection
+        return x
+
+    def forward(self, x):
+        text_feats = self.text_encoder_forward(['a normal photo of object', 'a anomaly photo of object'])
+        text_feats = text_feats.unsqueeze(0)  # 1 2 1024
+        x, feats = self.model.encode_image_layer(x)
+        ori_layer_1, ori_layer_2, ori_layer_3 = feats[:3]
+        # [1, 3137, 1024] 56 * 56 + 1
+        # [1, 785, 1024] 28 * 28 + 1
+        # [1, 197, 1024] 14 * 14 + 1
+        fusion_feat = self.fusion_module((ori_layer_1, ori_layer_2, ori_layer_3))  # bs,2048,28,28
+
+        multimodal_vision_feat = self.get_attn_pooling(fusion_feat)  # bs,28*28+1,1024
+        repair_multimodal_vision_feat = self.repair_module(multimodal_vision_feat, text_feats)  #
+        cls_repair_vision_feat = self.repair_module(x, text_feats)
+
+        return repair_multimodal_vision_feat, multimodal_vision_feat, cls_repair_vision_feat, x, text_feats
+
+
+# def forward(self, image, category):
+#     with torch.no_grad():
+#         image_feat, image_feat_list = self.model.encode_image_layer(image)
+#     '''
+#     image_feat_list
+#     # 0:torch.Size([1, 256, 56, 56]) -> [1, 2048, 56, 56]
+#     # 1:torch.Size([1, 512, 28, 28]) -> [1, 2048, 28, 28]
+#     # 2:torch.Size([1, 1024, 14, 14]) -> [1, 2048, 14, 14]
+#     # 3:torch.Size([1, 2048, 7, 7])
+#     # 4:torch.Size([1, 50, 1024])
+#     '''
+#     ori_layer_1, ori_layer_2, ori_layer_3 = image_feat_list[:3]
+#     layer_1, layer_2, layer_3 = self.project_net(ori_layer_1, ori_layer_2, ori_layer_3)
+#
+#     attn_layer_1 = self.get_attn_pooling(layer_1)  # [1, 3137, 1024] 56 * 56 + 1
+#     attn_layer_2 = self.get_attn_pooling(layer_2)  # [1, 785, 1024] 28 * 28 + 1
+#     attn_layer_3 = self.get_attn_pooling(layer_3)  # [1, 197, 1024] 14 * 14 + 1
+#
+#     text_features = self.build_text_feature_gallery(category)  # 2 1024  [2, 1024]
+
+
+# 加载并预处理图像
+def preprocess_image(image_path):
+    image = Image.open(image_path).convert('RGB')
+    transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+    ])
+
+    return transform(image).unsqueeze(0)
+
+
+class GradCAM:
+    def __init__(self, model, target_layer):
+        self.model = model
+        self.target_layer = target_layer
+        self.gradients = None
+        self.activations = None
+
+        # 注册钩子以获取梯度和激活值
+        target_layer.register_forward_hook(self.save_activations)
+        target_layer.register_backward_hook(self.save_gradients)
+
+    def save_activations(self, module, input, output):
+        self.activations = output
+
+    def save_gradients(self, module, grad_input, grad_output):
+        self.gradients = grad_output[0]
+
+    def forward(self, x):
+        return self.model(x)
+
+    def backward(self, output):
+        output.backward(torch.ones_like(output), retain_graph=True)
+
+    def generate_cam(self, x):
+        # 前向传播
+        output = self.forward(x)
+
+        # 反向传播
+        self.backward(output)
+
+        # 计算权重
+        if len(self.gradients.shape) == 3:
+            self.gradients = self.gradients[:, 1:, :].permute(0, 2, 1)
+            self.gradients = self.gradients.reshape(1, -1, 7, 7)
+            self.activations = self.activations[:, 1:, :].permute(0, 2, 1)
+            self.activations = self.activations.reshape(1, -1, 7, 7)
+
+        weights = torch.mean(self.gradients, dim=(2, 3), keepdim=True)
+
+        # 生成 CAM
+        cam = torch.sum(self.activations * weights, dim=1, keepdim=True)
+        cam = torch.relu(cam)  # ReLU 激活
+        cam = torch.nn.functional.interpolate(cam, size=x.shape[2:], mode='bilinear', align_corners=False)
+        cam = cam - cam.min()
+        cam = cam / cam.max()
+        return cam.detach()
+
+
+def visualize_gradcam(image_path, model, target_layers):
+    image = preprocess_image(image_path)
+    image.requires_grad_()
+    image_ori = Image.open(image_path)
+    target_trans = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor()
+    ])
+    image_ori = target_trans(image_ori)
+
+    # 存储所有层的 CAM
+    cams = []
+    for layer in target_layers:
+        grad_cam = GradCAM(model, layer)
+        cam = grad_cam.generate_cam(image)
+        cams.append(cam)
+
+    # 可视化
+    fig, axes = plt.subplots(1, len(target_layers) + 1, figsize=(20, 5))
+    # axes[0].imshow(np.transpose(image_ori.squeeze().detach().numpy(), (1, 2, 0)))
+    # axes[0].set_title("Original Image")
+    # axes[0].axis('off')
+
+    for i, cam in enumerate(cams):
+        axes[i + 1].imshow(cam.squeeze().numpy(), cmap='jet')
+        axes[i + 1].set_title(f"Layer {i + 1}")
+        axes[i + 1].axis('off')
+
+    plt.show()
+
+
+if __name__ == '__main__':
+    # path = '/Users/fengfeng/Desktop/mvtec/screw/test/scratch_neck/003.png'
+    # category = 'hazelnut'
+    # model = CLIP4Repair()
+    # x = model(torch.randn(1, 3, 224, 224))
+    pass
+
+    # target_layers = [
+    #     model.model.visual.layer1[-1].conv3,
+    #     model.model.visual.layer2[-1].conv3,
+    #     model.model.visual.layer3[-1].conv3,
+    #     model.model.visual.layer4[-1].conv3,
+    #     model.model.visual.attnpool,
+    # ]
+    #
+    # visualize_gradcam(path, model.model.visual, target_layers)
