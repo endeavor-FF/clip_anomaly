@@ -203,7 +203,7 @@ class CLIP4Repair(nn.Module):
         # Step 1: 构造输入文本
         texts = ['a normal photo of object', 'a anomaly photo of object']
         extended_texts = [t + " " + "X " * self.prompt_learner.learnable_length for t in texts]
-        extended_texts = extended_texts.to(self.device)
+        # extended_texts = extended_texts.to(self.device)
         # Step 2: 分词处理
         batch_encoding = self.tokenizer(extended_texts).to(self.device)
         input_ids = batch_encoding
