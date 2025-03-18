@@ -191,7 +191,8 @@ def train(args):
     model = CLIP4Repair(device)
     model.fusion_module.train()
     model.repair_module.train()
-    tokens_parameters = model.text_encoder.get_trainable_params()
+    model.prompt_learner.train()
+    # tokens_parameters = model.text_encoder.get_trainable_params()
     model.to(device)
     print(f'device:{device}')
     cur_epoch = 0
@@ -212,9 +213,11 @@ def train(args):
             train_lst2.append(m)
         if 'repair_module' in n:
             train_lst2.append(m)
+        if 'prompt_learner' in n:
+            train_lst2.append(m)
 
     optimizer = torch.optim.AdamW(
-        [{'params': tokens_parameters, 'lr': args.learning_rate}, {'params': train_lst2, 'lr': 1e-4}],
+        [{'params': train_lst2, 'lr': 1e-4}],
         lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
@@ -358,9 +361,9 @@ def train(args):
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {
-                'linear_fusion': model.fusion_module.state_dict(),
-                'prompt_learner': model.repair_module.state_dict(),
-                'text_tokens': model.text_encoder.get_trainable_dict()}
+                'fusion_module': model.fusion_module.state_dict(),
+                'repair_module': model.repair_module.state_dict(),
+                'prompt_learner': model.prompt_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(contents)

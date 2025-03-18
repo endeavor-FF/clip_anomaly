@@ -38,7 +38,7 @@ class HybridRepairLayer(nn.Module):
 class EnhancedCMARNet(nn.Module):
     def __init__(self, num_layers):
         super().__init__()
-        self.cross_attn = nn.MultiheadAttention(1024, num_heads=8,batch_first=True)
+        self.cross_attn = nn.MultiheadAttention(1024, num_heads=8, batch_first=True)
         self.repair_layers = nn.ModuleList([
             HybridRepairLayer(proj_dim=1024)
             for _ in range(num_layers)
@@ -178,17 +178,73 @@ class LearnableTokenCLIP(nn.Module):
         return self.text_encoder(input_ids, **kwargs)
 
 
+class LearnablePrompt(nn.Module):
+    def __init__(self, learnable_length=7):
+        super().__init__()
+        self.learnable_length = learnable_length
+        self.learnable_embeds = nn.Parameter(torch.randn(2, learnable_length, 512))
+
+
 class CLIP4Repair(nn.Module):
     def __init__(self, device):
         super().__init__()
         self.device = device
         self.model, self.trans = CS_CLIP.load("CS-RN50", device=self.device)
+        self.dtype = self.model.dtype
         self.model.eval()
         self.tokenizer = CS_CLIP.tokenize
-        self.text_encoder = LearnableTokenCLIP(text_model=self.model.transformer)
+        # self.text_encoder = LearnableTokenCLIP(text_model=self.model.transformer)
         self.dtype = self.model.dtype
         self.fusion_module = FusionNet()
         self.repair_module = EnhancedCMARNet(2)
+        self.prompt_learner = LearnablePrompt()
+
+    def get_text_feats(self):
+        # Step 1: 构造输入文本
+        texts = ['a normal photo of object', 'a anomaly photo of object']
+        extended_texts = [t + " " + "X " * self.prompt_learner.learnable_length for t in texts]
+        extended_texts = extended_texts.to(self.device)
+        # Step 2: 分词处理
+        batch_encoding = self.tokenizer(extended_texts).to(self.device)
+        input_ids = batch_encoding
+        # Step 3: 定位x位置
+        replace_pos = self._locate_x_positions(input_ids)  # [B, L]
+
+        # Step 4: 嵌入替换
+        embeddings = self.model.token_embedding(input_ids)
+        batch_indices = torch.arange(input_ids.size(0))[:, None].expand(-1, self.prompt_learner.learnable_length)
+        embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[:, :, :]
+        x = self.model.positional_embedding.type(self.dtype) + embeddings  # bs 77 512
+        # tmp = embeddings[batch_indices, replace_pos]
+
+        # Step 5: 编码处理
+        x = x.permute(1, 0, 2)  # NLD -> LND
+        x = self.model.transformer(x)
+
+        x = x.permute(1, 0, 2)  # NLD -> LND
+
+        x = self.model.ln_final(x).type(self.dtype)
+
+        # x.shape = [batch_size, n_ctx, transformer.width]
+        # take features from the eot embedding (eot_token is the highest number in each sequence)
+        x = x[torch.arange(x.shape[0]), batch_encoding.argmax(dim=-1)] @ self.model.text_projection
+        return x
+
+    def _locate_x_positions(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """定位需要替换的x token位置"""
+        # x_token_id = self.tokenizer.encode("X", add_special_tokens=False)[0]
+        x_token_id = self.tokenizer("X")[0][1]
+        x_mask = (input_ids == x_token_id)
+        positions = []
+
+        # 逐样本处理
+        for i in range(input_ids.size(0)):
+            sample_x = torch.where(x_mask[i])[0]
+            if len(sample_x) < self.prompt_learner.learnable_length:
+                raise ValueError(f"样本{i}中x数量不足（需要{self.prompt_learner.learnable_length}，实际{len(sample_x)}）")
+            positions.append(sample_x[-self.prompt_learner.learnable_length:])  # 取末尾的L个x
+
+        return torch.stack(positions)  # [B, L]
 
     def get_trans(self):
         return self.trans
@@ -199,25 +255,8 @@ class CLIP4Repair(nn.Module):
         '''
         return self.model.visual.attnpool(x)
 
-    def text_encoder_forward(self, x):
-        x_text = x
-        x = self.model.token_embedding(x_text).type(self.dtype)  # [batch_size, n_ctx, d_model]
-
-        x = x + self.model.positional_embedding.type(self.dtype)
-        # x = x.permute(1, 0, 2)  # NLD -> LND
-        x = self.text_encoder(x)
-        x = x.permute(1, 0, 2)  # LND -> NLD
-        x = self.model.ln_final(x).type(self.dtype)
-
-        # x.shape = [batch_size, n_ctx, transformer.width]
-        # take features from the eot embedding (eot_token is the highest number in each sequence)
-        x = x[torch.arange(x.shape[0]), x_text.argmax(dim=-1)] @ self.model.text_projection
-        return x
-
     def forward(self, x):
-        x_text = self.tokenizer(['a normal photo of object', 'a anomaly photo of object'])
-        x_text = x_text.to(self.device)
-        text_feats = self.text_encoder_forward(x_text)
+        text_feats = self.get_text_feats()
         text_feats = text_feats.unsqueeze(0)  # 1 2 1024
         x, feats = self.model.encode_image_layer(x)
         ori_layer_1, ori_layer_2, ori_layer_3 = feats[:3]
@@ -333,22 +372,27 @@ def visualize_gradcam(image_path, model, target_layers):
 
     # 可视化
     fig, axes = plt.subplots(1, len(target_layers) + 1, figsize=(20, 5))
-    # axes[0].imshow(np.transpose(image_ori.squeeze().detach().numpy(), (1, 2, 0)))
-    # axes[0].set_title("Original Image")
-    # axes[0].axis('off')
+    axes[0].imshow(np.transpose(image_ori.squeeze().detach().numpy(), (1, 2, 0)))
+    axes[0].set_title("Original Image")
+    axes[0].axis('off')
 
     for i, cam in enumerate(cams):
         axes[i + 1].imshow(cam.squeeze().numpy(), cmap='jet')
-        axes[i + 1].set_title(f"Layer {i + 1}")
+        axes[i + 1].set_title(f"Resnet Layer {i + 1}")
+        if i == len(cams) - 1:
+            axes[i + 1].set_title(f"Multimodal Space Feature")
+
         axes[i + 1].axis('off')
 
     plt.show()
 
 
 if __name__ == '__main__':
-    # path = '/Users/fengfeng/Desktop/mvtec/screw/test/scratch_neck/003.png'
-    # category = 'hazelnut'
-    # model = CLIP4Repair()
+    pass
+    # path = '/Users/fengfeng/Desktop/MPDD/bracket_black/train/good/005.png'
+    # # category = 'hazelnut'
+    # model = CLIP4Repair('cpu')
+    # model.get_text_feats()
     # x = model(torch.randn(1, 3, 224, 224))
     # net = nn.MultiheadAttention(1024, num_heads=8, batch_first=True)
     #
@@ -358,14 +402,16 @@ if __name__ == '__main__':
     #     value=torch.randn(14, 2, 1024)
     # )
     # attn_output
-    pass
-
-    # target_layers = [
-    #     model.model.visual.layer1[-1].conv3,
-    #     model.model.visual.layer2[-1].conv3,
-    #     model.model.visual.layer3[-1].conv3,
-    #     model.model.visual.layer4[-1].conv3,
-    #     model.model.visual.attnpool,
-    # ]
+    # pass
+    # model, _ = CS_CLIP.load("CS-RN50", device='cpu')
     #
-    # visualize_gradcam(path, model.model.visual, target_layers)
+    # target_layers = [
+    #     model.visual.layer1[-1].conv3,
+    #     model.visual.layer2[-1].conv3,
+    #     model.visual.layer3[-1].conv3,
+    #     model.visual.layer4[-1].conv3,
+    #     model.visual.attnpool,
+    # ]
+    # #
+
+    # visualize_gradcam(path, model.visual, target_layers)
