@@ -281,18 +281,20 @@ def train(args):
             gt_normal[gt_normal >= -1] = 0
             loss = 0
             loss_1 = 0
+            loss_2 = 0
             cos_sim = F.cosine_similarity(text_feats[:, 0, :], text_feats[:, 1, :], dim=1)
-            print(f'cos_sim:{cos_sim}')
+            print(f'epoch:{epoch}cos_sim:{cos_sim}')
             text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
             diff_maps_list = []
-            # for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
-            #     feat = feat / feat.norm(dim=-1, keepdim=True)
-            #     # eat:torch.Size([14, 785, 1024])
-            #     # text_feats:torch.Size([1, 2, 1024])
-            #     similarity, _ = compute_similarity(feat, text_feats)
-            #     similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
-            #     anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
-            #     normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
+            normal_map_lst = []
+            for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
+                feat = feat / feat.norm(dim=-1, keepdim=True)
+                # eat:torch.Size([14, 785, 1024])
+                # text_feats:torch.Size([1, 2, 1024])
+                similarity, _ = compute_similarity(feat, text_feats)
+                similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
+                anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
+                normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
             for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat), (cls_repair_vision_feat, x)]:
                 feat_r = feat_r[:, 1:, :]
                 feat = feat[:, 1:, :]
@@ -324,16 +326,22 @@ def train(args):
             for num in range(len(diff_maps_list)):
                 loss_1 += loss_focal(diff_maps_list[num], gt)
                 loss_1 += loss_dice(diff_maps_list[num][:, 1, :, :], gt)
+
+            for num in range(len(normal_map_lst)):
+                loss_2 += loss_focal(normal_map_lst[num], gt_normal)
+                loss_2 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
+            loss_2 = loss_2 / len(anomaly_map_lst)
+
             loss_1 = loss_1 / len(anomaly_map_lst)
-            (loss + loss_1).backward()  # 计算梯度
+            (loss + loss_1 + loss_2).backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
-                loss_list.append(loss + loss_1)
+                loss_list.append(loss + loss_1 + loss_2)
                 print(
-                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n'
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n'
                 del loss, repair_multimodal_vision_feat, multimodal_vision_feat, cls_repair_vision_feat, x, text_feats
                 torch.cuda.empty_cache()
             else:
