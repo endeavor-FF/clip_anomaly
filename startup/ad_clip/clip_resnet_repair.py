@@ -169,7 +169,7 @@ class FusionNet(nn.Module):
         # print(f'attn_output:{attn_output.shape}')
         # print(f'fusion_feat:{fusion_feat.shape}')
         # 残差连接和归一化
-        attn_output = self.norm(attn_output + fusion_feat)
+        attn_output = self.norm(attn_output)
         # 通道变换
         attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)
         output = self.channel_transform(attn_output)
