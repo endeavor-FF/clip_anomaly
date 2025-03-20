@@ -24,15 +24,29 @@ from PIL import Image
 class HybridRepairLayer(nn.Module):
     def __init__(self, proj_dim):
         super().__init__()
+        # Transformer 部分
         self.transformer = nn.TransformerEncoderLayer(proj_dim, nhead=8)
+        self.norm1 = nn.LayerNorm(proj_dim)
+        self.dropout1 = nn.Dropout(0.1)
+        # 卷积部分
         self.conv_block = nn.Sequential(
             nn.Conv1d(proj_dim, proj_dim, kernel_size=3, padding=1),
-            nn.GroupNorm(8, proj_dim)
+            nn.GroupNorm(8, proj_dim),
+            nn.ReLU(inplace=True)
         )
+        self.norm2 = nn.LayerNorm(proj_dim)
+        self.dropout2 = nn.Dropout(0.1)
 
     def forward(self, x):
-        x = self.transformer(x)
-        return x + self.conv_block(x.permute(0, 2, 1)).permute(0, 2, 1)
+        # Transformer
+        x_trans = self.transformer(x)
+        x_trans = self.norm1(x + x_trans)  # 残差连接和归一化
+        x_trans = self.dropout1(x_trans)
+        # 卷积
+        x_conv = self.conv_block(x_trans.permute(0, 2, 1)).permute(0, 2, 1)
+        x_conv = self.norm2(x_trans + x_conv)  # 残差连接和归一化
+        x_conv = self.dropout2(x_conv)
+        return x_conv
 
 
 class EnhancedCMARNet(nn.Module):
@@ -43,6 +57,7 @@ class EnhancedCMARNet(nn.Module):
             HybridRepairLayer(proj_dim=1024)
             for _ in range(num_layers)
         ])
+        self.norm1 = nn.LayerNorm(1024)
         self.gate_network = nn.Sequential(
             nn.Linear(1024 * 2, 1024),
             nn.Sigmoid()
@@ -61,6 +76,7 @@ class EnhancedCMARNet(nn.Module):
             key=text_feat,
             value=text_feat
         )
+        attn_output = self.norm1(attn_output)
         visual_features = attn_output
         for layer in self.repair_layers:
             # original_feat = visual_features.clone()
