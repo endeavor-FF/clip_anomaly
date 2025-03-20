@@ -7,6 +7,8 @@
 @Desc   : 
 """
 import torch
+import matplotlib.pyplot as plt
+import seaborn as sns
 import torch.nn.functional as F
 import startup.ori_clip_model_resnet as CS_CLIP
 from torchvision.transforms import Compose, Resize, ToTensor, Normalize
@@ -19,6 +21,24 @@ import numpy as np
 
 BICUBIC = InterpolationMode.BICUBIC
 from PIL import Image
+
+
+class SEBlock(nn.Module):
+    def __init__(self, in_channels, reduction=16):
+        super(SEBlock, self).__init__()
+        self.global_avg_pool = nn.AdaptiveAvgPool2d(1)  # (B, C, 1, 1)
+        self.fc = nn.Sequential(
+            nn.Linear(in_channels, in_channels // reduction, bias=False),
+            nn.ReLU(inplace=True),
+            nn.Linear(in_channels // reduction, in_channels, bias=False),
+            nn.Sigmoid()  # 归一化到 0~1
+        )
+
+    def forward(self, x):
+        B, C, H, W = x.shape
+        y = self.global_avg_pool(x).view(B, C)  # (B, C)
+        y = self.fc(y).view(B, C, 1, 1)  # (B, C, 1, 1)
+        return x * y  # 按通道加权
 
 
 class HybridRepairLayer(nn.Module):
@@ -101,7 +121,7 @@ class FusionNet(nn.Module):
             nn.ReLU(inplace=True)
         )
         # 自注意力机制
-        self.self_attention = nn.MultiheadAttention(embed_dim=1792, num_heads=8)
+        # self.self_attention = nn.MultiheadAttention(embed_dim=1792, num_heads=8)
         self.norm = nn.LayerNorm(1792)
         # 通道变换
         self.channel_transform = nn.Sequential(
@@ -109,6 +129,7 @@ class FusionNet(nn.Module):
             nn.BatchNorm2d(2048),
             nn.ReLU(inplace=True)
         )
+        self.b = SEBlock(1792)
 
     def forward(self, x):
         '''
@@ -125,8 +146,17 @@ class FusionNet(nn.Module):
         fusion_feat = F.layer_norm(fusion_feat, fusion_feat.size()[1:])
         # 自注意力机制
         bs, c, h, w = fusion_feat.shape
-        fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
-        attn_output, _ = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
+        # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
+        # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
+        attn_output = self.b(fusion_feat)
+        # # 784 784 attn
+        # plt.figure(figsize=(12, 8))
+        # sns.heatmap(attn[0, :, :].detach().cpu().numpy(), fmt='.2f', cmap='viridis')
+        # plt.title(f'Attention Map')
+        # plt.xlabel('Tokens')
+        # plt.ylabel('Tokens')
+        # plt.show()
+
         attn_output = attn_output
         # print(f'attn_output:{attn_output.shape}')
         # print(f'fusion_feat:{fusion_feat.shape}')
@@ -136,90 +166,6 @@ class FusionNet(nn.Module):
         attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)
         output = self.channel_transform(attn_output)
         return output  # (bs, 2048, h, w)
-
-
-class LearnableTokenCLIP(nn.Module):
-    def __init__(self,
-                 text_model,
-                 num_tokens=11,
-                 train_layers=11,
-                 insert_position=7):  # 指定插入位置
-        super().__init__()
-
-        # 加载原始CLIP模型
-        self.text_encoder = text_model
-        self.token_dim = self.text_encoder.width
-
-        # 冻结所有参数
-        for param in self.text_encoder.parameters():
-            param.requires_grad = False
-
-        # 为前N层注入可学习token
-        self.num_tokens = num_tokens
-        self.train_layers = train_layers
-        self.insert_position = insert_position  # 保存插入位置
-        self._inject_learnable_tokens()
-
-    def _inject_learnable_tokens(self):
-        """分层注入可学习token参数"""
-        for layer_idx in range(self.train_layers):
-            # 为每层创建独立token
-            tokens = nn.Parameter(
-                torch.randn(self.num_tokens, self.token_dim) * 0.02
-            )
-            self.register_parameter(
-                f"learn_tokens_{layer_idx}", tokens
-            )
-
-            # 修改前向传播方法
-            original_layer = self.text_encoder.resblocks[layer_idx]
-            self.text_encoder.resblocks[layer_idx] = (
-                self._wrap_layer(original_layer, tokens, layer_idx)
-            )
-
-    def _wrap_layer(self, original_layer, tokens, idx):
-        """创建新的层包装器"""
-
-        class CustomLayer(nn.Module):
-            def __init__(self, layer, tokens, insert_position, idx):
-                super().__init__()
-                self.layer = layer
-                self.tokens = tokens
-                self.idx = idx
-                self.insert_position = insert_position
-                self.token_norm = nn.LayerNorm(self.layer.ln_1.normalized_shape[0])
-
-            def forward(self, hidden_states, *args, **kwargs):
-                # 获取可学习token并归一化
-                learned_tokens = self.token_norm(self.tokens).unsqueeze(0).expand(hidden_states.size(0), -1, -1)
-
-                # 在指定位置插入可学习token
-                extended_states = torch.cat([
-                    hidden_states[:, :self.insert_position, :],  # 插入位置前的部分
-                    learned_tokens,  # 可学习token
-                    hidden_states[:, self.insert_position + self.tokens.shape[0]:, :]  # 插入位置后的部分
-                ], dim=1)
-
-                # 执行原始层计算
-                extended_states = extended_states.permute(1, 0, 2)
-                outputs = self.layer(extended_states, *args, **kwargs)
-                extended_states = outputs
-                if self.idx != 10:
-                    extended_states = extended_states.permute(1, 0, 2)
-
-                return extended_states
-
-        return CustomLayer(original_layer, tokens, self.insert_position, idx)
-
-    def get_trainable_params(self):
-        """获取可训练参数"""
-        return [p for n, p in self.named_parameters() if "learn_tokens_" in n]
-
-    def get_trainable_dict(self):
-        return {name: param for name, param in self.named_parameters() if "learn_tokens_" in name}
-
-    def forward(self, input_ids, **kwargs):
-        return self.text_encoder(input_ids, **kwargs)
 
 
 class LearnablePrompt(nn.Module):
@@ -335,6 +281,89 @@ class CLIP4Repair(nn.Module):
 #     attn_layer_3 = self.get_attn_pooling(layer_3)  # [1, 197, 1024] 14 * 14 + 1
 #
 #     text_features = self.build_text_feature_gallery(category)  # 2 1024  [2, 1024]
+
+class LearnableTokenCLIP(nn.Module):
+    def __init__(self,
+                 text_model,
+                 num_tokens=11,
+                 train_layers=11,
+                 insert_position=7):  # 指定插入位置
+        super().__init__()
+
+        # 加载原始CLIP模型
+        self.text_encoder = text_model
+        self.token_dim = self.text_encoder.width
+
+        # 冻结所有参数
+        for param in self.text_encoder.parameters():
+            param.requires_grad = False
+
+        # 为前N层注入可学习token
+        self.num_tokens = num_tokens
+        self.train_layers = train_layers
+        self.insert_position = insert_position  # 保存插入位置
+        self._inject_learnable_tokens()
+
+    def _inject_learnable_tokens(self):
+        """分层注入可学习token参数"""
+        for layer_idx in range(self.train_layers):
+            # 为每层创建独立token
+            tokens = nn.Parameter(
+                torch.randn(self.num_tokens, self.token_dim) * 0.02
+            )
+            self.register_parameter(
+                f"learn_tokens_{layer_idx}", tokens
+            )
+
+            # 修改前向传播方法
+            original_layer = self.text_encoder.resblocks[layer_idx]
+            self.text_encoder.resblocks[layer_idx] = (
+                self._wrap_layer(original_layer, tokens, layer_idx)
+            )
+
+    def _wrap_layer(self, original_layer, tokens, idx):
+        """创建新的层包装器"""
+
+        class CustomLayer(nn.Module):
+            def __init__(self, layer, tokens, insert_position, idx):
+                super().__init__()
+                self.layer = layer
+                self.tokens = tokens
+                self.idx = idx
+                self.insert_position = insert_position
+                self.token_norm = nn.LayerNorm(self.layer.ln_1.normalized_shape[0])
+
+            def forward(self, hidden_states, *args, **kwargs):
+                # 获取可学习token并归一化
+                learned_tokens = self.token_norm(self.tokens).unsqueeze(0).expand(hidden_states.size(0), -1, -1)
+
+                # 在指定位置插入可学习token
+                extended_states = torch.cat([
+                    hidden_states[:, :self.insert_position, :],  # 插入位置前的部分
+                    learned_tokens,  # 可学习token
+                    hidden_states[:, self.insert_position + self.tokens.shape[0]:, :]  # 插入位置后的部分
+                ], dim=1)
+
+                # 执行原始层计算
+                extended_states = extended_states.permute(1, 0, 2)
+                outputs = self.layer(extended_states, *args, **kwargs)
+                extended_states = outputs
+                if self.idx != 10:
+                    extended_states = extended_states.permute(1, 0, 2)
+
+                return extended_states
+
+        return CustomLayer(original_layer, tokens, self.insert_position, idx)
+
+    def get_trainable_params(self):
+        """获取可训练参数"""
+        return [p for n, p in self.named_parameters() if "learn_tokens_" in n]
+
+    def get_trainable_dict(self):
+        return {name: param for name, param in self.named_parameters() if "learn_tokens_" in name}
+
+    def forward(self, input_ids, **kwargs):
+        return self.text_encoder(input_ids, **kwargs)
 
 
 # 加载并预处理图像
