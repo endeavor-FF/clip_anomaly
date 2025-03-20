@@ -314,9 +314,11 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    val_dataset = VisaDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                              mode='test', train_data='test', product_list=['capsules'])
+    args.val_datasets_path = '/Users/fengfeng/Desktop/new_mvtec'
+    val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
+                              mode='test', train_data='test', product_list=['cable'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
+    args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/epoch_40.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.repair_module.load_state_dict(checkpoint['repair_module'])

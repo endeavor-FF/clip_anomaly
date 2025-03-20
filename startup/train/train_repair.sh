@@ -15,7 +15,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair"
-experiment_name="all_loss"
+experiment_name="all_loss_op"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/aug_dice/cable_epoch_40.pth"
 resume_ckp=''
 python "$SCRIPT_DIR/train_repair.py" --train_datasets_name "$train_datasets_name" \

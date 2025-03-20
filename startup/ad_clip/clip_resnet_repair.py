@@ -70,28 +70,54 @@ class EnhancedCMARNet(nn.Module):
         return visual_features
 
 
+
 class FusionNet(nn.Module):
     def __init__(self):
         super(FusionNet, self).__init__()
-        self.downsample_conv = nn.Conv2d(256, 256, kernel_size=3, stride=2, padding=1)
-        self.upsample_conv = nn.ConvTranspose2d(1024, 1024, kernel_size=4, stride=2, padding=1)
+        # 下采样和上采样
+        self.downsample_conv = nn.Sequential(
+            nn.Conv2d(256, 256, kernel_size=3, stride=2, padding=1),
+            nn.BatchNorm2d(256),
+            nn.ReLU(inplace=True)
+        )
+        self.upsample_conv = nn.Sequential(
+            nn.ConvTranspose2d(1024, 1024, kernel_size=4, stride=2, padding=1),
+            nn.BatchNorm2d(1024),
+            nn.ReLU(inplace=True)
+        )
+        # 自注意力机制
         self.self_attention = nn.MultiheadAttention(embed_dim=1792, num_heads=8)
-        self.channel_transform = nn.Conv2d(1792, 2048, kernel_size=1)
+        self.norm = nn.LayerNorm(1792)
+        # 通道变换
+        self.channel_transform = nn.Sequential(
+            nn.Conv2d(1792, 2048, kernel_size=1),
+            nn.BatchNorm2d(2048),
+            nn.ReLU(inplace=True)
+        )
 
     def forward(self, x):
         '''
-        bs d w h
+        输入: layer1, layer2, layer3 (ResNet的不同尺度特征)
+        输出: 融合后的特征 (bs, 2048, h, w)
         '''
         layer1, layer2, layer3 = x
+        # 下采样和上采样
         layer1 = self.downsample_conv(layer1)
         layer3 = self.upsample_conv(layer3)
-        fusion_feat = torch.concat([layer1, layer2, layer3], dim=1)
+        # 拼接特征
+        fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)
+        # 归一化
+        fusion_feat = F.layer_norm(fusion_feat, fusion_feat.size()[1:])
+        # 自注意力机制
         bs, c, h, w = fusion_feat.shape
-        fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)
+        fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         attn_output, _ = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
-        attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)
+        attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)  # (bs, c, h, w)
+        # 残差连接和归一化
+        attn_output = self.norm(attn_output + fusion_feat)
+        # 通道变换
         output = self.channel_transform(attn_output)
-        return output  # bs c h w
+        return output  # (bs, 2048, h, w)
 
 
 class LearnableTokenCLIP(nn.Module):
