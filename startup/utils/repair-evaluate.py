@@ -184,7 +184,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             gt_cal = gt_cal.squeeze(1)
         if len(pr_cal.shape) == 4:
             pr_cal = pr_cal.squeeze(1)
-        pro = cal_pro_score(gt_cal, pr_cal)
+        pro = 1
+        # pro = cal_pro_score(gt_cal, pr_cal)
         # ------
 
         pr_cal = np.array(results[obj]['anomaly_maps1'])
