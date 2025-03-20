@@ -143,13 +143,13 @@ class FusionNet(nn.Module):
         # 拼接特征
         fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)
         # 归一化
-        fusion_feat = F.layer_norm(fusion_feat, fusion_feat.size()[1:])
+        # fusion_feat = F.layer_norm(fusion_feat, fusion_feat.size()[1:])
         # 自注意力机制
         bs, c, h, w = fusion_feat.shape
         # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
         attn_output, attn = self.b(fusion_feat)
-        print(f'attn_output:{attn_output.shape}')
+        # print(f'attn_output:{attn_output.shape}')
         # channel_weights = attn.squeeze().cpu().detach().numpy()
         # plt.figure(figsize=(12, 4))
         # plt.bar(np.arange(len(channel_weights)), channel_weights, color='b')
@@ -165,13 +165,14 @@ class FusionNet(nn.Module):
         # plt.ylabel('Tokens')
         # plt.show()
 
-        attn_output = attn_output
+        attn_output = attn_output.permute(0, 2, 3, 1).view(bs, h * w, c)
         # print(f'attn_output:{attn_output.shape}')
         # print(f'fusion_feat:{fusion_feat.shape}')
         # 残差连接和归一化
-        attn_output = self.norm(attn_output)
+        attn_output = self.norm(attn_output)  # bs 7 19
+
         # 通道变换
-        attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)
+        attn_output = attn_output.permute(0, 2, 1).view(bs, c, h, w)
         output = self.channel_transform(attn_output)
         return output  # (bs, 2048, h, w)
 
