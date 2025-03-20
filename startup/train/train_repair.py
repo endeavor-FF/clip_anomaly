@@ -329,6 +329,8 @@ def train(args):
                 loss += loss_focal(anomaly_map_lst[num], gt)
                 loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
             loss = loss / len(anomaly_map_lst)
+
+
             for num in range(len(diff_maps_list)):
                 loss_1 += loss_focal(diff_maps_list[num], gt)
                 loss_1 += loss_dice(diff_maps_list[num], gt)

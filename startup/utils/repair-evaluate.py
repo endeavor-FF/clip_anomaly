@@ -108,9 +108,14 @@ def evaluate(val_dataloader, model, device, save_path=None):
             sim = sim.reshape(feat_r.shape[0], side, side, -1)
             similarity = sim.sum(-1, keepdims=True)
             similarity = torch.sigmoid(similarity)
+            similarity = similarity.permute(0, 3, 1, 2)
             sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
+            sm = sm.permute(0, 2, 3, 1)
             anomaly_map = torch.sigmoid(sm)  # b h w 2
-            diff_maps_list.append(anomaly_map.squeeze())
+            diff_maps_list.append(anomaly_map.squeeze().to('cpu').detach().numpy())
+        score_map = np.stack(diff_maps_list)
+        score_map_mean = np.mean(score_map, axis=0, keepdims=False)
+        results[img_name[0]]['anomaly_maps1'].append(score_map_mean)  # (b,518,518)
         anomaly_map_lst = []
         for feat in [multi_feat, cls_feat]:
             feat = feat / feat.norm(dim=-1, keepdim=True)
@@ -122,15 +127,14 @@ def evaluate(val_dataloader, model, device, save_path=None):
         score_map_mean = np.mean(score_map, axis=0, keepdims=False)
         results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
 
-
         # score_map_mean = np.mean(score_map_en, axis=0, keepdims=False)
         # results[img_name[0]]['anomaly_maps1'].append(score_map_mean)  # (b,518,518)
         #
         # score_map_mean = np.mean(score_map_de, axis=0, keepdims=False)
         # results[img_name[0]]['anomaly_maps2'].append(score_map_mean)  # (b,518,518)
 
-        if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(), class_name + '_ori',
-                                              save_path)
+        # if save_path is not None: visual_util(score_map, path, gt.detach().cpu().numpy(), class_name + '_ori',
+        #                                       save_path)
         # if save_path is not None: visual_util(score_map_en, path, gt.detach().cpu().numpy(), class_name + '_en',
         #                                       save_path)
         # if save_path is not None: visual_util(score_map_de, path, gt.detach().cpu().numpy(), class_name + '_de',
@@ -164,7 +168,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table2.append(obj)
 
         results[obj]['anomaly_maps'] = np.concatenate(results[obj]['anomaly_maps'], axis=0)  # (b 518 518)
-        # results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)  # (b 518 518)
+        results[obj]['anomaly_maps1'] = np.concatenate(results[obj]['anomaly_maps1'], axis=0)  # (b 518 518)
         # results[obj]['anomaly_maps2'] = np.concatenate(results[obj]['anomaly_maps2'], axis=0)  # (b 518 518)
 
         pr_sp_tmp = np.array(results[obj]['pr_sp'])
@@ -183,14 +187,13 @@ def evaluate(val_dataloader, model, device, save_path=None):
         pro = cal_pro_score(gt_cal, pr_cal)
         # ------
 
-        # pr_cal = np.array(results[obj]['anomaly_maps1'])
-        #
-        # if len(gt_cal.shape) == 4:
-        #     gt_cal = gt_cal.squeeze(1)
-        # if len(pr_cal.shape) == 4:
-        #     pr_cal = pr_cal.squeeze(1)
-        # pro1 = cal_pro_score(gt_cal, pr_cal)
-        # pr_cal = np.array(results[obj]['anomaly_maps2'])
+        pr_cal = np.array(results[obj]['anomaly_maps1'])
+
+        if len(gt_cal.shape) == 4:
+            gt_cal = gt_cal.squeeze(1)
+        if len(pr_cal.shape) == 4:
+            pr_cal = pr_cal.squeeze(1)
+        pro1 = cal_pro_score(gt_cal, pr_cal)
 
         # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
         # if len(gt_cal.shape) == 4:
@@ -212,7 +215,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         table.append(str(np.round(pro * 100, decimals=1)))
         table.append(str(np.round(image_auroc * 100, decimals=1)))
         table.append(str(np.round(image_ap * 100, decimals=1)))
-        # table.append(str(np.round(pro1 * 100, decimals=1)))
+        table.append(str(np.round(pro1 * 100, decimals=1)))
         # table.append(str(np.round(pro2 * 100, decimals=1)))
 
         pixel_auroc_lst.append(pixel_auroc * 100)
@@ -228,7 +231,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
                      str(np.round(np.mean(image_auroc_lst), decimals=1)),
                      str(np.round(np.mean(image_ap_lst), decimals=1))])
     result = tabulate(table_ls,
-                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap'],
+                      headers=['objects', 'pixel_auroc', 'pixel_aupro', 'image_auroc', 'image_ap', 'pro1'],
                       tablefmt="pipe")
 
     end_time = time.time()
@@ -310,7 +313,7 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     val_dataset = VisaDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                              mode='test', train_data='test', product_list=['cable'])
+                              mode='test', train_data='test', product_list=['capsules'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
