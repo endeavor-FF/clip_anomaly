@@ -149,6 +149,7 @@ class FusionNet(nn.Module):
         # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
         attn_output, attn = self.b(fusion_feat)
+        print(f'attn_output:{attn_output.shape}')
         # channel_weights = attn.squeeze().cpu().detach().numpy()
         # plt.figure(figsize=(12, 4))
         # plt.bar(np.arange(len(channel_weights)), channel_weights, color='b')
