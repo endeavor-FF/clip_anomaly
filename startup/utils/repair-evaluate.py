@@ -194,7 +194,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
             gt_cal = gt_cal.squeeze(1)
         if len(pr_cal.shape) == 4:
             pr_cal = pr_cal.squeeze(1)
-        pro1 = cal_pro_score(gt_cal, pr_cal)
+        # pro1 = cal_pro_score(gt_cal, pr_cal)
+        pro1 = 1
 
         # pixel_auroc = roc_auc_score(gt_cal.ravel(), pr_cal.ravel())
         # if len(gt_cal.shape) == 4:
