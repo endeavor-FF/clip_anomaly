@@ -38,7 +38,7 @@ class SEBlock(nn.Module):
         B, C, H, W = x.shape
         y = self.global_avg_pool(x).view(B, C)  # (B, C)
         y = self.fc(y).view(B, C, 1, 1)  # (B, C, 1, 1)
-        return x * y  # 按通道加权
+        return x * y, y  # 按通道加权
 
 
 class HybridRepairLayer(nn.Module):
@@ -148,7 +148,14 @@ class FusionNet(nn.Module):
         bs, c, h, w = fusion_feat.shape
         # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
-        attn_output = self.b(fusion_feat)
+        attn_output, attn = self.b(fusion_feat)
+        # channel_weights = attn.squeeze().cpu().detach().numpy()
+        # plt.figure(figsize=(12, 4))
+        # plt.bar(np.arange(len(channel_weights)), channel_weights, color='b')
+        # plt.xlabel("Channel Index")
+        # plt.ylabel("Attention Weight")
+        # plt.title("SEBlock Channel Attention Visualization")
+        # plt.show()
         # # 784 784 attn
         # plt.figure(figsize=(12, 8))
         # sns.heatmap(attn[0, :, :].detach().cpu().numpy(), fmt='.2f', cmap='viridis')
