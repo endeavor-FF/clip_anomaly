@@ -310,7 +310,7 @@ def train(args):
                 print(f'similarity:{similarity.shape}')  # b 28 28 1
                 similarity = similarity.permute(0, 3, 1, 2)  # b 1 28 28
                 sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
-                sm = sm.permute(0, 3, 1, 2)  #
+                sm = sm.permute(0, 2, 3, 1)
                 anomaly_map = torch.sigmoid(sm)  # b h w 1
                 print(f'anomaly_map:{anomaly_map.shape}')
                 diff_maps_list.append(anomaly_map.squeeze())
@@ -393,6 +393,10 @@ if __name__ == '__main__':
     idx:18:x_len:2
     idx:24:x_len:2
     '''
+    # similarity = torch.randn(22,2,28,28)
+    # sm = torch.nn.functional.interpolate(similarity, 224, mode='bilinear')
+    # sm = sm.permute(0, 2, 3, 1)
+    # print(sm.shape)
 
     # loss_focal = FocalLoss()
     # m = torch.randn(14, 2, 244, 244)
