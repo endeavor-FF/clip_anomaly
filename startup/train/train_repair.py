@@ -42,7 +42,10 @@ class FocalCustomLoss(nn.Module):
         :return: 计算后的 Focal Loss 值
         """
         # 1. 获取类别 1（异常）的概率
-        p_t = pred[:, 1, :, :]  # (batch_size, 224, 224)
+        if len(pred.shape) == 4:
+            p_t = pred[:, 1, :, :]  # (batch_size, 224, 224)
+        else:
+            p_t = pred
 
         # 2. 计算 focal loss 所需的 pt
         pt = p_t * target + (1 - p_t) * (1 - target)  # 如果 target=1，则用 p_t，否则用 (1 - p_t)
@@ -304,9 +307,11 @@ def train(args):
                 sim = sim.reshape(feat_r.shape[0], side, side, -1)
                 similarity = sim.sum(-1, keepdims=True)
                 similarity = torch.sigmoid(similarity)
-                print(f'similarity:{similarity.shape}')
+                print(f'similarity:{similarity.shape}')  # b 28 28 1
+                similarity = similarity.permute(0, 3, 1, 2)  # b 1 28 28
                 sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
-                anomaly_map = torch.sigmoid(sm)  # b h w 2
+                sm = sm.permute(0, 3, 1, 2)  #
+                anomaly_map = torch.sigmoid(sm)  # b h w 1
                 print(f'anomaly_map:{anomaly_map.shape}')
                 diff_maps_list.append(anomaly_map.squeeze())
 
@@ -326,7 +331,7 @@ def train(args):
             loss = loss / len(anomaly_map_lst)
             for num in range(len(diff_maps_list)):
                 loss_1 += loss_focal(diff_maps_list[num], gt)
-                loss_1 += loss_dice(diff_maps_list[num][:, 1, :, :], gt)
+                loss_1 += loss_dice(diff_maps_list[num], gt)
 
             for num in range(len(normal_map_lst)):
                 loss_2 += loss_focal(normal_map_lst[num], gt_normal)
