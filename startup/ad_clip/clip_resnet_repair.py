@@ -113,6 +113,8 @@ class FusionNet(nn.Module):
         fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         attn_output, _ = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
         attn_output = attn_output.permute(1, 2, 0).view(bs, c, h, w)  # (bs, c, h, w)
+        print(f'attn_output:{attn_output.shape}')
+        print(f'fusion_feat:{fusion_feat.shape}')
         # 残差连接和归一化
         attn_output = self.norm(attn_output + fusion_feat)
         # 通道变换
