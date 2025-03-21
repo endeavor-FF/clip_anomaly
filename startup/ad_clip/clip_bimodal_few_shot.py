@@ -96,6 +96,9 @@ class BiModalCLIP(nn.Module):
     
     '''
 
+    def get_trans(self):
+        return self.trans
+
     def set_model_surgery(self):
         if self.model.visual.attn == None:
             # apply architecture surgery on the last 6 blocks
