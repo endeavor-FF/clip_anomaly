@@ -21,6 +21,23 @@ from PIL import Image, ImageFilter, ImageEnhance, ImageDraw
 import numpy as np
 import random
 
+dict_normal_reference = {
+    'bottle': '/root/autodl-tmp/Mvtec/bottle/train/good/000.png',
+    'grid': '/root/autodl-tmp/Mvtec/grid/train/good/000.png',
+    'transistor': '/root/autodl-tmp/Mvtec/transistor/train/good/000.png',
+    'cable': '/root/autodl-tmp/Mvtec/cable/train/good/000.png',
+    'hazelnut': '/root/autodl-tmp/Mvtec/hazelnut/train/good/000.png',
+    'screw': '/root/autodl-tmp/Mvtec/screw/train/good/000.png',
+    'wood': '/root/autodl-tmp/Mvtec/wood/train/good/000.png',
+    'capsule': '/root/autodl-tmp/Mvtec/capsule/train/good/000.png',
+    'leather': '/root/autodl-tmp/Mvtec/leather/train/good/000.png',
+    'metal_nut': '/root/autodl-tmp/Mvtec/metal_nut/train/good/000.png',
+    'tile': '/root/autodl-tmp/Mvtec/tile/train/good/000.png',
+    'zipper': '/root/autodl-tmp/Mvtec/zipper/train/good/000.png',
+    'carpet': '/root/autodl-tmp/Mvtec/carpet/train/good/000.png',
+    'pill': '/root/autodl-tmp/Mvtec/pill/train/good/000.png',
+}
+
 
 def region_augmentation_pil_center(image,
                                    prob_dist=[0.35, 0.35, 0, 0.3],
@@ -219,6 +236,7 @@ class MVTecDataset(data.Dataset):
         #     img, img_mask = self.combine_img(cls_name)
         # else:
         img = Image.open(os.path.join(self.root, img_path))
+        normal_img = Image.open(dict_normal_reference[data['cls_name']])
         augment_img, _, aug_mask = region_augmentation_pil_center(img)
         if anomaly == 0:
             img_mask = Image.fromarray(np.zeros((img.size[1], img.size[0])), mode='L')
@@ -238,13 +256,14 @@ class MVTecDataset(data.Dataset):
 
         # img, img_mask = self.Trans(img, img_mask)
         img = self.transform(img) if self.transform is not None else img
+        normal_img = self.transform(normal_img) if self.transform is not None else normal_img
         augment_img = self.transform(augment_img) if self.transform is not None else augment_img
         img_mask = self.target_transform(
             img_mask) if self.target_transform is not None and img_mask is not None else img_mask
         aug_mask = self.target_transform(
             aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
         img_mask = [] if img_mask is None else img_mask
-        return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
+        return {'img': img, 'img_mask': img_mask, 'normal_img': normal_img, 'cls_name': cls_name, 'anomaly': anomaly,
                 'img_path': os.path.join(self.root, img_path), 'augment_img': augment_img, 'aug_mask': aug_mask}
 
 

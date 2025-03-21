@@ -155,7 +155,7 @@ class AttentionPool2d(nn.Module):
             new_pos = self.positional_embedding[1:, :].reshape(-1, side, side, x.shape[-1]).permute(0, 3, 1, 2)
             new_pos = torch.nn.functional.interpolate(new_pos, (new_side, new_side), mode='bilinear')
             new_pos = new_pos.reshape(-1, x.shape[-1], new_side * new_side).transpose(1, 2)
-            positional_embedding = nn.Parameter( torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
+            positional_embedding = nn.Parameter(torch.cat([self.positional_embedding[:1, :], new_pos[0]], 0))
             x = x + positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
             # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
             x, x_ori = self.attn(x.transpose(0, 1))
@@ -347,6 +347,7 @@ class ResidualAttentionBlock(nn.Module):
 
         # singl path before "d"
         else:
+            # LND
             x = x + self.attention(self.ln_1(x))
             x = x + self.mlp(self.ln_2(x))
         return x

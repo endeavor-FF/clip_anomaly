@@ -13,3 +13,4 @@ from startup.ad_clip.clip_vision_repair import CLIPVisionWithRepair
 from startup.ad_clip.clip_distillation import CLIPDistill4AD, Decoder
 from startup.ad_clip.clip_norm_distillation import MRKD4AD
 from startup.ad_clip.clip_resnet_repair import CLIP4Repair
+from startup.ad_clip.clip_bimodal_few_shot import BiModalCLIP
