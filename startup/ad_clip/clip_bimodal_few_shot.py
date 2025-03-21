@@ -343,8 +343,90 @@ class BiModalCLIP(nn.Module):
 
 if __name__ == '__main__':
     pass
-    # x = torch.randn(3, 3, 336, 336)
+    # class FocalCustomLoss(nn.Module):
+    #     def __init__(self, alpha=0.25, gamma=2.0, reduction='mean'):
+    #         """
+    #         Focal Loss for pixel-wise classification.
+    #         :param alpha: 平衡正负类别的权重因子，默认0.25
+    #         :param gamma: 调节难易样本损失的衰减程度，默认2.0
+    #         :param reduction: 计算方式，可选 'mean', 'sum', or 'none'
+    #         """
+    #         super(FocalCustomLoss, self).__init__()
+    #         self.alpha = alpha
+    #         self.gamma = gamma
+    #         self.reduction = reduction
+    #
+    #     def forward(self, pred, target):
+    #         """
+    #         :param pred: 形状 (batch_size, 2, 224, 224)，已 softmax 归一化的概率
+    #         :param target: 形状 (batch_size, 224, 224)，类别索引（0：正常，1：异常）
+    #         :return: 计算后的 Focal Loss 值
+    #         """
+    #         # 1. 获取类别 1（异常）的概率
+    #         if len(pred.shape) == 4:
+    #             p_t = pred[:, 1, :, :]  # (batch_size, 224, 224)
+    #         else:
+    #             p_t = pred
+    #
+    #         # 2. 计算 focal loss 所需的 pt
+    #         pt = p_t * target + (1 - p_t) * (1 - target)  # 如果 target=1，则用 p_t，否则用 (1 - p_t)
+    #
+    #         # 3. 计算 focal loss
+    #         focal_weight = self.alpha * target + (1 - self.alpha) * (1 - target)  # 类别权重
+    #         focal_weight = focal_weight * ((1 - pt) ** self.gamma)  # 重点关注困难样本
+    #         loss = -focal_weight * torch.log(pt + 1e-8)  # 避免 log(0) 的数值错误
+    #
+    #         # 4. 计算最终 loss
+    #         if self.reduction == 'mean':
+    #             return loss.mean()
+    #         elif self.reduction == 'sum':
+    #             return loss.sum()
+    #         else:
+    #             return loss  # 'none' 时返回逐像素 loss
+    #
+    #
+    # from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
+    #     PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss
+    #
+    # torch.autograd.set_detect_anomaly(True)
+    # loss, loss_1 = 0, 0
+    # x = torch.randn(1, 3, 336, 336)
     # model = BiModalCLIP('cpu')
-    # model(x)
-
-    # print(tmp)
+    # image_size = 334
+    # model.prompt_learner.train()
+    # loss_focal = FocalCustomLoss()
+    # loss_dice = BinaryDiceLoss()
+    # new_final_inference, text_feat_cls, new_final_reference = model(x, x)
+    # new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
+    # new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+    #
+    # new_final_reference = new_final_reference[:, 1:, :]  # bs 576 768
+    # new_final_reference = new_final_reference / new_final_reference.norm(dim=-1, keepdim=True)
+    #
+    # side = int(new_final_reference.shape[1] ** 0.5)
+    # visual_map = new_final_inference * new_final_reference  # bs 576 768
+    # visual_map = visual_map.sum(-1, keepdims=True)  # bs 576 1
+    # visual_map = torch.softmax(visual_map, dim=-1)
+    # visual_map = visual_map.permute(0, 2, 1).view(visual_map.shape[0], -1, side, side)
+    # visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
+    # visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
+    #
+    # new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
+    # text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
+    #
+    # text_feat_cls = text_feat_cls / text_feat_cls.norm(dim=-1, keepdim=True)
+    # multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
+    # multimodal_map = multimodal_map.sum(-1)
+    # multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
+    # multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
+    # multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
+    # multimodal_map = torch.softmax(multimodal_map, dim=1)
+    # # print(f'multimodal_map:{multimodal_map.shape}')
+    # # print(f'visual_map:{visual_map.shape}')
+    # gt = torch.zeros(1, 334, 334)
+    # loss += loss_focal(multimodal_map, gt)
+    # loss += loss_dice(multimodal_map[:, 1, :, :], gt)
+    # loss_1 += loss_dice(visual_map, gt)
+    # (loss + loss_1).backward()  # 计算梯度
+    #
+    # # print(tmp)

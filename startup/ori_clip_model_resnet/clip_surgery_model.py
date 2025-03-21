@@ -330,20 +330,38 @@ class ResidualAttentionBlock(nn.Module):
                 x, x_ori = x
                 x_res = self.attention(self.ln_1(x_ori))
                 x_res, x_ori_res = x_res
-                x_ori += x_ori_res
+
+                # 避免 inplace 操作
+                x_ori = x_ori + x_ori_res  # ✅ 改成非 inplace 方式
                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                x += x_res  # skip ffn for the new path
+                x = x + x_res  # ✅ 也改成非 inplace
+
                 return [x, x_ori]
+                # x, x_ori = x
+                # x_res = self.attention(self.ln_1(x_ori))
+                # x_res, x_ori_res = x_res
+                # x_ori += x_ori_res
+                # x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+                # x += x_res  # skip ffn for the new path
+                # return [x, x_ori]
+
 
             # start of dual path
             else:
                 x_res = self.attention(self.ln_1(x))
                 if isinstance(x_res, list):
                     x_res, x_ori_res = x_res
-                    x_ori = x + x_ori_res
-                    x_ori = x_ori + self.mlp(self.ln_2(x_ori))
-                    x += x_res
+                    x_ori = x + x_ori_res  # ✅ 非 inplace，正确
+                    x_ori = x_ori + self.mlp(self.ln_2(x_ori))  # ✅ 非 inplace，正确
+                    x = x + x_res  # ✅ 改为非 inplace，避免梯度错误
                     return [x, x_ori]
+                # x_res = self.attention(self.ln_1(x))
+                # if isinstance(x_res, list):
+                #     x_res, x_ori_res = x_res
+                #     x_ori = x + x_ori_res
+                #     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+                #     x += x_res
+                #     return [x, x_ori]
 
         # singl path before "d"
         else:
