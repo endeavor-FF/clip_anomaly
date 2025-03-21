@@ -302,6 +302,8 @@ def train(args):
             multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
             multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
             multimodal_map = torch.softmax(multimodal_map, dim=1)
+            print(f'multimodal_map:{multimodal_map.shape}')
+            print(f'visual_map:{visual_map.shape}')
 
             loss += loss_focal(multimodal_map, gt)
             loss += loss_dice(multimodal_map[:, 1, :, :], gt)
