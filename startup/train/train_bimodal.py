@@ -12,7 +12,7 @@ import re
 import torch.nn.functional as F
 from startup.ad_clip import BiModalCLIP
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
-    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss
+    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss, HybridLoss
 import torch
 import os
 from tqdm import tqdm
@@ -260,15 +260,18 @@ def train(args):
     # print(model)
     loss_focal = FocalCustomLoss()
     loss_dice = BinaryDiceLoss()
+    hybridLoss = HybridLoss()
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
         idx = 0
+
         train_tqdm = tqdm(train_dataloader)
 
         for items in train_tqdm:
             loss = 0
             loss_1 = 0
+
             idx += 1
             image = items['img'].to(device)
             gt = items['img_mask'].squeeze().to(device)
@@ -306,20 +309,18 @@ def train(args):
             multimodal_map = torch.softmax(multimodal_map, dim=1)
             # print(f'multimodal_map:{multimodal_map.shape}')
             # print(f'visual_map:{visual_map.shape}')
-
-            loss += loss_focal(multimodal_map, gt)
-            loss += loss_dice(multimodal_map[:, 1, :, :], gt)
-            loss_1 += loss_dice(visual_map, gt)
-            (loss + loss_1).backward()  # 计算梯度
+            loss_main = hybridLoss(multimodal_map[:, 1:, :, :], gt)
+            loss_main += hybridLoss(visual_map, gt)
+            (loss_main).backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
                 optimizer.step()
                 optimizer.zero_grad()
-                loss_list.append(loss + loss_1)
+                loss_list.append(loss_main)
                 print(
-                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item()}\n'
-                del loss, new_final_inference, text_feat_cls, new_final_reference, loss_1
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
+                del loss, new_final_inference, text_feat_cls, new_final_reference
                 torch.cuda.empty_cache()
             else:
                 print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')

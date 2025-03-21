@@ -6,7 +6,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
-batch_size=5
+batch_size=6
 epochs=100
 save_freq=10
 learning_rate=1e-3
@@ -15,7 +15,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_bimodal"
-experiment_name="base"
+experiment_name="hybird_loss"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/aug_dice/cable_epoch_40.pth"
 #resume_ckp='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/all_loss_op/epoch_40.pth'
 python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_name" \
@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_nam
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_bimodal.sh > bimodal_3_21.log 2>&1 &
+#nohup bash train_bimodal.sh > bimodal_hybird_loss_3_21.log 2>&1 &

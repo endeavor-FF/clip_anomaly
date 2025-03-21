@@ -295,3 +295,88 @@ class EnhancedDualLoss(DualContrastiveLoss):
         text_loss = torch.relu(text_sim - 0.4).mean()  # 强制文本间相似度<0.5
 
         return original_loss + 0.3 * text_loss  # 调节权重
+
+
+class HybridLoss(nn.Module):
+    def __init__(self, alpha=0.5, gamma=2.0, smooth=1e-6):
+        """
+        混合损失函数：Focal BCE + Dice Loss
+        参数：
+            alpha (float): BCE损失权重 (默认0.5)
+            gamma (float): Focal Loss调节因子 (默认2.0)
+            smooth (float): 数值稳定性常数 (默认1e-6)
+        """
+        super().__init__()
+        self.alpha = alpha
+        self.gamma = gamma
+        self.smooth = smooth
+
+        # 自动处理logits的BCE损失
+        self.bce = nn.BCEWithLogitsLoss(reduction='none')
+
+    def focal_bce(self, pred, target):
+        """
+        Focal BCE损失实现
+        输入形状：
+            pred:   (N, H, W) 未经sigmoid的logits
+            target: (N, H, W) 二值化掩膜
+        """
+        # 计算基础BCE损失
+        bce = self.bce(pred, target)
+
+        # 计算概率并生成权重矩阵
+        p = torch.sigmoid(pred)
+        p_t = p * target + (1 - p) * (1 - target)  # 正确分类的概率
+        alpha_t = torch.ones_like(p) * 0.75 * target + torch.ones_like(p) * 0.25 * (1 - target)
+
+        # Focal权重计算
+        modulating_factor = (1.0 - p_t) ** self.gamma
+
+        # 组合最终损失
+        focal_loss = alpha_t * modulating_factor * bce
+
+        # 批次平均
+        return focal_loss.mean()
+
+    def dice_loss(self, pred, target):
+        """
+        Dice Loss实现（带logits支持）
+        输入形状：
+            pred:   (N, H, W) 未经sigmoid的logits
+            target: (N, H, W) 二值化掩膜
+        """
+        # 自动sigmoid处理
+        pred = torch.sigmoid(pred)
+
+        # 展平维度
+        pred_flat = pred.reshape(pred.size(0), -1)  # (N, H*W)
+        target_flat = target.reshape(target.size(0), -1).float()  # (N, H*W)
+
+        # 计算交集和并集
+        intersection = (pred_flat * target_flat).sum(dim=1)  # (N,)
+        union = pred_flat.sum(dim=1) + target_flat.sum(dim=1)  # (N,)
+
+        # Dice系数计算
+        dice = (2. * intersection + self.smooth) / (union + self.smooth)
+
+        # 返回平均损失
+        return 1 - dice.mean()
+
+    def forward(self, pred, target):
+        """
+        前向计算
+        输入形状验证：
+            pred:   (N, H, W) 模型输出logits
+            target: (N, H, W) 真实掩膜 (值域0-1)
+        """
+        # 形状验证
+        assert pred.shape == target.shape, f"形状不匹配: pred {pred.shape}, target {target.shape}"
+
+        # 计算各分量损失
+        focal_loss = self.focal_bce(pred, target)
+        dice = self.dice_loss(pred, target)
+
+        # 加权混合
+        total_loss = self.alpha * focal_loss + (1 - self.alpha) * dice
+
+        return total_loss
