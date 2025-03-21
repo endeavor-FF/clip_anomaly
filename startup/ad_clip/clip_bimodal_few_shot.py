@@ -126,7 +126,9 @@ class BiModalCLIP(nn.Module):
         embeddings = self.model.token_embedding(input_ids)
 
         batch_indices = torch.arange(input_ids.size(0))[:, None].expand(-1, self.prompt_learner.text_learnable_length)
-        embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
+        new_embeddings = embeddings.clone()
+        new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
+        embeddings = new_embeddings
         text_feat = self.model.positional_embedding.type(self.dtype) + embeddings  # bs 77 512
         text_feat = text_feat.permute(1, 0, 2)  # NLD -> LND
         l, n, d = text_feat.shape
@@ -183,7 +185,7 @@ class BiModalCLIP(nn.Module):
             cur_learned_text = self.prompt_learner.t2v(cur_learned_text, t)
             batch_indices = torch.arange(bs * 2)[:, None].expand(-1, self.prompt_learner.text_learnable_length)
 
-            tmp = text_feat[batch_indices, replace_pos]
+            tmp = text_feat[batch_indices, replace_pos].clone()
             text_feat[batch_indices, replace_pos] = cur_learned_text.view(tmp.shape[0], -1, tmp.shape[-1]) + tmp
 
             text_feat_cls = text_feat[torch.arange(text_feat.shape[0]), argmax_idx] @ self.model.text_projection  # 768
@@ -197,7 +199,9 @@ class BiModalCLIP(nn.Module):
             cur_learned_vision = cur_learned_vision + visual_feat[-2:, :, :]  # length bs 1024
             cur_learned_vision = cur_learned_vision.permute(1, 0, 2)
             cur_learned_vision = self.prompt_learner.v2t(cur_learned_vision, text_feat_cls_new)
-            visual_feat[-2:, :, :] = cur_learned_vision.permute(1, 0, 2)
+            new_visual_feat = visual_feat.clone()
+            new_visual_feat[-2:, :, :] = cur_learned_vision.permute(1, 0, 2)
+            visual_feat = new_visual_feat
         text_feat_final = text_feat_final.permute(1, 0, 2)  # bs * 2 77 768
         text_feat_cls = text_feat_final[torch.arange(text_feat_final.shape[0]), argmax_idx] @ self.model.text_projection
         text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
