@@ -174,6 +174,7 @@ def setup_seed(seed):
 
 def train(args):
     torch.autograd.set_detect_anomaly(True)
+    torch.autograd.set_detect_anomaly(True)
     torch.cuda.empty_cache()
     image_size = args.image_size
     epochs = args.epochs
@@ -293,11 +294,11 @@ def train(args):
             visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
             visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
 
-            new_final_inference = new_final_inference.unsqueeze(2)  # bs 576 1 768
+            new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
             text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
 
             text_feat_cls = text_feat_cls / text_feat_cls.norm(dim=-1, keepdim=True)
-            multimodal_map = new_final_inference * text_feat_cls  # bs 576 2 768
+            multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
             multimodal_map = multimodal_map.sum(-1)
             multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
             multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
