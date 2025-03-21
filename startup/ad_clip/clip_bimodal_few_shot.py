@@ -279,8 +279,6 @@ class BiModalCLIP(nn.Module):
 
             v_cur, t_cur = vth + 1, tth + 1
 
-
-
             if v_cur >= 24:
                 text_feat_final = text_feat.permute(1, 0, 2)
                 visual_feat_final = visual_feat[0].permute(1, 0, 2)
@@ -333,8 +331,8 @@ class BiModalCLIP(nn.Module):
 
     def forward(self, x_inference, x_reference):
         new_final, text_feat_cls = self.get_bimodal_feats(x_inference)
-        with torch.no_grad():
-            new_final_reference, _ = self.get_bimodal_feats(x_reference)
+
+        new_final_reference, _ = self.get_bimodal_feats(x_reference)
         return new_final, text_feat_cls, new_final_reference
 
     # def forward(self, x):
