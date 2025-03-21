@@ -102,7 +102,7 @@ class BiModalCLIP(nn.Module):
         if self.model.visual.attn == None:
             # apply architecture surgery on the last 6 blocks
             for i in range(1, 7):  # surgery 7, maskclip 2
-                self.visual.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
+                self.model.visual.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
                 self.attn.qkv.weight.data = self.model.visual.transformer.resblocks[-i].attn.in_proj_weight.clone()
                 self.attn.qkv.bias.data = self.model.visual.transformer.resblocks[-i].attn.in_proj_bias.clone()
                 self.attn.proj.weight.data = self.model.visual.transformer.resblocks[-i].attn.out_proj.weight.clone()
