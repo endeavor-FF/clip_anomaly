@@ -206,8 +206,8 @@ def train(args):
             cur_epoch = epoch_number
         resume_ckp = torch.load(args.resume_ckp)
         model.prompt_learner.load_state_dict(resume_ckp['prompt_learner'])
-        model.linear_fusion.load_state_dict(resume_ckp['linear_fusion'])
-        model.decoder.load_state_dict(resume_ckp['decoder'])
+        model.repair_module.load_state_dict(resume_ckp['repair_module'])
+        model.fusion_module.load_state_dict(resume_ckp['fusion_module'])
         print(f'继续训练：{cur_epoch}')
     train_lst2 = []
     accumulation_steps = 4
@@ -220,7 +220,7 @@ def train(args):
             train_lst2.append(m)
 
     optimizer = torch.optim.AdamW(
-        [{'params': train_lst2, 'lr': 1e-4}],
+        [{'params': train_lst2, 'lr': 1e-3}],
         lr=args.learning_rate,
         betas=(0.5, 0.999)
     )
