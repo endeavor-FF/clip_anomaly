@@ -256,7 +256,7 @@ def train(args):
 
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    print(model)
+    # print(model)
     loss_focal = FocalCustomLoss()
     loss_dice = BinaryDiceLoss()
     for epoch in range(epochs - cur_epoch):
@@ -342,8 +342,6 @@ def train(args):
         if (epoch + cur_epoch) % args.save_freq == 0:
             ckp_path = os.path.join(save_path_new, f'{class_ckp}epoch_' + str(epoch + cur_epoch) + '.pth')
             save_dict = {
-                'fusion_module': model.fusion_module.state_dict(),
-                'repair_module': model.repair_module.state_dict(),
                 'prompt_learner': model.prompt_learner.state_dict()}
             torch.save(save_dict, ckp_path)
     with open(log_path, 'w', encoding='utf-8') as file:

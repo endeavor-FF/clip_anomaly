@@ -71,7 +71,6 @@ class BiModalPrompt(nn.Module):
         self.text_learnable_length = text_learnable_length
         self.learnable_depth = learnable_depth
         self.visual_learnable_length = visual_learnable_length
-        self.visual_mlp = None
         self.visual_token = nn.Parameter(torch.randn(learnable_depth - 1, visual_learnable_length, 1024))
         self.learnable_embeds = nn.Parameter(torch.randn(learnable_depth, 2, text_learnable_length, 768))
         self.layer = [(5, 3), (11, 5), (17, 7), (23, 11)]
@@ -100,7 +99,7 @@ class BiModalCLIP(nn.Module):
         return self.trans
 
     def set_model_surgery(self):
-        if self.model.visual.attn == None:
+        if self.model.attn == None:
             # apply architecture surgery on the last 6 blocks
             for i in range(1, 7):  # surgery 7, maskclip 2
                 self.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
