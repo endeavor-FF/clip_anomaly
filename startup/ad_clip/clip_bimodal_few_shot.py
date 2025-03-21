@@ -192,7 +192,6 @@ class BiModalCLIP(nn.Module):
             cur_learned_vision = cur_learned_vision.permute(1, 0, 2)
             cur_learned_vision = self.prompt_learner.v2t(cur_learned_vision, text_feat_cls_new)
             visual_feat[-2:, :, :] = cur_learned_vision.permute(1, 0, 2)
-        print(text_feat_final)
         text_feat_final = text_feat_final.permute(1, 0, 2)  # bs * 2 77 768
         text_feat_cls = text_feat_final[torch.arange(text_feat_final.shape[0]), argmax_idx] @ self.model.text_projection
         text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
