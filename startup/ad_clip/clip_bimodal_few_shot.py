@@ -294,9 +294,9 @@ class BiModalCLIP(nn.Module):
             batch_indices = torch.arange(bs * 2)[:, None].expand(-1, self.prompt_learner.text_learnable_length)
             tmp = self.prompt_learner.t2v(cur_learned_text, t_proj)  # 3 2 2 768
             tmp = tmp.view(bs * 2, tmp.shape[-2], tmp.shape[-1]).clone()
-            # text_feat_update[batch_indices, replace_pos] = (tmp + text_feat_flat[batch_indices, replace_pos])
-            text_feat_update = text_feat_update.index_copy(1, replace_pos.flatten(),
-                                                           tmp + text_feat_flat.index_select(1, replace_pos.flatten()))
+            text_feat_update[batch_indices, replace_pos] = (tmp + text_feat_flat[batch_indices, replace_pos])
+            # text_feat_update = text_feat_update.index_copy(1, replace_pos.flatten(),
+            #                                                tmp + text_feat_flat.index_select(1, replace_pos.flatten()))
             text_feat = text_feat_update.permute(1, 0, 2).contiguous()
 
             # 视觉特征更新（使用安全拼接）
