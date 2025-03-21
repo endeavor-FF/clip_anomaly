@@ -149,40 +149,40 @@ class FusionNet(nn.Module):
         # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
         # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
         attn_output, attn = self.b(fusion_feat)
-        print(
-            f"Min: {attn.min().item()}, Max: {attn.max().item()}, Mean: {attn.mean().item()}, Std: {attn.std().item()}")
-        plt.figure(figsize=(12, 4))
-        attn_norm = (attn - attn.min()) / (attn.max() - attn.min() + 1e-5)
-        plt.bar(np.arange(len(attn_norm.detach().cpu().numpy())), attn_norm.squeeze().detach().cpu().numpy(), color='b')
-        plt.xlabel("Channel Index")
-        plt.ylabel("Normalized Attention Weight")
-        plt.title("Normalized SEBlock Channel Attention")
-        plt.show()
+        # print(
+        #     f"Min: {attn.min().item()}, Max: {attn.max().item()}, Mean: {attn.mean().item()}, Std: {attn.std().item()}")
+        # plt.figure(figsize=(12, 4))
+        # attn_norm = (attn - attn.min()) / (attn.max() - attn.min() + 1e-5)
+        # plt.bar(np.arange(len(attn_norm.detach().cpu().numpy())), attn_norm.squeeze().detach().cpu().numpy(), color='b')
+        # plt.xlabel("Channel Index")
+        # plt.ylabel("Normalized Attention Weight")
+        # plt.title("Normalized SEBlock Channel Attention")
+        # plt.show()
 
         # plt.figure(figsize=(12, 2))
-        sns.heatmap(
-            attn_norm.detach().squeeze().cpu().numpy()[np.newaxis, :],
-            cmap="viridis",
-            cbar=True,
-            xticklabels=False
-        )
-
-        # 计算每个区间的中点
-        midpoints = [256, 256 + 512, 256 + 512 + 1024]
-        # midpoints = [256 // 2, 256 + 512 // 2, 256 + 512 + 1024 // 2]
-
-        # 设置横坐标刻度和标签
-        plt.xticks(
-            ticks=midpoints,
-            labels=['1', '2', '3'],
-            fontsize=10
-        )
-
-        # 设置标题
-        plt.xlabel("Channel Index")
-        plt.title("Channel Attention Distribution")
-
-        plt.show()
+        # sns.heatmap(
+        #     attn_norm.detach().squeeze().cpu().numpy()[np.newaxis, :],
+        #     cmap="viridis",
+        #     cbar=True,
+        #     xticklabels=False
+        # )
+        #
+        # # 计算每个区间的中点
+        # midpoints = [256, 256 + 512, 256 + 512 + 1024]
+        # # midpoints = [256 // 2, 256 + 512 // 2, 256 + 512 + 1024 // 2]
+        #
+        # # 设置横坐标刻度和标签
+        # plt.xticks(
+        #     ticks=midpoints,
+        #     labels=['1', '2', '3'],
+        #     fontsize=10
+        # )
+        #
+        # # 设置标题
+        # plt.xlabel("Channel Index")
+        # plt.title("Channel Attention Distribution")
+        #
+        # plt.show()
         # # 784 784 attn
         # plt.figure(figsize=(12, 8))
         # sns.heatmap(attn[0, :, :].detach().cpu().numpy(), fmt='.2f', cmap='viridis')
