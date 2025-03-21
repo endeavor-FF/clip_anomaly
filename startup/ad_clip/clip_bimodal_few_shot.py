@@ -226,9 +226,9 @@ class BiModalCLIP(nn.Module):
                                                                              self.prompt_learner.text_learnable_length)
 
         # 安全替换操作（避免inplace）
-        new_embeddings = torch.zeros_like(embeddings)
-        new_embeddings[:] = embeddings
-        new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
+        # new_embeddings = torch.zeros_like(embeddings)
+        new_embeddings = embeddings.clone()
+        new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :].clone()
 
         text_feat = (self.model.positional_embedding.type(self.dtype) + new_embeddings).contiguous()
         text_feat = text_feat.permute(1, 0, 2).contiguous()  # NLD -> LND
@@ -293,12 +293,14 @@ class BiModalCLIP(nn.Module):
             text_feat_update = text_feat_flat.clone()
             batch_indices = torch.arange(bs * 2)[:, None].expand(-1, self.prompt_learner.text_learnable_length)
             tmp = self.prompt_learner.t2v(cur_learned_text, t_proj)  # 3 2 2 768
-            tmp = tmp.view(bs * 2, tmp.shape[-2], tmp.shape[-1])
-            text_feat_update[batch_indices, replace_pos] = (tmp + text_feat_flat[batch_indices, replace_pos])
+            tmp = tmp.view(bs * 2, tmp.shape[-2], tmp.shape[-1]).clone()
+            # text_feat_update[batch_indices, replace_pos] = (tmp + text_feat_flat[batch_indices, replace_pos])
+            text_feat_update = text_feat_update.index_copy(1, replace_pos.flatten(),
+                                                           tmp + text_feat_flat.index_select(1, replace_pos.flatten()))
             text_feat = text_feat_update.permute(1, 0, 2).contiguous()
 
             # 视觉特征更新（使用安全拼接）
-            visual_feat_head = visual_feat[:-2, :, :]
+            visual_feat_head = visual_feat[:-2, :, :].clone()
             cur_learned_vision = self.prompt_learner.visual_token[num].expand(bs, -1, -1)
             visual_feat = torch.cat([
                 visual_feat_head,
@@ -306,10 +308,10 @@ class BiModalCLIP(nn.Module):
             ], dim=0).contiguous()
 
         # 最终投影（增加归一化）
-        text_feat_cls = text_feat_final[torch.arange(bs * 2), argmax_idx] @ self.model.text_projection
+        text_feat_cls = (text_feat_final[torch.arange(bs * 2), argmax_idx] @ self.model.text_projection).clone()
         text_feat_cls = F.normalize(text_feat_cls.reshape(bs, 2, -1), dim=-1)
 
-        visual_feat_final = (visual_feat_final @ self.model.visual.proj)[:, :-2, :]
+        visual_feat_final = ((visual_feat_final @ self.model.visual.proj)[:, :-2, :]).clone()
         return F.normalize(visual_feat_final, dim=-1), text_feat_cls
 
     def _locate_x_positions(self, input_ids: torch.Tensor) -> torch.Tensor:
