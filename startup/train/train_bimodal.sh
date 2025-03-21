@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_nam
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_bimodal.sh > repair_3_21.log 2>&1 &
+#nohup bash train_bimodal.sh > bimodal_3_21.log 2>&1 &
