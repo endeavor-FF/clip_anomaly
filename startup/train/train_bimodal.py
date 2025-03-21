@@ -264,9 +264,10 @@ def train(args):
         loss_list = []
         idx = 0
         train_tqdm = tqdm(train_dataloader)
-        loss = 0
-        loss_1 = 0
+
         for items in train_tqdm:
+            loss = 0
+            loss_1 = 0
             idx += 1
             image = items['img'].to(device)
             gt = items['img_mask'].squeeze().to(device)
