@@ -36,6 +36,7 @@ dict_normal_reference = {
     'zipper': '/root/autodl-tmp/Mvtec/zipper/train/good/000.png',
     'carpet': '/root/autodl-tmp/Mvtec/carpet/train/good/000.png',
     'pill': '/root/autodl-tmp/Mvtec/pill/train/good/000.png',
+    'toothbrush': '/root/autodl-tmp/Mvtec/toothbrush/train/good/000.png'
 }
 
 
