@@ -108,9 +108,9 @@ class BiModalCLIP(nn.Module):
                 self.model.visual.attn.proj.weight.data = self.model.visual.transformer.resblocks[-i].attn.out_proj.weight.clone()
                 self.model.visual.attn.proj.bias.data = self.model.visual.transformer.resblocks[-i].attn.out_proj.bias.clone()
                 self.model.visual.transformer.resblocks[-i].attn = self.model.visual.attn
-            print('设置成功')
-        else:
-            print('设置成功')
+        #     print('设置成功')
+        # else:
+        #     print('设置成功')
 
     def get_bimodal_feats(self, visual_feat):
         bs = visual_feat.shape[0]
