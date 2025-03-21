@@ -309,7 +309,7 @@ def train(args):
             multimodal_map = torch.softmax(multimodal_map, dim=1)
             # print(f'multimodal_map:{multimodal_map.shape}')
             # print(f'visual_map:{visual_map.shape}')
-            loss_main = hybridLoss(multimodal_map[:, 1:, :, :], gt)
+            loss_main = hybridLoss(multimodal_map[:, 0, :, :], gt)
             loss_main += hybridLoss(visual_map, gt)
             (loss_main).backward()  # 计算梯度
             # loss_1.backward()
