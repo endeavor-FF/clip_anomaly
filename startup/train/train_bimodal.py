@@ -269,15 +269,15 @@ def train(args):
         train_tqdm = tqdm(train_dataloader)
 
         for items in train_tqdm:
-            loss = 0
-            loss_1 = 0
-
             idx += 1
             image = items['img'].to(device)
             gt = items['img_mask'].squeeze().to(device)
             normal = items['normal_img'].to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
             new_final_inference, text_feat_cls, new_final_reference = model(image, normal)
+
+            cos_sim = F.cosine_similarity(text_feat_cls[:, 0, :], text_feat_cls[:, 1, :], dim=1)
+            print(f'epoch:{epoch}cos_sim:{cos_sim}')
             # new_final :bs 577(1+576) 768
             # text_feat_cls:3 2 768
             # new_final_reference:bs 577(1+576) 768
@@ -311,7 +311,7 @@ def train(args):
             # print(f'visual_map:{visual_map.shape}')
             loss_main = hybridLoss(multimodal_map[:, 0, :, :], gt)
             loss_main += hybridLoss(visual_map, gt)
-            (loss_main).backward()  # 计算梯度
+            loss_main.backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
                 optimizer.step()

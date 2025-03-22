@@ -89,7 +89,7 @@ class BiModalCLIP(nn.Module):
         self.tokenizer = CS_CLIP.tokenize
         self.embed_dim = 1024
         self.num_heads = 16
-        self.prompt_learner = BiModalPrompt(2, 4, 2)
+        self.prompt_learner = BiModalPrompt(7, 4, 7)
         self.set_model_surgery()
 
     '''
