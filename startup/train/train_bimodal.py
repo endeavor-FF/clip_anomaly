@@ -320,7 +320,7 @@ def train(args):
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
-                del loss, new_final_inference, text_feat_cls, new_final_reference
+                del new_final_inference, text_feat_cls, new_final_reference,loss_main
                 torch.cuda.empty_cache()
             else:
                 print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
