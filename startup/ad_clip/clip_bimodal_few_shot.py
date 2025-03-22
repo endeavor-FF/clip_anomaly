@@ -300,18 +300,18 @@ class BiModalCLIP(nn.Module):
             text_feat = text_feat_update.permute(1, 0, 2).contiguous()
 
             # 视觉特征更新（使用安全拼接）
-            visual_feat_head = visual_feat[:-2, :, :].clone()
+            visual_feat_head = visual_feat[:-self.prompt_learner.visual_learnable_length, :, :].clone()
             cur_learned_vision = self.prompt_learner.visual_token[num].expand(bs, -1, -1)
             visual_feat = torch.cat([
                 visual_feat_head,
-                (cur_learned_vision.permute(1, 0, 2) + visual_feat[-2:, :, :])
+                (cur_learned_vision.permute(1, 0, 2) + visual_feat[-self.prompt_learner.visual_learnable_length:, :, :])
             ], dim=0).contiguous()
 
         # 最终投影（增加归一化）
         text_feat_cls = (text_feat_final[torch.arange(bs * 2), argmax_idx] @ self.model.text_projection).clone()
         text_feat_cls = F.normalize(text_feat_cls.reshape(bs, 2, -1), dim=-1)
 
-        visual_feat_final = ((visual_feat_final @ self.model.visual.proj)[:, :-2, :]).clone()
+        visual_feat_final = ((visual_feat_final @ self.model.visual.proj)[:, :-self.prompt_learner.visual_learnable_length, :]).clone()
         return F.normalize(visual_feat_final, dim=-1), text_feat_cls
 
     def _locate_x_positions(self, input_ids: torch.Tensor) -> torch.Tensor:
