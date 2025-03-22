@@ -346,7 +346,6 @@ class HybridLoss(nn.Module):
             target: (N, H, W) 二值化掩膜
         """
         # 自动sigmoid处理
-        pred = torch.sigmoid(pred)
 
         # 展平维度
         pred_flat = pred.reshape(pred.size(0), -1)  # (N, H*W)
