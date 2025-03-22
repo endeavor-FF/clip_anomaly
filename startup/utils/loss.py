@@ -298,7 +298,7 @@ class EnhancedDualLoss(DualContrastiveLoss):
 
 
 class HybridLoss(nn.Module):
-    def __init__(self, alpha=0.5, gamma=2.0, smooth=1e-6):
+    def __init__(self, alpha=0.75, gamma=3.0, smooth=1e-6):
         """
         混合损失函数：Focal BCE + Dice Loss
         参数：
@@ -312,7 +312,7 @@ class HybridLoss(nn.Module):
         self.smooth = smooth
 
         # 自动处理logits的BCE损失
-        self.bce = nn.BCEWithLogitsLoss(reduction='none')
+        self.bce = nn.BCELoss(reduction='none')
 
     def focal_bce(self, pred, target):
         """
@@ -325,9 +325,9 @@ class HybridLoss(nn.Module):
         bce = self.bce(pred, target)
 
         # 计算概率并生成权重矩阵
-        p = torch.sigmoid(pred)
+        p = pred.clone()
         p_t = p * target + (1 - p) * (1 - target)  # 正确分类的概率
-        alpha_t = torch.ones_like(p) * 0.75 * target + torch.ones_like(p) * 0.25 * (1 - target)
+        alpha_t = torch.ones_like(p) * 0.9 * target + torch.ones_like(p) * 0.1 * (1 - target)
 
         # Focal权重计算
         modulating_factor = (1.0 - p_t) ** self.gamma
