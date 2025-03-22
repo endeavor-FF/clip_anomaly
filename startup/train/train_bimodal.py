@@ -277,7 +277,7 @@ def train(args):
             new_final_inference, text_feat_cls, new_final_reference = model(image, normal)
 
             cos_sim = F.cosine_similarity(text_feat_cls[:, 0, :], text_feat_cls[:, 1, :], dim=1)
-            print(f'epoch:{epoch}cos_sim:{cos_sim}')
+            print(f'epoch:{epoch}cos_sim:{cos_sim.sum()}')
             # new_final :bs 577(1+576) 768
             # text_feat_cls:3 2 768
             # new_final_reference:bs 577(1+576) 768
