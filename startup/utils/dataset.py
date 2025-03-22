@@ -38,6 +38,23 @@ dict_normal_reference = {
     'pill': '/root/autodl-tmp/Mvtec/pill/train/good/000.png',
     'toothbrush': '/root/autodl-tmp/Mvtec/toothbrush/train/good/000.png'
 }
+# dict_normal_reference = {
+#     'bottle': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/bottle/train/good/000.png',
+#     'grid': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/grid/train/good/000.png',
+#     'transistor': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/transistor/train/good/000.png',
+#     'cable': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/cable/train/good/000.png',
+#     'hazelnut': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/hazelnut/train/good/000.png',
+#     'screw': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/screw/train/good/000.png',
+#     'wood': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/wood/train/good/000.png',
+#     'capsule': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/capsule/train/good/000.png',
+#     'leather': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/leather/train/good/mvtec_002257.png',
+#     'metal_nut': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/metal_nut/train/good/000.png',
+#     'tile': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/tile/train/good/000.png',
+#     'zipper': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/zipper/train/good/000.png',
+#     'carpet': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/carpet/train/good/000.png',
+#     'pill': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/pill/train/good/000.png',
+#     'toothbrush': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/toothbrush/train/good/000.png'
+# }
 
 
 def region_augmentation_pil_center(image,

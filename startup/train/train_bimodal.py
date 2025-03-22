@@ -293,6 +293,7 @@ def train(args):
             visual_map = new_final_inference * new_final_reference  # bs 576 768
             visual_map = visual_map.sum(-1, keepdims=True)  # bs 576 1
             visual_map = torch.softmax(visual_map, dim=-1)
+            visual_map = 1 - visual_map
             visual_map = visual_map.permute(0, 2, 1).view(visual_map.shape[0], -1, side, side)
             visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
             visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
@@ -307,23 +308,30 @@ def train(args):
             multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
             multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
             multimodal_map = torch.softmax(multimodal_map, dim=1)
-            # print(f'multimodal_map:{multimodal_map.shape}')
-            # print(f'visual_map:{visual_map.shape}')
-            loss_main = hybridLoss(multimodal_map[:, 0, :, :], gt)
+
+            loss_main = hybridLoss(multimodal_map[:, 1, :, :], gt)
             loss_main += hybridLoss(visual_map, gt)
             loss_main.backward()  # 计算梯度
             # loss_1.backward()
-            if idx % accumulation_steps == 0:
-                optimizer.step()
-                optimizer.zero_grad()
-                loss_list.append(loss_main)
-                print(
-                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
-                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
-                del new_final_inference, text_feat_cls, new_final_reference,loss_main
-                torch.cuda.empty_cache()
-            else:
-                print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
+            optimizer.step()
+            optimizer.zero_grad()
+            loss_list.append(loss_main)
+            print(
+                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
+            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
+            del new_final_inference, text_feat_cls, new_final_reference, loss_main
+            torch.cuda.empty_cache()
+            # if idx % accumulation_steps == 0:
+            #     optimizer.step()
+            #     optimizer.zero_grad()
+            #     loss_list.append(loss_main)
+            #     print(
+            #         f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
+            #     contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
+            #     del new_final_inference, text_feat_cls, new_final_reference, loss_main
+            #     torch.cuda.empty_cache()
+            # else:
+            #     print(f'epoch:{epoch + cur_epoch}_batch_{idx}   accumulating')
         # -------------------------------Start Evaluation ------------------------------------#
         # if epoch % 15 == 0:
         #     content, pix_auroc, pix_aupro, img_ap, img_auroc = '', '', '', '', ''

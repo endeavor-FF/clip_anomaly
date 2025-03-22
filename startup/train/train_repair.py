@@ -148,13 +148,14 @@ def get_args():
 
     parser.add_argument('--learning_rate', type=float, default=0.01)
 
-    parser.add_argument('--batch_size', type=int, default=6)
+    parser.add_argument('--batch_size', type=int, default=1)
     parser.add_argument('--save_freq', type=int, default=10)
     parser.add_argument("--epochs", type=int, default=15)  #
     parser.add_argument("--sigma", type=int, default=4, help="zero shot")
     parser.add_argument("--val_datasets_name", type=str, default='visa', help="zero shot")
     parser.add_argument("--train_datasets_name", type=str, default='mvtec', help="zero shot")
-    parser.add_argument("--train_datasets_path", type=str, default='/root/autodl-tmp/Mvtec', help="zero shot")
+    parser.add_argument("--train_datasets_path", type=str, default='/Users/fengfeng/Desktop/new_mvtec',
+                        help="zero shot")
     parser.add_argument("--experiment_name", type=str, default='baseline-debug', help="zero shot")
     parser.add_argument("--val_datasets_path", type=str, default='/root/autodl-tmp/Visa', help="zero shot")
 
@@ -257,13 +258,14 @@ def train(args):
         val_dataset = MVTecDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
                                    mode='test')
     elif val_datasets_name == 'visa':
-        val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
-                                  mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
+        val_dataset = None
+        # val_dataset = VisaDataset(args.val_datasets_path, transform=val_preprocess, target_transform=target_trans,
+        #                           mode='test', product_list=['candle', 'chewinggum', 'macaroni2', 'capsules'])  #
     else:
         val_dataset = None
 
     train_dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=batchsize, shuffle=True)
-    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
+    # val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     print(model)
     loss_focal = FocalCustomLoss()
     loss_dice = BinaryDiceLoss()
@@ -276,13 +278,18 @@ def train(args):
         for items in train_tqdm:
             idx += 1
             image = items['img'].to(device)
+            # if items['anomaly'][0] != 1:
+            #     continue
             gt = items['img_mask'].squeeze().to(device)
+
             repair_multimodal_vision_feat, multimodal_vision_feat, cls_repair_vision_feat, x, text_feats = model(image)
             # bs 7 1024
 
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
+            # nonzero_indices = torch.nonzero(gt)
             gt_normal = gt.clone()
             gt_normal[gt_normal >= -1] = 0
+            # nonzero_indices = torch.nonzero(gt_normal)
             loss = 0
             loss_1 = 0
             loss_2 = 0
