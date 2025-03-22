@@ -6,7 +6,7 @@ SCRIPT_DIR=$(dirname "$(realpath "$0")")
 export PYTHONPATH="$SCRIPT_DIR/../.."
 echo $PYTHONPATH
 # 执行 train_clip_vision.py
-batch_size=5
+batch_size=6
 epochs=100
 save_freq=10
 learning_rate=1e-3
@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_nam
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_bimodal.sh > bimodal_hybird_loss_3_22.log 2>&1 &
+#nohup bash train_bimodal.sh > 3_bimodal_hybird_loss_3_22.log 2>&1 &
