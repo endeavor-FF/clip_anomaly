@@ -90,42 +90,59 @@ def evaluate(val_dataloader, model, device, save_path=None):
         img = items['img']
         gt = items['img_mask']
         img_name = items['cls_name']
+        norml_img = items['normal_img']
         label = items['anomaly']
         path = items['img_path'][0]
         class_name = items['cls_name'][0]
         img = img.to(device)
+        norml_img = norml_img.to(device)
         idx += 1
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
 
-        r_multi_feat, multi_feat, r_cls_feat, cls_feat, text_feats = model(img)
-        diff_maps_list = []
-        for feat_r, feat in [(r_multi_feat, multi_feat), (r_cls_feat, cls_feat)]:
-            feat_r = feat_r[:, 1:, :]
-            feat = feat[:, 1:, :]
-            side = feat_r.shape[1]
-            side = int(side ** 0.5)
-            sim = feat_r * feat  # 14 28 28 1024
-            sim = sim.reshape(feat_r.shape[0], side, side, -1)
-            similarity = sim.sum(-1, keepdims=True)
-            similarity = torch.sigmoid(similarity)
-            similarity = similarity.permute(0, 3, 1, 2)
-            sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
-            sm = sm.permute(0, 2, 3, 1)
-            anomaly_map = torch.sigmoid(sm)  # b h w 2
-            diff_maps_list.append(anomaly_map.squeeze().to('cpu').detach().numpy())
-        score_map = np.stack(diff_maps_list)
-        score_map_mean = np.mean(score_map, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps1'].append(score_map_mean)  # (b,518,518)
-        anomaly_map_lst = []
-        for feat in [multi_feat, cls_feat]:
-            feat = feat / feat.norm(dim=-1, keepdim=True)
-            similarity, _ = compute_similarity(feat, text_feats)
-            similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
-            anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
-            anomaly_map_lst.append(anomaly_map.permute(0, 3, 1, 2)[:, 1, :, :].to('cpu').detach().numpy())  # b 2 h w
-        score_map = np.stack(anomaly_map_lst)
-        score_map_mean = np.mean(score_map, axis=0, keepdims=False)
-        results[img_name[0]]['anomaly_maps'].append(score_map_mean)  # (b,518,518)
+        new_final_inference, text_feat_cls, new_final_reference = model(img, norml_img)
+
+        cos_sim = F.cosine_similarity(text_feat_cls[:, 0, :], text_feat_cls[:, 1, :], dim=1)
+
+        # new_final :bs 577(1+576) 768
+        # text_feat_cls:3 2 768
+        # new_final_reference:bs 577(1+576) 768
+        # bs 7 1024
+
+        new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
+        new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+
+        new_final_reference = new_final_reference[:, 1:, :]  # bs 576 768
+        new_final_reference = new_final_reference / new_final_reference.norm(dim=-1, keepdim=True)
+
+        side = int(new_final_reference.shape[1] ** 0.5)
+        visual_map = new_final_inference * new_final_reference  # bs 576 768
+
+        similarity_sum = visual_map.sum(dim=-1, keepdim=True)  # (bs, 576, 1)
+        similarity_sum = similarity_sum.permute(0, 2, 1).view(similarity_sum.shape[0], -1, side, side)
+        similarity_sum = torch.nn.functional.interpolate(similarity_sum, image_size, mode='bilinear').permute(0, 2, 3,
+                                                                                                              1)
+        similarity_sum = similarity_sum.squeeze(-1).view(similarity_sum.shape[0],-1)  # (bs, 576)
+        similarity_prob = torch.sigmoid(similarity_sum)
+        similarity_prob = 1 - similarity_prob
+        similarity_prob = similarity_prob.view(similarity_prob.shape[0],image_size,image_size)
+
+        # visual_map = visual_map.sum(-1, keepdims=True)  # bs 576 1
+        # visual_map = torch.softmax(visual_map, dim=-1)
+        # visual_map = 1 - visual_map
+        # visual_map = visual_map.permute(0, 2, 1).view(visual_map.shape[0], -1, side, side)
+        # visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
+        # visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
+
+        new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
+        text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
+
+        text_feat_cls = text_feat_cls / text_feat_cls.norm(dim=-1, keepdim=True)
+        multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
+        multimodal_map = multimodal_map.sum(-1)
+        multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
+        multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
+        multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
+        multimodal_map = torch.softmax(multimodal_map, dim=1)
 
         # score_map_mean = np.mean(score_map_en, axis=0, keepdims=False)
         # results[img_name[0]]['anomaly_maps1'].append(score_map_mean)  # (b,518,518)
@@ -296,15 +313,15 @@ def setup_seed(seed):
 
 
 if __name__ == '__main__':
-    from startup.ad_clip import CLIPVision, CLIPVisionWithRepair, CLIPDistill4AD, CLIP4Repair
+    from startup.ad_clip import CLIPVision, CLIPVisionWithRepair, CLIPDistill4AD, CLIP4Repair, BiModalCLIP
     from startup.utils import MVTecDataset, VisaDataset
     import torchvision.transforms as transforms
 
     setup_seed(444)
     args = get_args()
-    image_size = 224
+    image_size = 334
     device = torch.device("cuda:{}".format(args.device_id) if torch.cuda.is_available() else "cpu")
-    model = CLIP4Repair(device)
+    model = BiModalCLIP(device)
 
     print(f'device:{device}')
     model.to(device)
@@ -316,11 +333,11 @@ if __name__ == '__main__':
     ])
     args.val_datasets_path = '/Users/fengfeng/Desktop/new_mvtec'
     val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                              mode='test', train_data='test', product_list=['cable'])
+                               mode='test', train_data='test', product_list=['cable'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/bimodal_epoch_10.pth'
+    args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/3_epoch_10.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
-    model.repair_module.load_state_dict(checkpoint['repair_module'])
-    model.fusion_module.load_state_dict(checkpoint['fusion_module'])
+    # model.repair_module.load_state_dict(checkpoint['repair_module'])
+    # model.fusion_module.load_state_dict(checkpoint['fusion_module'])
     evaluate(val_dataloader, model, device, args.vis_path)

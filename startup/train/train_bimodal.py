@@ -291,12 +291,16 @@ def train(args):
 
             side = int(new_final_reference.shape[1] ** 0.5)
             visual_map = new_final_inference * new_final_reference  # bs 576 768
-            visual_map = visual_map.sum(-1, keepdims=True)  # bs 576 1
-            visual_map = torch.softmax(visual_map, dim=-1)
-            visual_map = 1 - visual_map
-            visual_map = visual_map.permute(0, 2, 1).view(visual_map.shape[0], -1, side, side)
-            visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
-            visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
+
+            similarity_sum = visual_map.sum(dim=-1, keepdim=True)  # (bs, 576, 1)
+            similarity_sum = similarity_sum.permute(0, 2, 1).view(similarity_sum.shape[0], -1, side, side)
+            similarity_sum = torch.nn.functional.interpolate(similarity_sum, image_size, mode='bilinear').permute(0, 2,
+                                                                                                                  3,
+                                                                                                                  1)
+            similarity_sum = similarity_sum.squeeze(-1).view(similarity_sum.shape[0], -1)  # (bs, 576)
+            similarity_prob = torch.sigmoid(similarity_sum)
+            similarity_prob = 1 - similarity_prob
+            visual_map = similarity_prob.view(similarity_prob.shape[0], image_size, image_size)
 
             new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
             text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
