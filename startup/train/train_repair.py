@@ -12,7 +12,7 @@ import re
 import torch.nn.functional as F
 from startup.ad_clip import CLIP4Repair
 from startup.utils import MVTecDataset, VisaDataset, FocalLoss, TripletLoss, evaluate, loss_function_2, \
-    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss
+    PairedInfoNCELoss, DualContrastiveLoss, loss_function_3, EnhancedDualLoss, BinaryDiceLoss, HybridLoss
 import torch
 import os
 from tqdm import tqdm
@@ -267,6 +267,7 @@ def train(args):
     print(model)
     loss_focal = FocalCustomLoss()
     loss_dice = BinaryDiceLoss()
+    hybrid_Loss = HybridLoss()
     for epoch in range(epochs - cur_epoch):
         epoch += 1
         loss_list = []
@@ -306,13 +307,13 @@ def train(args):
                 sim = feat_r * feat  # 14 28 28 1024
                 sim = sim.reshape(feat_r.shape[0], side, side, -1)
                 similarity = sim.sum(-1, keepdims=True)
-                similarity = torch.sigmoid(similarity)
-                print(f'similarity:{similarity.shape}')  # b 28 28 1
+                similarity = torch.sigmoid(-similarity)
+                # print(f'similarity:{similarity.shape}')  # b 28 28 1
                 similarity = similarity.permute(0, 3, 1, 2)  # b 1 28 28
                 sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
                 sm = sm.permute(0, 2, 3, 1)
                 anomaly_map = torch.sigmoid(sm)  # b h w 1
-                print(f'anomaly_map:{anomaly_map.shape}')
+                # print(f'anomaly_map:{anomaly_map.shape}')
                 diff_maps_list.append(anomaly_map.squeeze())
 
             anomaly_map_lst = []
@@ -325,22 +326,17 @@ def train(args):
             # print(f'gt:{gt.shape}')  # 14 224 224
             # print(f'gt_normal:{gt_normal.shape}')
             for num in range(len(anomaly_map_lst)):
-                # anomaly_map_lst[num].shape:torch.Size([14, 2, 224, 224])
-                loss += loss_focal(anomaly_map_lst[num], gt)
-                loss += loss_dice(anomaly_map_lst[num][:, 1, :, :], gt)
+                loss += hybrid_Loss(anomaly_map_lst[num][:, 1, :, :], gt)
             loss = loss / len(anomaly_map_lst)
 
-
             for num in range(len(diff_maps_list)):
-                loss_1 += loss_focal(diff_maps_list[num], gt)
-                loss_1 += loss_dice(diff_maps_list[num], gt)
+                loss_1 += hybrid_Loss(diff_maps_list[num], gt)
 
             for num in range(len(normal_map_lst)):
-                loss_2 += loss_focal(normal_map_lst[num], gt_normal)
-                loss_2 += loss_dice(normal_map_lst[num][:, 1, :, :], gt_normal)
+                loss_2 += hybrid_Loss(normal_map_lst[num][:, 1, :, :], gt_normal)
             loss_2 = loss_2 / len(anomaly_map_lst)
-
             loss_1 = loss_1 / len(anomaly_map_lst)
+
             (loss + loss_1 + loss_2).backward()  # 计算梯度
             # loss_1.backward()
             if idx % accumulation_steps == 0:
