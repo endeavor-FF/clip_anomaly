@@ -32,7 +32,7 @@ class CrossAttention(nn.Module):
         vis_flat = vis_proj.expand(B, S, T, D_t).reshape(B, S * T, D_t).transpose(0, 1)  # (S*T, B, D_t)
 
         # 计算交叉注意力
-        context, _ = self.multihead_attn(text_flat, vis_flat, vis_flat)
+        context, attn = self.multihead_attn(text_flat, vis_flat, vis_flat)
         context = context.transpose(0, 1).reshape(B, S, T, D_t)  # (B, S, T, D_t)
 
         # 残差连接
@@ -61,7 +61,7 @@ class CrossAttention1(nn.Module):
         text_flat = vis.permute(1, 0, 2)
         vis_flat = text_proj.permute(1, 0, 2)
         # 计算交叉注意力
-        context, _ = self.multihead_attn(text_flat, vis_flat, vis_flat)
+        context, attn = self.multihead_attn(text_flat, vis_flat, vis_flat)
         context = context.transpose(0, 1)
 
         # 残差连接
@@ -213,9 +213,9 @@ class BiModalCLIP(nn.Module):
         for num, layer in enumerate(self.prompt_learner.layer):
             vth, tth = layer
             for lt in range(t_cur, tth + 1):
-                text_feat = self.model.transformer.resblocks[lt](text_feat)  # 77 2 768
+                text_feat = self.model.transformer.resblocks[lt](text_feat, lt)  # 77 2 768
             for lv in range(v_cur, vth + 1):
-                visual_feat = self.model.visual.transformer.resblocks[lv](visual_feat)
+                visual_feat = self.model.visual.transformer.resblocks[lv](visual_feat, lv)
             v_cur = vth + 1
             t_cur = tth + 1
             if v_cur == 24:
@@ -233,8 +233,8 @@ class BiModalCLIP(nn.Module):
             tmp = text_feat[batch_indices, replace_pos].clone()
             cur_learned_text = tmp
             cur_learned_text = cur_learned_text.view(bs, -1, tmp.shape[1], tmp.shape[-1])  # bs 2 length 768
-
-            t = visual_feat[0] @ self.model.visual.proj
+            v = self.model.visual.ln_post(visual_feat[0])
+            t = v @ self.model.visual.proj
             # cur_learned_text = self.prompt_learner.t2v(cur_learned_text, t)
             cur_learned_text, _ = self.prompt_learner.BiAttention(cur_learned_text, t, [num], 't2v')
 
@@ -260,9 +260,10 @@ class BiModalCLIP(nn.Module):
         text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
         res = []
         for _new, _ori in return_vision_lst:
-            new_final = (_new @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
-                                                                                                                     0,
-                                                                                                                     2)
+            v = self.model.visual.ln_post(_new)
+            new_final = (v @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
+                                                                                                                  0,
+                                                                                                                  2)
             res.append(new_final)
         # bs 577(1+576) 768
         return res, text_feat_cls

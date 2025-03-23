@@ -138,9 +138,9 @@ def str2bool(v):
 
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection')
-    parser.add_argument('--train_dataset', type=str, default='visa', choices=['mvtec', 'visa'])
-    parser.add_argument('--class-name', type=str, default='candle')
-    parser.add_argument('--device', type=str, default='cpu')
+    parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
+    parser.add_argument('--class-name', type=str, default='screw')
+    parser.add_argument('--device', type=str, default='cuda')
 
     parser.add_argument('--img-resize', type=int, default=240)
     parser.add_argument('--img-cropsize', type=int, default=240)
@@ -158,8 +158,8 @@ def get_args():
     parser.add_argument("--pure-test", type=str2bool, default=False)
 
     # method related parameters
-    parser.add_argument('--k-shot', type=int, default=0)
-    parser.add_argument('--scales', nargs='+', type=int, default=(2, 3,))
+    parser.add_argument('--k-shot', type=int, default=1)
+    parser.add_argument('--scales', nargs='+', type=int, default=(2,))
     parser.add_argument("--backbone", type=str, default="ViT-B-16-plus-240",
                         choices=['ViT-B-16-plus-240'])
     parser.add_argument("--pretrained_dataset", type=str, default="laion400m_e32")

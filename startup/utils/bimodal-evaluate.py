@@ -80,6 +80,9 @@ def compute_similarity(image_features, text_features, t=2):
     return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)
 
 
+from PIL import Image
+
+
 def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
@@ -94,56 +97,61 @@ def evaluate(val_dataloader, model, device, save_path=None):
         label = items['anomaly']
         path = items['img_path'][0]
         class_name = items['cls_name'][0]
+        if class_name == 'cable':
+            continue
         img = img.to(device)
         norml_img = norml_img.to(device)
         idx += 1
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-
-        new_final_inference, text_feat_cls, new_final_reference = model(img, norml_img)
+        img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/cashew/Data/Images/Normal/118.JPG')
+        img = train_preprocess(img)
+        img = img.unsqueeze(0)
+        new_final_inference_lst, text_feat_cls, new_final_reference_lst = model(img, norml_img)
 
         cos_sim = F.cosine_similarity(text_feat_cls[:, 0, :], text_feat_cls[:, 1, :], dim=1)
-
+        # print(f'epoch:{epoch}cos_sim:{cos_sim.sum()}')
         # new_final :bs 577(1+576) 768
         # text_feat_cls:3 2 768
         # new_final_reference:bs 577(1+576) 768
         # bs 7 1024
 
-        new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
-        new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+        new_final_inference_ = new_final_inference_lst[-1][:, 1:, :]  # bs 576 768
+        new_final_inference_ = new_final_inference_ / new_final_inference_.norm(dim=-1, keepdim=True)
 
-        new_final_reference = new_final_reference[:, 1:, :]  # bs 576 768
+        new_final_reference = new_final_reference_lst[-1][:, 1:, :]  # bs 576 768
         new_final_reference = new_final_reference / new_final_reference.norm(dim=-1, keepdim=True)
 
         side = int(new_final_reference.shape[1] ** 0.5)
-        visual_map = new_final_inference * new_final_reference  # bs 576 768
+        visual_map = new_final_inference_ * new_final_reference  # bs 576 768
 
         similarity_sum = visual_map.sum(dim=-1, keepdim=True)  # (bs, 576, 1)
         similarity_sum = similarity_sum.permute(0, 2, 1).view(similarity_sum.shape[0], -1, side, side)
-        similarity_sum = torch.nn.functional.interpolate(similarity_sum, image_size, mode='bilinear').permute(0, 2, 3,
+        similarity_sum = torch.nn.functional.interpolate(similarity_sum, image_size, mode='bilinear').permute(0, 2,
+                                                                                                              3,
                                                                                                               1)
-        similarity_sum = similarity_sum.squeeze(-1).view(similarity_sum.shape[0],-1)  # (bs, 576)
+        similarity_sum = similarity_sum.squeeze(-1).view(similarity_sum.shape[0], -1)  # (bs, 576)
         similarity_prob = torch.sigmoid(similarity_sum)
         similarity_prob = 1 - similarity_prob
-        similarity_prob = similarity_prob.view(similarity_prob.shape[0],image_size,image_size)
+        visual_map = similarity_prob.view(similarity_prob.shape[0], image_size, image_size)
 
-        # visual_map = visual_map.sum(-1, keepdims=True)  # bs 576 1
-        # visual_map = torch.softmax(visual_map, dim=-1)
-        # visual_map = 1 - visual_map
-        # visual_map = visual_map.permute(0, 2, 1).view(visual_map.shape[0], -1, side, side)
-        # visual_map = torch.nn.functional.interpolate(visual_map, image_size, mode='bilinear')
-        # visual_map = torch.softmax(visual_map, dim=1).squeeze(dim=1)
-
-        new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
         text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
 
         text_feat_cls = text_feat_cls / text_feat_cls.norm(dim=-1, keepdim=True)
-        multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
-        multimodal_map = multimodal_map.sum(-1)
-        multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
-        multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
-        multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
-        multimodal_map = torch.softmax(multimodal_map, dim=1)
 
+        multimodal_map_lst = []
+        for new_final_inference in new_final_inference_lst:
+            new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
+            new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+            new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
+            multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
+            multimodal_map = multimodal_map.sum(-1)
+            multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
+            multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
+            multimodal_map_numpy = multimodal_map.detach().cpu().numpy()
+            multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
+            multimodal_map = torch.softmax(multimodal_map, dim=1)
+            multimodal_map_lst.append(multimodal_map)
+        continue
         # score_map_mean = np.mean(score_map_en, axis=0, keepdims=False)
         # results[img_name[0]]['anomaly_maps1'].append(score_map_mean)  # (b,518,518)
         #
@@ -333,11 +341,11 @@ if __name__ == '__main__':
     ])
     args.val_datasets_path = '/Users/fengfeng/Desktop/new_mvtec'
     val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                               mode='test', train_data='test', product_list=['cable'])
+                               mode='test', train_data='test', product_list=['screw'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/3_epoch_10.pth'
-    # checkpoint = torch.load(args.ckp_path, map_location=device)
-    # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/epoch_5.pth'
+    checkpoint = torch.load(args.ckp_path, map_location=device)
+    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     # model.repair_module.load_state_dict(checkpoint['repair_module'])
     # model.fusion_module.load_state_dict(checkpoint['fusion_module'])
     evaluate(val_dataloader, model, device, args.vis_path)

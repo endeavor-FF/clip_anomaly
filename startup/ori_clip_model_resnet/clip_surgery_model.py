@@ -109,8 +109,138 @@ class Attention(nn.Module):
         self.proj.in_features:1024
         self.proj.out_features:2048
         '''
-        x_ori = self.proj_drop(self.proj(x_ori))
         return [x, x_ori]
+
+    # def forward(self, x, layer):
+    #     B, N, C = x.shape
+    #     qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1, 4)
+    #     q, k, v = qkv[0], qkv[1], qkv[2]
+    #     # print(f"q:{q.shape},k:{k.shape},v:{v.shape}") # q:torch.Size([1, 32, 50, 64])
+    #
+    #     # original self-attention for the original path
+    #     attn_ori = (q @ k.transpose(-2, -1)) * self.scale
+    #     attn_ori = attn_ori.softmax(dim=-1)
+    #     attn_ori = self.attn_drop(attn_ori)
+    #
+    #     # replace k & q by v
+    #     k = v
+    #     q = k
+    #
+    #     # resnets have only one self-attention, norm and larger scale perform better
+    #     if self.settings == 'resnet':
+    #         k = k / (k.norm(p=2, dim=-1, keepdim=True) + 1e-6)
+    #         q = k
+    #         scale = self.scale * 8
+    #     else:
+    #         scale = self.scale
+    #
+    #     # self-attention, higher temperate for resnets performs better
+    #     attn = (q @ k.transpose(-2, -1)) * scale
+    #     attn = (attn).softmax(dim=-1)
+    #     attn = self.attn_drop(attn)
+    #
+    #     x_ori = (attn_ori @ v).transpose(1, 2).reshape(B, N, C)
+    #     x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # clip_surgery
+    #     # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
+    #     # print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
+    #     x = self.proj_drop(self.proj(x))
+    #     # print(f'self.proj.in_features:{self.proj.in_features}')
+    #     # print(f'self.proj.out_features:{self.proj.out_features}')
+    #     '''
+    #     self.proj.in_features:1024
+    #     self.proj.out_features:2048
+    #     '''
+    #     x_ori = self.proj_drop(self.proj(x_ori))
+    #
+    #     if layer in [5, 7, 11, 15, 17, 20, 23]:
+    #         attn_ori = torch.mean(attn_ori, dim=1, keepdim=False)
+    #         attention_maps = attn_ori.detach().cpu().numpy()
+    #         # visualize_attention_maps(attention_maps, 'Ori', layer)
+    #         # attn = torch.mean(attn, dim=1, keepdim=False)
+    #         # attention_maps = attn.detach().cpu().numpy()
+    #         # visualize_attention_maps(attention_maps, 'V-V', layer)
+    #     return [x, x_ori]
+
+
+import torch
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+
+# def visualize_attention_maps(attention_maps, type_, layer_i, query_image=None):
+#     """
+#     可视化 Transformer 的多层注意力热图，将 584x584 分解为 17x17 网格，
+#     包括 576x576、7x576、576x7 和 7x7 的 patch 均值
+#
+#     参数:
+#     - attention_maps: shape (num_layers, H, W) 的张量，每层的注意力矩阵
+#     - query_image: 可选，若提供则会在左侧显示原图 (PIL.Image 或 np.array)
+#     - type_: 可选，标题前缀
+#     """
+#     num_layers = attention_maps.shape[0]
+#     grid_size = 17
+#
+#     # 若提供查询图片，显示在左侧
+#     if query_image is not None:
+#         plt.figure(figsize=(3, 3))
+#         plt.imshow(query_image)
+#         plt.axis("off")
+#         plt.title("Query Image", fontsize=12, fontweight="bold")
+#         plt.show()
+#
+#     # 创建单张图
+#     fig, ax = plt.subplots(figsize=(10, 10))
+#
+#     for layer_idx in range(num_layers):
+#         attention_map = attention_maps[layer_idx]
+#         assert attention_map.shape == (584, 584), "Expected attention map size to be 584x584"
+#
+#         # 丢弃第一个值
+#         attention_map = attention_map[1:, 1:]  # (583, 583)
+#
+#         # 分解并计算均值
+#         # 1. 中间 576x576，按 36x36 分成 16x16 个 patch
+#         main_map = attention_map[:576, :576]  # (576, 576)
+#         patch_size = 36
+#         main_map = main_map.reshape(16, patch_size, 16, patch_size)  # (16, 36, 16, 36)
+#         main_map = main_map.transpose(0, 2, 1, 3)  # (16, 16, 36, 36)
+#         patches_means_main = np.mean(main_map, axis=(2, 3))  # (16, 16)
+#
+#         # 2. 下方 7x576，按 7x36 分成 16 个 patch
+#         bottom_map = attention_map[576:, :576]  # (7, 576)
+#         bottom_map = bottom_map.reshape(1, 7, 16, 36)  # (1, 7, 16, 36)
+#         bottom_map = bottom_map.transpose(0, 2, 1, 3)  # (1, 16, 7, 36)
+#         patches_means_bottom = np.mean(bottom_map, axis=(2, 3))  # (1, 16)
+#
+#         # 3. 右边 576x7，按 36x7 分成 16 个 patch
+#         right_map = attention_map[:576, 576:]  # (576, 7)
+#         right_map = right_map.reshape(16, 36, 1, 7)  # (16, 36, 1, 7)
+#         right_map = right_map.transpose(0, 2, 1, 3)  # (16, 1, 36, 7)
+#         patches_means_right = np.mean(right_map, axis=(2, 3))  # (16, 1)
+#
+#         # 4. 右下角 7x7，单独一个 patch
+#         corner_map = attention_map[576:, 576:]  # (7, 7)
+#         corner_mean = np.mean(corner_map)  # 单一均值
+#
+#         # 构建 17x17 网格
+#         attention_grid = np.zeros((grid_size, grid_size))
+#         attention_grid[:16, :16] = patches_means_main * 1.5  # 16x16 主区域
+#         attention_grid[16, :16] = patches_means_bottom[0] * 0.3  # 第 17 行，前 16 列
+#         attention_grid[:16, 16] = patches_means_right[:, 0] * 0.2  # 第 17 列，前 16 行
+#         attention_grid[16, 16] = corner_mean * 0.2  # 右下角
+#
+#         # 绘制 17x17 热图
+#         im = ax.imshow(attention_grid, cmap="viridis")
+#         ax.set_title(f"{type_} Layer {layer_i + 1}", fontsize=12)
+#         ax.axis("off")
+#         plt.colorbar(im)
+#
+#     plt.tight_layout()
+#     plt.show()
+#     plt.colorbar(im)
+#     plt.tight_layout()
+#     plt.show()
 
 
 class AttentionPool2d(nn.Module):
@@ -320,10 +450,22 @@ class ResidualAttentionBlock(nn.Module):
             x, x_ori = self.attn(x)
             return [x.transpose(0, 1), x_ori.transpose(0, 1)]
         else:
+            # a = self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)[0]
             return self.attn(x, x, x, need_weights=False, attn_mask=self.attn_mask)[0]
 
-    def forward(self, x):
+    # def attention(self, x: torch.Tensor, layer):
+    #     self.attn_mask = self.attn_mask.to(dtype=x.dtype, device=x.device) if self.attn_mask is not None else None
+    #     if isinstance(self.attn, Attention):
+    #         x = x.transpose(0, 1)
+    #         x, x_ori = self.attn(x, layer)
+    #         return [x.transpose(0, 1), x_ori.transpose(0, 1)]
+    #     else:
+    #         a, atten = self.attn(x, x, x, need_weights=True, attn_mask=self.attn_mask)
+    #         atten_ = atten[:, 1:14, 1:14].detach().cpu().numpy()
+    #         visualize_attention_maps(atten_, layer)
+    #         return self.attn(x, x, x, need_weights=False, attn_mask=self.attn_mask)[0]
 
+    def forward(self, x):
         # dual paths for blocks deeper than "d"
         if isinstance(self.attn, Attention):
             if isinstance(x, list):
@@ -369,6 +511,98 @@ class ResidualAttentionBlock(nn.Module):
             x = x + self.attention(self.ln_1(x))
             x = x + self.mlp(self.ln_2(x))
         return x
+
+    # def forward(self, x, layer):
+    #     # dual paths for blocks deeper than "d"
+    #     if isinstance(self.attn, Attention):
+    #         if isinstance(x, list):
+    #             x, x_ori = x
+    #             x_res = self.attention(self.ln_1(x_ori), layer)
+    #             x_res, x_ori_res = x_res
+    #
+    #             # 避免 inplace 操作
+    #             x_ori = x_ori + x_ori_res  # ✅ 改成非 inplace 方式
+    #             x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+    #             x = x + x_res  # ✅ 也改成非 inplace
+    #
+    #             return [x, x_ori]
+    #             # x, x_ori = x
+    #             # x_res = self.attention(self.ln_1(x_ori))
+    #             # x_res, x_ori_res = x_res
+    #             # x_ori += x_ori_res
+    #             # x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+    #             # x += x_res  # skip ffn for the new path
+    #             # return [x, x_ori]
+    #
+    #
+    #         # start of dual path
+    #         else:
+    #             x_res = self.attention(self.ln_1(x), layer)
+    #             if isinstance(x_res, list):
+    #                 x_res, x_ori_res = x_res
+    #                 x_ori = x + x_ori_res  # ✅ 非 inplace，正确
+    #                 x_ori = x_ori + self.mlp(self.ln_2(x_ori))  # ✅ 非 inplace，正确
+    #                 x = x + x_res  # ✅ 改为非 inplace，避免梯度错误
+    #                 return [x, x_ori]
+    #             # x_res = self.attention(self.ln_1(x))
+    #             # if isinstance(x_res, list):
+    #             #     x_res, x_ori_res = x_res
+    #             #     x_ori = x + x_ori_res
+    #             #     x_ori = x_ori + self.mlp(self.ln_2(x_ori))
+    #             #     x += x_res
+    #             #     return [x, x_ori]
+    #
+    #     # singl path before "d"
+    #     else:
+    #         # LND
+    #         x = x + self.attention(self.ln_1(x), layer)
+    #         x = x + self.mlp(self.ln_2(x))
+    #     return x
+
+
+def visualize_attention_maps(attention_maps, layer, query_image=None):
+    """
+    可视化 Transformer 的多层注意力热图
+
+    参数:
+    - attention_maps: shape (num_layers, H, W) 的张量，每层的注意力矩阵
+    - query_image: 可选, 若提供则会在左侧显示原图 (PIL.Image 或 np.array)
+    """
+    num_layers = attention_maps.shape[0]  # 层数
+    grid_size = int(np.ceil(np.sqrt(num_layers)))  # 计算行列数
+
+    fig, axes = plt.subplots(grid_size, grid_size, figsize=(12, 12))
+    if grid_size == 1:
+        axes = [axes]  # 单层情况
+    else:
+        axes = axes.flatten()  # 展平为 1D 数组
+
+    # 若提供查询图片，显示在左侧
+    if query_image is not None:
+        plt.figure(figsize=(3, 3))
+        plt.imshow(query_image)
+        plt.axis("off")
+        plt.title("Query Image", fontsize=12, fontweight="bold")
+        plt.show()
+
+    # 遍历每层的注意力热图
+    for i in range(num_layers):
+        if i < len(attention_maps):
+            sns.heatmap(
+                attention_maps[i], ax=axes[i], cmap="viridis", cbar=True, square=True
+            )
+            axes[i].set_title(f"Layer {i} {layer}", fontsize=10)
+            axes[i].axis("off")
+
+    # 移除多余的子图
+    for i in range(num_layers, len(axes)):
+        fig.delaxes(axes[i])
+
+    plt.tight_layout()
+    plt.show()
+
+
+
 
 
 class Transformer(nn.Module):
