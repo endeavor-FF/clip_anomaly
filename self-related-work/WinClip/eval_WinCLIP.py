@@ -64,7 +64,7 @@ def test(model,
 
         data = data.to(device)
         print(f'data:{data.shape}')
-        score = model(data)
+        score = model(data.permute(0, 3, 1, 2))
         scores += score
 
     test_imgs, scores, gt_mask_list = specify_resolution(test_imgs, scores, gt_mask_list,
