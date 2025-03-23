@@ -53,7 +53,8 @@ def test(model,
         # data = torch.stack(data, dim=0)
 
         for d, n, l, m in zip(data, name, label, mask):
-            test_imgs += [denormalization(d.cpu().numpy())]
+            # test_imgs += [denormalization()]
+            test_imgs += [d.cpu().numpy()]
             l = l.numpy()
             m = m.numpy()
             m[m > 0] = 1
