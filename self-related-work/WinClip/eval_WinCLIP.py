@@ -149,7 +149,8 @@ def get_args():
 
     parser.add_argument('--batch-size', type=int, default=128)
     parser.add_argument('--vis', type=str2bool, choices=[True, False], default=True)
-    parser.add_argument("--root-dir", type=str, default="/root/autodl-tmp/clip_anomaly/self-related-work/WinClip/1-shot")
+    parser.add_argument("--root-dir", type=str,
+                        default="/root/autodl-tmp/clip_anomaly/self-related-work/WinClip/1-shot")
     parser.add_argument("--load-memory", type=str2bool, default=True)
     parser.add_argument("--cal-pro", type=str2bool, default=False)
     parser.add_argument("--experiment_indx", type=int, default=0)
@@ -160,7 +161,7 @@ def get_args():
 
     # method related parameters
     parser.add_argument('--k-shot', type=int, default=1)
-    parser.add_argument('--scales', nargs='+', type=int, default=(2,))
+    parser.add_argument('--scales', nargs='+', type=int, default=(2, 3))
     parser.add_argument("--backbone", type=str, default="ViT-B-16-plus-240",
                         choices=['ViT-B-16-plus-240'])
     parser.add_argument("--pretrained_dataset", type=str, default="laion400m_e32")
