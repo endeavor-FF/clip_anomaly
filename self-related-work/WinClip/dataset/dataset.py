@@ -50,8 +50,8 @@ class CLIPDataset(Dataset):
             gt = cv2.imread(gt, cv2.IMREAD_GRAYSCALE)
             gt[gt > 0] = 255
 
-        img = cv2.resize(img, (1024, 1024))
-        gt = cv2.resize(gt, (1024, 1024), interpolation=cv2.INTER_NEAREST)
+        img = cv2.resize(img, (224, 224))
+        gt = cv2.resize(gt, (224, 224), interpolation=cv2.INTER_NEAREST)
 
         img_name = f'{self.category}-{img_type}-{os.path.basename(img_path[:-4])}'
 
