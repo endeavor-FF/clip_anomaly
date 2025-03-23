@@ -336,8 +336,8 @@ if __name__ == '__main__':
                                mode='test', train_data='test', product_list=['cable'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     args.ckp_path = '/Users/fengfeng/Desktop/anomalyclip_ckp/3_epoch_10.pth'
-    checkpoint = torch.load(args.ckp_path, map_location=device)
-    model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
+    # checkpoint = torch.load(args.ckp_path, map_location=device)
+    # model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     # model.repair_module.load_state_dict(checkpoint['repair_module'])
     # model.fusion_module.load_state_dict(checkpoint['fusion_module'])
     evaluate(val_dataloader, model, device, args.vis_path)

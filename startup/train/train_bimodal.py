@@ -274,7 +274,7 @@ def train(args):
             gt = items['img_mask'].squeeze().to(device)
             normal = items['normal_img'].to(device)
             gt[gt > 0.5], gt[gt < 0.5] = 1, 0
-            new_final_inference, text_feat_cls, new_final_reference = model(image, normal)
+            new_final_inference_lst, text_feat_cls, new_final_reference_lst = model(image, normal)
 
             cos_sim = F.cosine_similarity(text_feat_cls[:, 0, :], text_feat_cls[:, 1, :], dim=1)
             print(f'epoch:{epoch}cos_sim:{cos_sim.sum()}')
@@ -283,14 +283,14 @@ def train(args):
             # new_final_reference:bs 577(1+576) 768
             # bs 7 1024
 
-            new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
-            new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+            new_final_inference_ = new_final_inference_lst[-1][:, 1:, :]  # bs 576 768
+            new_final_inference_ = new_final_inference_ / new_final_inference_.norm(dim=-1, keepdim=True)
 
-            new_final_reference = new_final_reference[:, 1:, :]  # bs 576 768
+            new_final_reference = new_final_reference_lst[-1][:, 1:, :]  # bs 576 768
             new_final_reference = new_final_reference / new_final_reference.norm(dim=-1, keepdim=True)
 
             side = int(new_final_reference.shape[1] ** 0.5)
-            visual_map = new_final_inference * new_final_reference  # bs 576 768
+            visual_map = new_final_inference_ * new_final_reference  # bs 576 768
 
             similarity_sum = visual_map.sum(dim=-1, keepdim=True)  # (bs, 576, 1)
             similarity_sum = similarity_sum.permute(0, 2, 1).view(similarity_sum.shape[0], -1, side, side)
@@ -302,21 +302,28 @@ def train(args):
             similarity_prob = 1 - similarity_prob
             visual_map = similarity_prob.view(similarity_prob.shape[0], image_size, image_size)
 
-            new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
             text_feat_cls = text_feat_cls.unsqueeze(1)  # bs 1 2 768
 
             text_feat_cls = text_feat_cls / text_feat_cls.norm(dim=-1, keepdim=True)
-            multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
-            multimodal_map = multimodal_map.sum(-1)
-            multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
-            multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
-            multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
-            multimodal_map = torch.softmax(multimodal_map, dim=1)
 
-            loss_main = hybridLoss(multimodal_map[:, 1, :, :], gt)
+            multimodal_map_lst = []
+            for new_final_inference in new_final_inference_lst:
+                new_final_inference = new_final_inference[:, 1:, :]  # bs 576 768
+                new_final_inference = new_final_inference / new_final_inference.norm(dim=-1, keepdim=True)
+                new_final_inference_trans = new_final_inference.unsqueeze(2)  # bs 576 1 768
+                multimodal_map = new_final_inference_trans * text_feat_cls  # bs 576 2 768
+                multimodal_map = multimodal_map.sum(-1)
+                multimodal_map = (multimodal_map / 0.07).softmax(-1)  # bs 576 2
+                multimodal_map = multimodal_map.permute(0, 2, 1).view(multimodal_map.shape[0], -1, side, side)
+                multimodal_map = torch.nn.functional.interpolate(multimodal_map, image_size, mode='bilinear')
+                multimodal_map = torch.softmax(multimodal_map, dim=1)
+                multimodal_map_lst.append(multimodal_map)
+            loss_main = 0
+            for num in range(len(multimodal_map_lst)):
+                loss_main += hybridLoss(multimodal_map_lst[num][:, 1, :, :], gt)
+            loss_main /= len(multimodal_map_lst)
             loss_main += hybridLoss(visual_map, gt)
             loss_main.backward()  # 计算梯度
-            # loss_1.backward()
             optimizer.step()
             optimizer.zero_grad()
             loss_list.append(loss_main)

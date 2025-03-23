@@ -150,7 +150,7 @@ class BiModalCLIP(nn.Module):
     def set_model_surgery(self):
         if self.model.visual.attn == None:
             # apply architecture surgery on the last 6 blocks
-            for i in range(1, 7):  # surgery 7, maskclip 2
+            for i in range(1, 20):  # surgery 7, maskclip 2
                 self.model.visual.attn = Attention(self.embed_dim, self.embed_dim, self.num_heads, True)
                 self.model.visual.attn.qkv.weight.data = self.model.visual.transformer.resblocks[
                     -i].attn.in_proj_weight.clone()
@@ -173,7 +173,7 @@ class BiModalCLIP(nn.Module):
         input_ids = batch_encoding
         replace_pos = self._locate_x_positions(input_ids)  # [B, L]
         embeddings = self.model.token_embedding(input_ids)
-
+        return_vision_lst = []
         batch_indices = torch.arange(input_ids.size(0))[:, None].expand(-1, self.prompt_learner.text_learnable_length)
         new_embeddings = embeddings.clone()
         new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
@@ -221,6 +221,7 @@ class BiModalCLIP(nn.Module):
             if v_cur == 24:
                 text_feat_final = text_feat
                 visual_feat_final = visual_feat
+                return_vision_lst.append(visual_feat_final)
                 break
             text_feat = text_feat.permute(1, 0, 2)  # bs*2,77,768
             if isinstance(visual_feat, List):
@@ -249,119 +250,130 @@ class BiModalCLIP(nn.Module):
             _, cur_learned_vision = self.prompt_learner.BiAttention(text_feat_cls_new, cur_learned_vision, [num], 'v2t')
             new_visual_feat = visual_feat.clone()
             new_visual_feat[-self.prompt_learner.visual_learnable_length:, :, :] = cur_learned_vision.permute(1, 0, 2)
-            visual_feat = new_visual_feat
+            visual_feat_ = new_visual_feat
+            visual_feat = [new, visual_feat_]
+            if num != 0:
+                return_vision_lst.append(visual_feat)
 
         text_feat_final = text_feat_final.permute(1, 0, 2)  # bs * 2 77 768
         text_feat_cls = text_feat_final[torch.arange(text_feat_final.shape[0]), argmax_idx] @ self.model.text_projection
         text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
-        new_final, ori_final = visual_feat_final
-        new_final = (new_final @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
-                                                                                                                      0,
-                                                                                                                      2)  # bs 577(1+576) 768
-        return new_final, text_feat_cls
+        res = []
+        for _new, _ori in return_vision_lst:
+            new_final = (_new @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
+                                                                                                                     0,
+                                                                                                                     2)
+            res.append(new_final)
+        # bs 577(1+576) 768
+        return res, text_feat_cls
 
-    def get_bimodal_feats(self, visual_feat):
-        bs = visual_feat.shape[0]
-        texts = ['a normal photo of object', 'a anomaly photo of object']
-        extended_texts = [t + " " + "X " * self.prompt_learner.text_learnable_length for t in texts]
-        batch_encoding = self.tokenizer(extended_texts).to(self.device)
-        input_ids = batch_encoding
-        replace_pos = self._locate_x_positions(input_ids)  # [B, L]
-        embeddings = self.model.token_embedding(input_ids)
-
-        batch_indices = torch.arange(input_ids.size(0))[:, None].expand(-1, self.prompt_learner.text_learnable_length)
-        new_embeddings = embeddings.clone()
-        new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
-        embeddings = new_embeddings
-        text_feat = self.model.positional_embedding.type(self.dtype) + embeddings  # bs 77 512
-        text_feat = text_feat.permute(1, 0, 2)  # NLD -> LND
-        l, n, d = text_feat.shape
-        text_feat = text_feat.unsqueeze(1).expand(l, bs, n, d)
-        text_feat = text_feat.contiguous().view(l, bs * n, d)
-
-        visual_feat = self.model.visual.conv1(visual_feat)  # bs width grid grid
-        flatten_visual_feat = visual_feat.view(visual_feat.shape[0], visual_feat.shape[1], -1)
-        learnable_base = flatten_visual_feat.mean(dim=-1, keepdim=True)  # bs width grid * grid  -> bs width 1
-        learnable_base = learnable_base.expand(-1, -1,
-                                               self.prompt_learner.visual_learnable_length)  # bs width 1 -> bs width_learn_length
-        visual_feat = visual_feat.reshape(visual_feat.shape[0], visual_feat.shape[1], -1)  # bs d l
-        visual_feat = visual_feat.permute(0, 2, 1)  # bs l d
-        learnable_base = learnable_base.permute(0, 2, 1)  # bs l d
-        visual_feat = torch.cat(
-            [self.model.visual.class_embedding.to(visual_feat.dtype) + torch.zeros(visual_feat.shape[0], 1,
-                                                                                   visual_feat.shape[-1],
-                                                                                   dtype=visual_feat.dtype,
-                                                                                   device=visual_feat.device),
-             visual_feat], dim=1)  # shape = [*, grid ** 2 + 1, width]
-        pos = self.model.visual.positional_embedding.to(visual_feat.dtype)
-        visual_feat = visual_feat + pos
-        visual_feat = torch.cat([visual_feat, learnable_base], dim=1)  # bs learn_length+grid **2 + 1,width
-        visual_feat = self.model.visual.ln_pre(visual_feat)
-
-        visual_feat = visual_feat.permute(1, 0, 2)  # NLD -> LND
-        self.set_model_surgery()
-        v_cur, t_cur = 0, 0
-        argmax_idx = batch_encoding.argmax(dim=-1)
-        argmax_idx = argmax_idx.repeat(bs)
-        replace_pos = replace_pos.repeat(bs, 1)
-        text_feat_final, visual_feat_final = None, None
-        for num, layer in enumerate(self.prompt_learner.layer):
-            vth, tth = layer
-            for lt in range(t_cur, tth + 1):
-                text_feat = self.model.transformer.resblocks[lt](text_feat)  # 77 2 768
-            for lv in range(v_cur, vth + 1):
-                visual_feat = self.model.visual.transformer.resblocks[lv](visual_feat)
-            v_cur = vth + 1
-            t_cur = tth + 1
-            if v_cur == 24:
-                text_feat_final = text_feat
-                visual_feat_final = visual_feat
-                break
-            text_feat = text_feat.permute(1, 0, 2)  # bs*2,77,768
-            if isinstance(visual_feat, List):
-                new, ori = visual_feat
-                visual_feat = ori
-            cur_learned_text = self.prompt_learner.learnable_embeds[num + 1]  # 2 length 768
-            batch_indices = torch.arange(bs * 2)[:, None].expand(-1, self.prompt_learner.text_learnable_length)
-
-            tmp = text_feat[batch_indices, replace_pos].clone()
-            cur_learned_text = cur_learned_text.unsqueeze(0).expand(bs, cur_learned_text.shape[0],
-                                                                    cur_learned_text.shape[1],
-                                                                    cur_learned_text.shape[-1])  # bs 2 length 768
-            cur_learned_text = cur_learned_text.view(tmp.shape[0], -1, tmp.shape[-1])
-            cur_learned_text = cur_learned_text + tmp
-            cur_learned_text = cur_learned_text.view(bs, -1, tmp.shape[1], tmp.shape[-1])  # bs 2 length 768
-            t = visual_feat[0] @ self.model.visual.proj
-            # cur_learned_text = self.prompt_learner.t2v(cur_learned_text, t)
-            cur_learned_text, _ = self.prompt_learner.BiAttention(cur_learned_text, t, [num], 't2v')
-
-            text_feat[batch_indices, replace_pos] = cur_learned_text.view(tmp.shape[0], -1, tmp.shape[-1]) + tmp  #
-
-            text_feat_cls = text_feat[torch.arange(text_feat.shape[0]), argmax_idx] @ self.model.text_projection  # 768
-            text_feat_cls_new = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
-            text_feat = text_feat.permute(1, 0, 2)
-
-            cur_learned_vision = self.prompt_learner.visual_token[num]  # length 1024
-            cur_learned_vision = cur_learned_vision.unsqueeze(1)
-            cur_learned_vision = cur_learned_vision.expand(cur_learned_vision.shape[0], bs,
-                                                           cur_learned_vision.shape[-1])
-            cur_learned_vision = cur_learned_vision + visual_feat[-self.prompt_learner.visual_learnable_length:, :,
-                                                      :]  # length bs 1024
-            cur_learned_vision = cur_learned_vision.permute(1, 0, 2)
-            # cur_learned_vision = self.prompt_learner.v2t(cur_learned_vision, text_feat_cls_new)
-            _, cur_learned_vision = self.prompt_learner.BiAttention(text_feat_cls_new, cur_learned_vision, [num], 'v2t')
-            new_visual_feat = visual_feat.clone()
-            new_visual_feat[-self.prompt_learner.visual_learnable_length:, :, :] = cur_learned_vision.permute(1, 0, 2)
-            visual_feat = new_visual_feat
-
-        text_feat_final = text_feat_final.permute(1, 0, 2)  # bs * 2 77 768
-        text_feat_cls = text_feat_final[torch.arange(text_feat_final.shape[0]), argmax_idx] @ self.model.text_projection
-        text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
-        new_final, ori_final = visual_feat_final
-        new_final = (new_final @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
-                                                                                                                      0,
-                                                                                                                      2)  # bs 577(1+576) 768
-        return new_final, text_feat_cls
+    # def get_bimodal_feats(self, visual_feat):
+    #     bs = visual_feat.shape[0]
+    #     texts = ['a normal photo of object', 'a anomaly photo of object']
+    #     extended_texts = [t + " " + "X " * self.prompt_learner.text_learnable_length for t in texts]
+    #     batch_encoding = self.tokenizer(extended_texts).to(self.device)
+    #     input_ids = batch_encoding
+    #     replace_pos = self._locate_x_positions(input_ids)  # [B, L]
+    #     embeddings = self.model.token_embedding(input_ids)
+    #     layer_vision_lst = []
+    #
+    #     batch_indices = torch.arange(input_ids.size(0))[:, None].expand(-1, self.prompt_learner.text_learnable_length)
+    #     new_embeddings = embeddings.clone()
+    #     new_embeddings[batch_indices, replace_pos] = self.prompt_learner.learnable_embeds[0, :, :, :]
+    #     embeddings = new_embeddings
+    #     text_feat = self.model.positional_embedding.type(self.dtype) + embeddings  # bs 77 512
+    #     text_feat = text_feat.permute(1, 0, 2)  # NLD -> LND
+    #     l, n, d = text_feat.shape
+    #     text_feat = text_feat.unsqueeze(1).expand(l, bs, n, d)
+    #     text_feat = text_feat.contiguous().view(l, bs * n, d)
+    #
+    #     visual_feat = self.model.visual.conv1(visual_feat)  # bs width grid grid
+    #     flatten_visual_feat = visual_feat.view(visual_feat.shape[0], visual_feat.shape[1], -1)
+    #     learnable_base = flatten_visual_feat.mean(dim=-1, keepdim=True)  # bs width grid * grid  -> bs width 1
+    #     learnable_base = learnable_base.expand(-1, -1,
+    #                                            self.prompt_learner.visual_learnable_length)  # bs width 1 -> bs width_learn_length
+    #     visual_feat = visual_feat.reshape(visual_feat.shape[0], visual_feat.shape[1], -1)  # bs d l
+    #     visual_feat = visual_feat.permute(0, 2, 1)  # bs l d
+    #     learnable_base = learnable_base.permute(0, 2, 1)  # bs l d
+    #     visual_feat = torch.cat(
+    #         [self.model.visual.class_embedding.to(visual_feat.dtype) + torch.zeros(visual_feat.shape[0], 1,
+    #                                                                                visual_feat.shape[-1],
+    #                                                                                dtype=visual_feat.dtype,
+    #                                                                                device=visual_feat.device),
+    #          visual_feat], dim=1)  # shape = [*, grid ** 2 + 1, width]
+    #     pos = self.model.visual.positional_embedding.to(visual_feat.dtype)
+    #     visual_feat = visual_feat + pos
+    #     visual_feat = torch.cat([visual_feat, learnable_base], dim=1)  # bs learn_length+grid **2 + 1,width
+    #     visual_feat = self.model.visual.ln_pre(visual_feat)
+    #
+    #     visual_feat = visual_feat.permute(1, 0, 2)  # NLD -> LND
+    #     self.set_model_surgery()
+    #     v_cur, t_cur = 0, 0
+    #     argmax_idx = batch_encoding.argmax(dim=-1)
+    #     argmax_idx = argmax_idx.repeat(bs)
+    #     replace_pos = replace_pos.repeat(bs, 1)
+    #     text_feat_final, visual_feat_final = None, None
+    #     for num, layer in enumerate(self.prompt_learner.layer):
+    #         vth, tth = layer
+    #         for lt in range(t_cur, tth + 1):
+    #             text_feat = self.model.transformer.resblocks[lt](text_feat)  # 77 2 768
+    #         for lv in range(v_cur, vth + 1):
+    #             visual_feat = self.model.visual.transformer.resblocks[lv](visual_feat)
+    #         v_cur = vth + 1
+    #         t_cur = tth + 1
+    #         if v_cur == 24:
+    #             text_feat_final = text_feat
+    #             visual_feat_final = visual_feat
+    #             layer_vision_lst.append(visual_feat_final[0].clone())
+    #             break
+    #         text_feat = text_feat.permute(1, 0, 2)  # bs*2,77,768
+    #         if isinstance(visual_feat, List):
+    #             ori_visual_feat = visual_feat.clone()
+    #             new, ori = visual_feat
+    #             visual_feat = ori
+    #         cur_learned_text = self.prompt_learner.learnable_embeds[num + 1]  # 2 length 768
+    #         batch_indices = torch.arange(bs * 2)[:, None].expand(-1, self.prompt_learner.text_learnable_length)
+    #
+    #         tmp = text_feat[batch_indices, replace_pos].clone()
+    #         cur_learned_text = cur_learned_text.unsqueeze(0).expand(bs, cur_learned_text.shape[0],
+    #                                                                 cur_learned_text.shape[1],
+    #                                                                 cur_learned_text.shape[-1])  # bs 2 length 768
+    #         cur_learned_text = cur_learned_text.view(tmp.shape[0], -1, tmp.shape[-1])
+    #         cur_learned_text = cur_learned_text + tmp
+    #         cur_learned_text = cur_learned_text.view(bs, -1, tmp.shape[1], tmp.shape[-1])  # bs 2 length 768
+    #         t = visual_feat[0] @ self.model.visual.proj
+    #         # cur_learned_text = self.prompt_learner.t2v(cur_learned_text, t)
+    #         cur_learned_text, _ = self.prompt_learner.BiAttention(cur_learned_text, t, [num], 't2v')
+    #
+    #         text_feat[batch_indices, replace_pos] = cur_learned_text.view(tmp.shape[0], -1, tmp.shape[-1]) + tmp  #
+    #
+    #         text_feat_cls = text_feat[torch.arange(text_feat.shape[0]), argmax_idx] @ self.model.text_projection  # 768
+    #         text_feat_cls_new = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
+    #         text_feat = text_feat.permute(1, 0, 2)
+    #
+    #         cur_learned_vision = self.prompt_learner.visual_token[num]  # length 1024
+    #         cur_learned_vision = cur_learned_vision.unsqueeze(1)
+    #         cur_learned_vision = cur_learned_vision.expand(cur_learned_vision.shape[0], bs,
+    #                                                        cur_learned_vision.shape[-1])
+    #         cur_learned_vision = cur_learned_vision + visual_feat[-self.prompt_learner.visual_learnable_length:, :,
+    #                                                   :]  # length bs 1024
+    #         cur_learned_vision = cur_learned_vision.permute(1, 0, 2)
+    #         # cur_learned_vision = self.prompt_learner.v2t(cur_learned_vision, text_feat_cls_new)
+    #         _, cur_learned_vision = self.prompt_learner.BiAttention(text_feat_cls_new, cur_learned_vision, [num], 'v2t')
+    #         new_visual_feat = visual_feat.clone()
+    #         new_visual_feat[-self.prompt_learner.visual_learnable_length:, :, :] = cur_learned_vision.permute(1, 0, 2)
+    #         visual_feat_ = new_visual_feat
+    #         visual_feat = (ori_visual_feat[0], visual_feat_)
+    #         layer_vision_lst.append(visual_feat.clone())
+    #
+    #     text_feat_final = text_feat_final.permute(1, 0, 2)  # bs * 2 77 768
+    #     text_feat_cls = text_feat_final[torch.arange(text_feat_final.shape[0]), argmax_idx] @ self.model.text_projection
+    #     text_feat_cls = text_feat_cls.reshape(bs, 2, text_feat_cls.shape[-1])  # 3 2 768
+    #     new_final, ori_final = visual_feat_final
+    #     new_final = (new_final @ self.model.visual.proj)[:-self.prompt_learner.visual_learnable_length, :, :].permute(1,
+    #                                                                                                                   0,
+    #                                                                                                                   2)  # bs 577(1+576) 768
+    #     return new_final, text_feat_cls
 
     # def get_bimodal_feats(self, visual_feat):
     #     bs = visual_feat.shape[0]
