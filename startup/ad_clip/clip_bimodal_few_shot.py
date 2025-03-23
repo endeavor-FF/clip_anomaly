@@ -487,8 +487,8 @@ class BiModalCLIP(nn.Module):
 
     def forward(self, x_inference, x_reference):
         new_final, text_feat_cls = self.get_bimodal_feats_once(x_inference)
-
-        new_final_reference, _ = self.get_bimodal_feats_once(x_reference)
+        with torch.no_grad():
+            new_final_reference, _ = self.get_bimodal_feats_once(x_reference)
         return new_final, text_feat_cls, new_final_reference
 
     # def forward(self, x):
