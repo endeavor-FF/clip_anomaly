@@ -369,6 +369,9 @@ class HybridLoss(nn.Module):
             target: (N, H, W) 真实掩膜 (值域0-1)
         """
         # 形状验证
+        if pred.shape != target.shape:
+            pred = pred.squeeze()
+            target = target.squeeze()
         assert pred.shape == target.shape, f"形状不匹配: pred {pred.shape}, target {target.shape}"
 
         # 计算各分量损失
