@@ -160,7 +160,7 @@ def get_args():
     parser.add_argument("--pure-test", type=str2bool, default=False)
 
     # method related parameters
-    parser.add_argument('--k-shot', type=int, default=4)
+    parser.add_argument('--k-shot', type=int, default=5)
     parser.add_argument('--scales', nargs='+', type=int, default=(2, 3))
     parser.add_argument("--backbone", type=str, default="ViT-B-16-plus-240",
                         choices=['ViT-B-16-plus-240'])
