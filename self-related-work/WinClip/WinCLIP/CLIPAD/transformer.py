@@ -698,6 +698,8 @@ class WindowVisionTransformer(nn.Module):
             x = x.permute(0, 2, 1)  # shape = [*, grid ** 2, width]
 
         # add pos embed w/o cls token
+        print(f'xxxx:{x.shape}')
+        print(f'self.positional_embedding:{self.positional_embedding.shape}')
         x = x + self.positional_embedding.to(x.dtype)[1:, :]
 
         # window masking: get three scales masking
