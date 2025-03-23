@@ -27,7 +27,6 @@ def test(model,
          resolution: int):
     # change the model into eval mode
     model.eval_mode()
-    device = 'cpu'
     logger.info('begin build text feature gallery...')
     model.build_text_feature_gallery(class_name)
 
