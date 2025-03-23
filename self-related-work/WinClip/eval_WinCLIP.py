@@ -95,7 +95,7 @@ def main(args):
     else:
         device = f"cpu"
     kwargs['device'] = 'cpu'
-    device = 'cpu'
+    device = 'cuda:0'
 
     # prepare the experiment dir
     model_dir, img_dir, logger_dir, model_name, csv_path = get_dir_from_args(**kwargs)
