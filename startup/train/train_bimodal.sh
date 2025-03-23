@@ -15,7 +15,7 @@ val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_bimodal"
-experiment_name="3_23_hybird_loss"
+experiment_name="once_3_23_hybird_loss"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/aug_dice/cable_epoch_40.pth"
 #resume_ckp='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/all_loss_op/epoch_40.pth'
 python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_name" \
@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_bimodal.py" --train_datasets_name "$train_datasets_nam
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_bimodal.sh > 3_bimodal_hybird_loss_3_23.log 2>&1 &
+#nohup bash train_bimodal.sh > once_bimodal_hybird_loss_3_23.log 2>&1 &
