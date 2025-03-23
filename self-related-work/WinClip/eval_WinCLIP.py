@@ -93,7 +93,7 @@ def main(args):
         device = f"cuda:0"
     else:
         device = f"cpu"
-    kwargs['device'] = 'cpu'
+    kwargs['device'] = 'cuda:0'
     device = 'cuda:0'
 
     # prepare the experiment dir
