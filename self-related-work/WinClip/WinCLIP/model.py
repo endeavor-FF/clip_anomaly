@@ -109,6 +109,7 @@ class WinClipAD(torch.nn.Module):
                 abnormal_phrases += [phrase]
 
         normal_phrases = self.tokenizer(normal_phrases).to(self.device)
+        print(f'self.device:{self.device}')
         abnormal_phrases = self.tokenizer(abnormal_phrases).to(self.device)
 
         
