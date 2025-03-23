@@ -324,14 +324,18 @@ def train(args):
             loss_main /= len(multimodal_map_lst)
             loss_main += hybridLoss(visual_map, gt)
             loss_main.backward()  # 计算梯度
-            optimizer.step()
-            optimizer.zero_grad()
-            loss_list.append(loss_main)
-            print(
-                f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
-            contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
-            del new_final_inference, text_feat_cls, new_final_reference, loss_main
-            torch.cuda.empty_cache()
+            if idx % accumulation_steps == 0 or (idx + 1 == len(train_tqdm)):
+                optimizer.step()
+                optimizer.zero_grad()
+                loss_list.append(loss_main)
+                print(
+                    f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n')
+                contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss_main.item()}\n'
+                del new_final_inference, text_feat_cls, new_final_reference, loss_main
+                torch.cuda.empty_cache()
+            else:
+                print('accumulating')
+
             # if idx % accumulation_steps == 0:
             #     optimizer.step()
             #     optimizer.zero_grad()
