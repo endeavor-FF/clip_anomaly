@@ -63,6 +63,7 @@ def test(model,
             gt_mask_list += [m]
 
         data = data.to(device)
+        print(f'data:{data.shape}')
         score = model(data)
         scores += score
 
