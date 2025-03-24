@@ -380,7 +380,7 @@ total_tensor = np.stack(features_lst).squeeze()
 total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
-total_tensor = move_cluster_away(total_tensor, 1.8)
+total_tensor = move_cluster_away(total_tensor, 1)
 total_tensor = add_noise(total_tensor)
 # def add_noise(target, noise_strength=2):
 #     noise = torch.normal(mean=0.0, std=noise_strength, size=img_infer.shape)
