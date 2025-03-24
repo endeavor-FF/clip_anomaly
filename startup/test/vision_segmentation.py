@@ -318,9 +318,16 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     # 合并所有向量
     all_vectors = np.vstack(vector_sets)
 
+    pca = PCA(n_components=50)
+    all_vectors_pca = pca.fit_transform(all_vectors)
+
+    # # 再用 t-SNE
+    # tsne = TSNE(n_components=2, perplexity=30, learning_rate=200, random_state=random_state)
+    # vectors_2d = tsne.fit_transform(all_vectors_pca)
+
     # 执行 t-SNE 降维
     tsne = TSNE(n_components=2, perplexity=perplexity, random_state=random_state)
-    vectors_2d = tsne.fit_transform(all_vectors)
+    vectors_2d = tsne.fit_transform(all_vectors_pca)
 
     # 生成颜色（使用 seaborn 调色板）
     num_sets = len(vector_sets)
@@ -342,7 +349,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     plt.legend()
     plt.grid(True)
     plt.show()
-    plt.savefig(f"./{perplexity}_figure.pdf", bbox_inches="tight")
+    plt.savefig(f"./pca_{perplexity}_figure.pdf", bbox_inches="tight")
 
 
 sns.set_style("whitegrid")
