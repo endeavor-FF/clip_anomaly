@@ -12,6 +12,7 @@ from startup.ori_clip_model_resnet import Attention
 import torch
 from typing import List
 import torch.nn.functional as F
+import numpy as np
 
 
 class CrossAttention(nn.Module):
@@ -124,6 +125,7 @@ class BiModalPrompt(nn.Module):
         self.t2v = CrossAttention(768, 768)
         self.v2t = CrossAttention1(1024, 768)
         self.BiAttention = MultiLayerCrossAttention()
+        self.prompt_temp_l1 = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
 
 
 class BiModalCLIP(nn.Module):
