@@ -299,7 +299,7 @@ def sample_files(k, directory="."):
     return sampled_files
 
 
-def add_partial_noise(vectors, noise_ratio=0.3, std=1.5):
+def add_partial_noise(vectors, noise_ratio=0.3, std=1.2):
     """
     对 (576, 768) 向量的 **随机 30% 维度** 添加高斯噪声
 
