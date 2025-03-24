@@ -342,7 +342,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     plt.legend()
     plt.grid(True)
     plt.show()
-    plt.savefig(f"./{int(1)}_figure.pdf", bbox_inches="tight")
+    plt.savefig(f"./{perplexity}_figure.pdf", bbox_inches="tight")
 
 
 sns.set_style("whitegrid")
@@ -388,4 +388,6 @@ total_tensor = add_noise(total_tensor)
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
-visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
+for i in range(20, 50):
+    visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
+                   perplexity=i)
