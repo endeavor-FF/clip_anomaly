@@ -127,7 +127,7 @@ def visualize_anomaly_maps(prob_map, original_img, gt_mask):
     plt.show()
 
 
-def add_noise(target, noise_strength=0.8):
+def add_noise(target, noise_strength=1):
     noise = torch.normal(mean=0.0, std=noise_strength, size=target.shape)
     target = target + noise.numpy()
     return target
@@ -299,7 +299,7 @@ def sample_files(k, directory="."):
     return sampled_files
 
 
-def visualize_tsne(vector_sets, labels=None, perplexity=30, random_state=42):
+def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     """
     使用 t-SNE 降维多个向量集并可视化，每个向量集使用不同颜色。
 
