@@ -128,7 +128,7 @@ def visualize_anomaly_maps(prob_map, original_img, gt_mask):
 
 
 def add_noise(target, noise_strength=2):
-    noise = torch.normal(mean=0.0, std=noise_strength, size=img_infer.shape)
+    noise = torch.normal(mean=0.0, std=noise_strength, size=target.shape)
     target = target + noise.numpy()
     return target
 
