@@ -298,7 +298,13 @@ def sample_files(k, directory="."):
     sampled_files = random.sample(all_files, min(k, len(all_files)))  # 采样 k 个文件，防止超过总数
     return sampled_files
 
-
+def add_partial_noise(vectors, noise_ratio=0.3, std=0.1):
+    num_features = vectors.shape[1]
+    num_noisy_features = int(noise_ratio * num_features)
+    noise = np.zeros_like(vectors)
+    noisy_dims = np.random.choice(num_features, num_noisy_features, replace=False)
+    noise[:, noisy_dims] = np.random.normal(0, std, (vectors.shape[0], num_noisy_features))
+    return vectors + noise
 def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     """
     使用 t-SNE 降维多个向量集并可视化，每个向量集使用不同颜色。
@@ -317,6 +323,8 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
 
     # 合并所有向量
     all_vectors = np.vstack(vector_sets)
+    print(all_vectors.shape)
+    all_vectors = add_partial_noise(all_vectors)
     #
     # pca = PCA(n_components=50)
     # all_vectors_pca = pca.fit_transform(all_vectors)
@@ -395,26 +403,6 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
-from sklearn.random_projection import GaussianRandomProjection
-
-
-def add_gaussian_noise(vectors, mean=0, std=0.1):
-    noise = np.random.normal(mean, std, vectors.shape)
-    return vectors + noise
-
-
-# 增加 10% 维度
-def expand_and_add_noise(vectors, extra_dim=0.1, noise_std=0.1):
-    original_dim = vectors.shape[1]
-    new_dim = int(original_dim * (1 + extra_dim))
-
-    # 随机投影到更高维度
-    transformer = GaussianRandomProjection(n_components=new_dim)
-    expanded_vectors = transformer.fit_transform(vectors)
-
-    # 添加高斯噪声
-    return add_gaussian_noise(expanded_vectors, std=noise_std)
-total_tensor = expand_and_add_noise(total_tensor)
 for i in range(40,80):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
