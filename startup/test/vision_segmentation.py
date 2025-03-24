@@ -354,6 +354,6 @@ total_tensor = np.stack(features_lst).squeeze()
 total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
-total_tensor = knn_feature_transform(total_tensor, k=10, alpha=-1)
+total_tensor = knn_feature_transform(total_tensor, k=3, alpha=-1)
 vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
