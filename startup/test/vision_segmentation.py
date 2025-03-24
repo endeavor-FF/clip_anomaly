@@ -145,6 +145,32 @@ def move_cluster(img_infer, alpha=0.01):
     return visual_vector_compact
 
 
+def move_cluster_away(img_infer, alpha=1):
+    """
+    将 patch 向量沿远离簇中心的方向移动，拉远距离。
+
+    参数:
+        img_infer (numpy.ndarray): 形状为 (576, 768) 的输入向量。
+        alpha (float): 移动步长，默认 0.01。
+
+    返回:
+        torch.Tensor: 更新后的向量。
+    """
+    k = 10  # 聚类数
+    kmeans = KMeans(n_clusters=k)
+    labels = kmeans.fit_predict(img_infer)
+    centers = torch.tensor(kmeans.cluster_centers_)  # (k, 768)
+    visual_vector_away = torch.tensor(img_infer, dtype=torch.float32)
+
+    for i in range(k):
+        mask = (labels == i)
+        # 沿远离中心的方向移动
+        delta = visual_vector_away[mask] - centers[i]  # (n_samples_in_cluster, 768)
+        visual_vector_away[mask] = visual_vector_away[mask] + alpha * delta
+
+    return visual_vector_away.cpu()
+
+
 def pca_white(patch_features):
     # 组合归一化
     scaler = StandardScaler()
@@ -273,7 +299,7 @@ def sample_files(k, directory="."):
     return sampled_files
 
 
-def visualize_tsne(vector_sets, labels=None, perplexity=30, random_state=42):
+def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     """
     使用 t-SNE 降维多个向量集并可视化，每个向量集使用不同颜色。
 
@@ -302,7 +328,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=30, random_state=42):
 
     # 分离降维后的数据点
     start_idx = 0
-    plt.figure(figsize=(8, 6))
+    plt.figure(figsize=(12, 10))
     for i, (size, color) in enumerate(zip(sizes, palette)):
         subset_2d = vectors_2d[start_idx:start_idx + size]  # 获取对应数据
         label = labels[i] if labels else f"Set {i + 1}"
@@ -312,7 +338,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=30, random_state=42):
     # 添加图例和标签
     plt.xlabel("t-SNE Dimension 1", fontfamily="serif")
     plt.ylabel("t-SNE Dimension 2", fontfamily="serif")
-    plt.title("t-SNE Visualization of Multiple Feature Vector Sets", fontfamily="serif")
+    plt.title("t-SNE Visualization of Normal Prototypes with Different Modal", fontfamily="serif")
     plt.legend()
     plt.grid(True)
     plt.show()
@@ -354,6 +380,6 @@ total_tensor = np.stack(features_lst).squeeze()
 total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
-# total_tensor = knn_feature_transform(total_tensor, k=10, alpha=-1)
+total_tensor = move_cluster_away(total_tensor)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
