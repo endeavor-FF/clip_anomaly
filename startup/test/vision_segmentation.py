@@ -326,23 +326,26 @@ except OSError:
     plt.style.use('ggplot')
 path_dir = '/root/autodl-tmp/Visa/cashew/Data/Images/Normal'
 img_normal_sample = sample_files(100, path_dir)
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model, trans = CS_CLIP.load("CS-ViT-L/14@336px", device='cuda')
 model.eval()
+model = model.to(device)
 features_lst = []
 for img_path in img_normal_sample:
     img_infer = Image.open(img_path)
     img_infer = trans(img_infer)
-    img_infer = img_infer.unsqueeze(0)
+    img_infer = img_infer.unsqueeze(0).to(device)
     img_infer = model.encode_image(img_infer)
     img_infer = F.normalize(img_infer, p=2, dim=-1)
     features_lst.append(img_infer[0, :1, :].detach().cpu().numpy())
 model, trans = CS_CLIP.load("ViT-L/14@336px", device='cuda')
 model.eval()
+model = model.to(device)
 features_lst_2 = []
 for img_path in img_normal_sample:
     img_infer = Image.open(img_path)
     img_infer = trans(img_infer)
-    img_infer = img_infer.unsqueeze(0)
+    img_infer = img_infer.unsqueeze(0).to(device)
     img_infer = model.encode_image(img_infer)
     img_infer = F.normalize(img_infer, p=2, dim=-1)
     features_lst_2.append(img_infer[0, :1, :].detach().cpu().numpy())
