@@ -317,9 +317,9 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
 
     # 合并所有向量
     all_vectors = np.vstack(vector_sets)
-
-    pca = PCA(n_components=50)
-    all_vectors_pca = pca.fit_transform(all_vectors)
+    #
+    # pca = PCA(n_components=50)
+    # all_vectors_pca = pca.fit_transform(all_vectors)
 
     # # 再用 t-SNE
     # tsne = TSNE(n_components=2, perplexity=30, learning_rate=200, random_state=random_state)
@@ -327,7 +327,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
 
     # 执行 t-SNE 降维
     tsne = TSNE(n_components=2, perplexity=perplexity, random_state=random_state)
-    vectors_2d = tsne.fit_transform(all_vectors_pca)
+    vectors_2d = tsne.fit_transform(all_vectors)
 
     # 生成颜色（使用 seaborn 调色板）
     num_sets = len(vector_sets)
@@ -349,7 +349,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     plt.legend()
     plt.grid(True)
     plt.show()
-    plt.savefig(f"./pca_{perplexity}_figure.pdf", bbox_inches="tight")
+    plt.savefig(f"./gs{perplexity}_figure.pdf", bbox_inches="tight")
 
 
 sns.set_style("whitegrid")
@@ -388,13 +388,33 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
 # total_tensor = move_cluster_away(total_tensor, 1)
-total_tensor = add_noise(total_tensor)
+# total_tensor = add_noise(total_tensor)
 # def add_noise(target, noise_strength=2):
 #     noise = torch.normal(mean=0.0, std=noise_strength, size=img_infer.shape)
 #     target = target + noise.numpy()
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
+from sklearn.random_projection import GaussianRandomProjection
+
+
+def add_gaussian_noise(vectors, mean=0, std=0.1):
+    noise = np.random.normal(mean, std, vectors.shape)
+    return vectors + noise
+
+
+# 增加 10% 维度
+def expand_and_add_noise(vectors, extra_dim=0.1, noise_std=0.1):
+    original_dim = vectors.shape[1]
+    new_dim = int(original_dim * (1 + extra_dim))
+
+    # 随机投影到更高维度
+    transformer = GaussianRandomProjection(n_components=new_dim)
+    expanded_vectors = transformer.fit_transform(vectors)
+
+    # 添加高斯噪声
+    return add_gaussian_noise(expanded_vectors, std=noise_std)
+total_tensor = expand_and_add_noise(total_tensor)
 for i in range(40,80):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
