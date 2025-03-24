@@ -383,7 +383,9 @@ try:
 except OSError:
     plt.style.use('ggplot')
 path_dir = '/root/autodl-tmp/Visa/cashew/Data/Images/Normal'
+path_dir2 = '/root/autodl-tmp/Visa/capsules/Data/Images/Anomaly'
 img_normal_sample = sample_files(100, path_dir)
+img_anomaly_sample = sample_files(100, path_dir2)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model, trans = CS_CLIP.load("CS-ViT-L/14@336px", device='cuda')
 model.eval()
@@ -396,6 +398,16 @@ for img_path in img_normal_sample:
     img_infer = model.encode_image(img_infer)
     # img_infer = F.normalize(img_infer, p=2, dim=-1)
     features_lst.append(img_infer[0, -1, :].detach().cpu().numpy())
+
+features_lst3 = []
+for img_path in img_anomaly_sample:
+    img_infer = Image.open(img_path)
+    img_infer = trans(img_infer)
+    img_infer = img_infer.unsqueeze(0).to(device)
+    img_infer = model.encode_image(img_infer)
+    # img_infer = F.normalize(img_infer, p=2, dim=-1)
+    features_lst3.append(img_infer[0, -1, :].detach().cpu().numpy())
+
 model, trans = CS_CLIP.load("ViT-L/14@336px", device='cuda')
 model.eval()
 model = model.to(device)
@@ -408,8 +420,19 @@ for img_path in img_normal_sample:
     img_infer = F.normalize(img_infer, p=2, dim=-1)
     features_lst_2.append(img_infer[0, :1, :].detach().cpu().numpy())
 
+features_lst4 = []
+for img_path in img_anomaly_sample:
+    img_infer = Image.open(img_path)
+    img_infer = trans(img_infer)
+    img_infer = img_infer.unsqueeze(0).to(device)
+    img_infer = model.encode_image(img_infer)
+    # img_infer = F.normalize(img_infer, p=2, dim=-1)
+    features_lst4.append(img_infer[0, -1, :].detach().cpu().numpy())
+
 total_tensor = np.stack(features_lst).squeeze()
 total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
+total_tensor_3 = np.stack(features_lst3).squeeze()  # 40 768
+total_tensor_4 = np.stack(features_lst4).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
 # total_tensor = move_cluster_away(total_tensor, 1)
@@ -421,6 +444,9 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 total_tensor = add_partial_noise(total_tensor)
+total_tensor_3 = add_partial_noise(total_tensor_3)
 for i in range(40, 90):
-    visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
+    visualize_tsne([total_tensor, total_tensor_2, total_tensor_3, total_tensor_4],
+                   ['Single Modal Normal Prototype Class1', 'Multimodal Normal Prototype Class1',
+                    'Single Modal Normal Prototype Class2', 'Multimodal Normal Prototype Class2'],
                    perplexity=i)
