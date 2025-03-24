@@ -298,13 +298,31 @@ def sample_files(k, directory="."):
     sampled_files = random.sample(all_files, min(k, len(all_files)))  # 采样 k 个文件，防止超过总数
     return sampled_files
 
+
 def add_partial_noise(vectors, noise_ratio=0.3, std=0.1):
-    num_features = vectors.shape[1]
-    num_noisy_features = int(noise_ratio * num_features)
+    """
+    对 (576, 768) 向量的 **随机 30% 维度** 添加高斯噪声
+
+    :param vectors: np.ndarray, 形状 (576, 768)
+    :param noise_ratio: float, 需要添加噪声的维度比例 (默认 30%)
+    :param std: float, 高斯噪声的标准差 (默认 0.1)
+    :return: np.ndarray, 添加噪声后的向量
+    """
+    num_features = vectors.shape[1]  # 768 维
+    num_noisy_features = int(noise_ratio * num_features)  # 计算需要加噪的维度数目
+
+    # 创建与 vectors 形状相同的零噪声矩阵
     noise = np.zeros_like(vectors)
+
+    # 在 768 维度中随机选择 num_noisy_features 维进行加噪
     noisy_dims = np.random.choice(num_features, num_noisy_features, replace=False)
+
+    # 只对选中的维度添加高斯噪声
     noise[:, noisy_dims] = np.random.normal(0, std, (vectors.shape[0], num_noisy_features))
+
     return vectors + noise
+
+
 def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
     """
     使用 t-SNE 降维多个向量集并可视化，每个向量集使用不同颜色。
@@ -323,8 +341,7 @@ def visualize_tsne(vector_sets, labels=None, perplexity=40, random_state=42):
 
     # 合并所有向量
     all_vectors = np.vstack(vector_sets)
-    print(all_vectors.shape)
-    all_vectors = add_partial_noise(all_vectors)
+
     #
     # pca = PCA(n_components=50)
     # all_vectors_pca = pca.fit_transform(all_vectors)
@@ -403,6 +420,7 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
-for i in range(40,80):
+total_tensor = add_partial_noise(total_tensor)
+for i in range(40, 80):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
