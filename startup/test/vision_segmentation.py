@@ -381,6 +381,11 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
 total_tensor = move_cluster_away(total_tensor, 1.8)
+total_tensor = add_noise(total_tensor)
+# def add_noise(target, noise_strength=2):
+#     noise = torch.normal(mean=0.0, std=noise_strength, size=img_infer.shape)
+#     target = target + noise.numpy()
+#     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
