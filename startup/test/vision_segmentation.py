@@ -142,7 +142,7 @@ def move_cluster(img_infer, alpha=0.01):
     for i in range(k):
         mask = (labels == i)
         visual_vector_compact[mask] = (1 - alpha) * visual_vector_compact[mask] + alpha * centers[i]
-    return visual_vector_compact
+    return visual_vector_compact.numpy()
 
 
 def move_cluster_away(img_infer, alpha=1):
@@ -380,6 +380,7 @@ total_tensor = np.stack(features_lst).squeeze()
 total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor = np.random.randn(20,768)
 # total_tensor_2 = np.random.randn(20,768)
-total_tensor = move_cluster_away(total_tensor)
+total_tensor = move_cluster_away(total_tensor, 10)
+total_tensor_2 = move_cluster_away(total_tensor_2, -10)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
