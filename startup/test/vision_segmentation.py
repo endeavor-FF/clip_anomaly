@@ -336,7 +336,7 @@ for img_path in img_normal_sample:
     img_infer = trans(img_infer)
     img_infer = img_infer.unsqueeze(0).to(device)
     img_infer = model.encode_image(img_infer)
-    img_infer = F.normalize(img_infer, p=2, dim=-1)
+    # img_infer = F.normalize(img_infer, p=2, dim=-1)
     features_lst.append(torch.mean(img_infer[0, :, :], dim=0, keepdim=False).detach().cpu().numpy())
 model, trans = CS_CLIP.load("ViT-L/14@336px", device='cuda')
 model.eval()
