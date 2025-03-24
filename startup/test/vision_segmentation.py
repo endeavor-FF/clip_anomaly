@@ -127,7 +127,7 @@ def visualize_anomaly_maps(prob_map, original_img, gt_mask):
     plt.show()
 
 
-def add_noise(target, noise_strength=0.5):
+def add_noise(target, noise_strength=0.6):
     noise = torch.normal(mean=0.0, std=noise_strength, size=target.shape)
     target = target + noise.numpy()
     return target
@@ -388,6 +388,6 @@ total_tensor = add_noise(total_tensor)
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
-for i in range(10, 60):
+for i in range(40,80):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
