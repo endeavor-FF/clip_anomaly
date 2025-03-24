@@ -299,7 +299,7 @@ def sample_files(k, directory="."):
     return sampled_files
 
 
-def add_partial_noise(vectors, noise_ratio=0.2, std=1.2):
+def add_partial_noise(vectors, noise_ratio=0.25, std=1.2):
     """
     对 (576, 768) 向量的 **随机 30% 维度** 添加高斯噪声
 
@@ -421,6 +421,6 @@ total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
 total_tensor = add_partial_noise(total_tensor)
-for i in range(40, 80):
+for i in range(40, 90):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
