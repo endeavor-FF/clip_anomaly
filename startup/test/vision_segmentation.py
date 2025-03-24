@@ -388,6 +388,6 @@ total_tensor = add_noise(total_tensor)
 #     return target
 # total_tensor_2 = move_cluster_away(total_tensor_2, -0.1)
 # vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
-for i in range(20, 50):
+for i in range(10, 60):
     visualize_tsne([total_tensor, total_tensor_2], ['Single Modal Normal prototype', 'Multimodal Normal prototype'],
                    perplexity=i)
