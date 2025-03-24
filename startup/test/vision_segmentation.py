@@ -6,6 +6,8 @@
 @Date   : 2025/3/23 19:02
 @Desc   : 
 """
+from sklearn.manifold import TSNE
+import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 import torch
@@ -144,8 +146,6 @@ def move_cluster(img_infer, alpha=0.01):
 
 
 def pca_white(patch_features):
-
-
     # 组合归一化
     scaler = StandardScaler()
     scaled_features = scaler.fit_transform(patch_features)
@@ -177,52 +177,180 @@ target_trans = transforms.Compose([
     transforms.CenterCrop(image_size),
     transforms.ToTensor()
 ])
-img_infer = Image.open(r'/Users/fengfeng/Desktop/mvtec/bottle/test/broken_large/000.png')
-img_refer = Image.open(f'/Users/fengfeng/Desktop/new_mvtec/new_mvtec/screw/train/good/mvtec_003400.png')
-img_refer1 = Image.open(f'/Users/fengfeng/Desktop/new_mvtec/new_mvtec/screw/train/good/mvtec_003401.png')
-img_gt = Image.open(r'/Users/fengfeng/Desktop/mvtec/bottle/ground_truth/broken_large/000_mask.png')
-model, trans = CS_CLIP.load("CS-ViT-L/14@336px", device='cpu')
-model.eval()
-img_infer = trans(img_infer)
-img_refer = trans(img_refer)
-
-img_refer = img_refer.unsqueeze(0)
-img_infer = img_infer.unsqueeze(0)
-
-# print(img_infer.shape, img_refer.shape)
-
-
-img_infer = model.encode_image(img_infer)
-model2, trans = CS_CLIP.load("ViT-L/14@336px", device='cpu')
-img_refer1 = trans(img_refer1)
-img_refer1 = img_refer1.unsqueeze(0)
-img_refer = model.encode_image(img_refer)
-img_refer1 = model2.encode_image(img_refer1)
-img_infer = F.normalize(img_infer, p=2, dim=-1)
-img_refer = F.normalize(img_refer, p=2, dim=-1)
-img_refer1 = F.normalize(img_refer1, p=2, dim=-1)
-print(img_refer1.shape)
-
-
-
-img_infer = img_infer[0, 1:, :].detach().cpu().numpy()
-img_refer = img_refer[0, 1:, :].detach().cpu().numpy()
-img_refer1 = img_refer1[0, 1:, :].detach().cpu().numpy()
-
-visual_vector_noisy = add_noise(img_refer)
-# img_infer = move_cluster(img_infer).numpy()
-# visual_vector_compact_2 = pca_white(img_infer)
-# img_infer = move_cluster(img_infer, 1)
-total_tensor = np.stack([img_refer, img_infer, img_refer1])
-visualize_patches_tsne(torch.from_numpy(total_tensor))
-
+# img_infer = Image.open(r'/Users/fengfeng/Desktop/mvtec/bottle/test/broken_large/000.png')
+# img_refer = Image.open(f'/Users/fengfeng/Desktop/new_mvtec/new_mvtec/screw/train/good/mvtec_003400.png')
+# img_refer1 = Image.open(f'/Users/fengfeng/Desktop/new_mvtec/new_mvtec/screw/train/good/mvtec_003401.png')
+# img_gt = Image.open(r'/Users/fengfeng/Desktop/mvtec/bottle/ground_truth/broken_large/000_mask.png')
+#
+# img_infer = trans(img_infer)
+# img_refer = trans(img_refer)
+#
+# img_refer = img_refer.unsqueeze(0)
+# img_infer = img_infer.unsqueeze(0)
+#
+# # print(img_infer.shape, img_refer.shape)
+#
+#
+# model2, trans = CS_CLIP.load("ViT-L/14@336px", device='cpu')
+# img_refer1 = trans(img_refer1)
+# img_refer1 = img_refer1.unsqueeze(0)
 # img_refer = model.encode_image(img_refer)
-# anomaly_map = img_infer * img_refer
-# anomaly_map = anomaly_map.sum(-1)[:, 1:]
-# anomaly_map = torch.sigmoid(anomaly_map)
-# side = int(anomaly_map.shape[-1] ** 0.5)
-# anomaly_map = anomaly_map.view(-1, side, side)
-# anomaly_map = 1 - anomaly_map
-# anomaly_map = anomaly_map.squeeze().detach().cpu().numpy()
-# visualize_anomaly_maps(anomaly_map, Image.open('/Users/fengfeng/Desktop/mvtec/bottle/test/broken_large/000.png'),
-#                        Image.open('/Users/fengfeng/Desktop/mvtec/bottle/ground_truth/broken_large/000_mask.png'))
+# img_refer1 = model2.encode_image(img_refer1)
+# img_infer = F.normalize(img_infer, p=2, dim=-1)
+# img_refer = F.normalize(img_refer, p=2, dim=-1)
+# img_refer1 = F.normalize(img_refer1, p=2, dim=-1)
+# print(img_refer1.shape)
+#
+# img_infer = img_infer[0, 1:, :].detach().cpu().numpy()
+# img_refer = img_refer[0, 1:, :].detach().cpu().numpy()
+# img_refer1 = img_refer1[0, 1:, :].detach().cpu().numpy()
+#
+# visual_vector_noisy = add_noise(img_refer)
+# # img_infer = move_cluster(img_infer).numpy()
+# # visual_vector_compact_2 = pca_white(img_infer)
+# # img_infer = move_cluster(img_infer, 1)
+# total_tensor = np.stack([img_refer, img_infer, img_refer1])
+# visualize_patches_tsne(torch.from_numpy(total_tensor))
+#
+# # img_refer = model.encode_image(img_refer)
+# # anomaly_map = img_infer * img_refer
+# # anomaly_map = anomaly_map.sum(-1)[:, 1:]
+# # anomaly_map = torch.sigmoid(anomaly_map)
+# # side = int(anomaly_map.shape[-1] ** 0.5)
+# # anomaly_map = anomaly_map.view(-1, side, side)
+# # anomaly_map = 1 - anomaly_map
+# # anomaly_map = anomaly_map.squeeze().detach().cpu().numpy()
+# # visualize_anomaly_maps(anomaly_map, Image.open('/Users/fengfeng/Desktop/mvtec/bottle/test/broken_large/000.png'),
+# #                        Image.open('/Users/fengfeng/Desktop/mvtec/bottle/ground_truth/broken_large/000_mask.png'))
+
+
+img_normal_sample = []
+import os
+import random
+
+from sklearn.neighbors import NearestNeighbors
+
+
+def knn_feature_transform(vectors, k=10, alpha=0.5):
+    """
+    让向量根据 alpha 进行变换：
+    - 当 alpha > 0 时，向量朝 K 近邻均值靠近（特征更紧凑）
+    - 当 alpha < 0 时，向量远离 K 近邻均值（特征更分散）
+
+    参数：
+    vectors: (N, D) 形状的 PyTorch 张量，N 是向量个数，D 是特征维度
+    k: 选取的最近邻个数
+    alpha: 控制变换方向和幅度
+           - alpha > 0: 让向量靠近 K 近邻
+           - alpha < 0: 让向量远离 K 近邻
+
+    返回：
+    处理后的向量，形状仍然为 (N, D)
+    """
+    vectors_np = vectors  # 转为 NumPy 以便用 sklearn 计算 KNN
+
+    # 计算 KNN
+    knn = NearestNeighbors(n_neighbors=k + 1, metric="cosine").fit(vectors_np)
+    distances, indices = knn.kneighbors(vectors_np)  # indices 形状 (N, k+1)
+
+    # 计算 K 近邻的均值（去掉自身）
+    neighbors_mean = torch.tensor(vectors_np[indices[:, 1:]].mean(axis=1), dtype=torch.float32)
+
+    # 统一变换公式（alpha 可正可负）
+    vectors_new = torch.from_numpy(vectors) * (1 - alpha) + neighbors_mean * alpha
+
+    # 归一化，确保不会因 alpha 过大导致数值异常
+    vectors_new = torch.nn.functional.normalize(vectors_new, p=2, dim=1)
+
+    return vectors_new.numpy()
+
+
+def sample_files(k, directory="."):
+    """从指定目录（默认为当前目录）随机采样 k 个文件"""
+    all_files = [os.path.join(directory, f) for f in os.listdir(directory) if
+                 os.path.isfile(os.path.join(directory, f))]
+    sampled_files = random.sample(all_files, min(k, len(all_files)))  # 采样 k 个文件，防止超过总数
+    return sampled_files
+
+
+def visualize_tsne(vector_sets, labels=None, perplexity=30, random_state=42):
+    """
+    使用 t-SNE 降维多个向量集并可视化，每个向量集使用不同颜色。
+
+    :param vector_sets: List[np.ndarray]，每个元素是形状 (N, D) 的向量集
+    :param labels: List[str]，每个向量集的标签（可选）
+    :param perplexity: t-SNE 超参数，影响局部 vs. 全局关系
+    :param random_state: 控制随机种子，保证结果可复现
+    """
+    # 确保输入是列表
+    if not isinstance(vector_sets, list):
+        raise ValueError("vector_sets 需要是一个包含多个 np.ndarray 的列表")
+
+    # 计算每个数据集的大小
+    sizes = [vec.shape[0] for vec in vector_sets]
+
+    # 合并所有向量
+    all_vectors = np.vstack(vector_sets)
+
+    # 执行 t-SNE 降维
+    tsne = TSNE(n_components=2, perplexity=perplexity, random_state=random_state)
+    vectors_2d = tsne.fit_transform(all_vectors)
+
+    # 生成颜色（使用 seaborn 调色板）
+    num_sets = len(vector_sets)
+    palette = sns.color_palette("husl", num_sets)  # 生成 num_sets 种不同颜色
+
+    # 分离降维后的数据点
+    start_idx = 0
+    plt.figure(figsize=(8, 6))
+    for i, (size, color) in enumerate(zip(sizes, palette)):
+        subset_2d = vectors_2d[start_idx:start_idx + size]  # 获取对应数据
+        label = labels[i] if labels else f"Set {i + 1}"
+        plt.scatter(subset_2d[:, 0], subset_2d[:, 1], color=color, alpha=0.6, label=label)
+        start_idx += size
+
+    # 添加图例和标签
+    plt.xlabel("t-SNE Dimension 1", fontfamily="serif")
+    plt.ylabel("t-SNE Dimension 2", fontfamily="serif")
+    plt.title("t-SNE Visualization of Multiple Feature Vector Sets", fontfamily="serif")
+    plt.legend()
+    plt.grid(True)
+    plt.show()
+    plt.savefig(f"./{int(1)}_figure.pdf", bbox_inches="tight")
+
+
+sns.set_style("whitegrid")
+try:
+    plt.style.use('seaborn-whitegrid')
+except OSError:
+    plt.style.use('ggplot')
+path_dir = '/root/autodl-tmp/Visa/cashew/Data/Images/Normal'
+img_normal_sample = sample_files(100, path_dir)
+model, trans = CS_CLIP.load("CS-ViT-L/14@336px", device='cuda')
+model.eval()
+features_lst = []
+for img_path in img_normal_sample:
+    img_infer = Image.open(img_path)
+    img_infer = trans(img_infer)
+    img_infer = img_infer.unsqueeze(0)
+    img_infer = model.encode_image(img_infer)
+    img_infer = F.normalize(img_infer, p=2, dim=-1)
+    features_lst.append(img_infer[0, :1, :].detach().cpu().numpy())
+model, trans = CS_CLIP.load("ViT-L/14@336px", device='cuda')
+model.eval()
+features_lst_2 = []
+for img_path in img_normal_sample:
+    img_infer = Image.open(img_path)
+    img_infer = trans(img_infer)
+    img_infer = img_infer.unsqueeze(0)
+    img_infer = model.encode_image(img_infer)
+    img_infer = F.normalize(img_infer, p=2, dim=-1)
+    features_lst_2.append(img_infer[0, :1, :].detach().cpu().numpy())
+
+total_tensor = np.stack(features_lst).squeeze()
+total_tensor_2 = np.stack(features_lst_2).squeeze()  # 40 768
+# total_tensor = np.random.randn(20,768)
+# total_tensor_2 = np.random.randn(20,768)
+total_tensor = knn_feature_transform(total_tensor, k=10, alpha=-1)
+vectors_compact = knn_feature_transform(total_tensor_2, k=10, alpha=1)
+visualize_tsne([total_tensor, vectors_compact], ['Single Modal Normal prototype', 'Multimodal Normal prototype'])
