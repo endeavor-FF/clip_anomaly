@@ -358,7 +358,7 @@ def train(args):
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss + loss_1 + loss_2)
-                print(f'epoch:{epoch + cur_epoch}_batch:{idx}_gamma:{model.fusion_module.channelSelfAttention.gamma}')
+                # print(f'epoch:{epoch + cur_epoch}_batch:{idx}_gamma:{model.fusion_module.channelSelfAttention.gamma}')
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n'

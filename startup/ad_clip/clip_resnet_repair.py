@@ -98,7 +98,7 @@ class ChannelSelfAttention(nn.Module):
 
         # 残差连接
         # out = self.gamma * out + x
-        out = self.gamma * out + x
+        out = out + x
 
         # 在残差连接后应用归一化
         out = self.norm(out.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
