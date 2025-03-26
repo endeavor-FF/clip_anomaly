@@ -139,14 +139,15 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
     - beta: 掩膜为 0 的区域的损失权重
     """
     # 计算余弦相似度
-    print(f'v1:{v1.shape}')
-    print(f'v2:{v2.shape}')
-    print(f'mask:{mask.shape}')
+    # print(f'v1:{v1.shape}')
+    # print(f'v2:{v2.shape}')
+    # print(f'mask:{mask.shape}')
+    v1 = v1.reshape(v1.shape[0], int(v1.shape[1] ** 0.5), int(v1.shape[1] ** 0.5), -1)
+    v2 = v2.reshape(v2.shape[0], int(v2.shape[1] ** 0.5), int(v2.shape[1] ** 0.5), -1)
     cos_sim = compute_cosine_similarity(v1, v2)  # (bs, h, w)
-    print(f'cos_sim:{cos_sim.shape}')
     cos_sim = F.interpolate(cos_sim.unsqueeze(1),
                             size=224, mode='bilinear', align_corners=True).squeeze()
-    print(f'cos_sim:{cos_sim.shape}')
+    print(f'cos_sim:{cos_sim.shape}')  # bs 224 224
     # 掩膜为 1 的区域：相似度应低
     mask_1 = (mask == 1)  # 布尔张量
     if mask_1.sum() > 0:  # 确保有掩膜为 1 的区域
