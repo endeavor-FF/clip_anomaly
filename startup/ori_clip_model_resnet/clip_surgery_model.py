@@ -103,6 +103,7 @@ class Attention(nn.Module):
         # x = v.transpose(1, 2).reshape(B, N, C) # mask_clip
         # print(f"xxxxxxx:{x.shape}")  # xxxxxxx:torch.Size([1, 50, 2048])
         x = self.proj_drop(self.proj(x))
+        x_ori = self.proj_drop(self.proj(x_ori))
         # print(f'self.proj.in_features:{self.proj.in_features}')
         # print(f'self.proj.out_features:{self.proj.out_features}')
         '''
@@ -293,7 +294,7 @@ class AttentionPool2d(nn.Module):
             # cls token from the original path, and img tokens from the new path
             x[:, 0, :] = x_ori[:, 0, :]
         else:
-            print(f'xxxxxxxx_Input{x.shape}')
+            print(f'xxxxxxxx_Input{x.shape}')  # 50 22 2048
             x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
             # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
             x, x_ori = self.attn(x.transpose(0, 1))
