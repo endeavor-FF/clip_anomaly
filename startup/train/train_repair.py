@@ -139,6 +139,9 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
     - beta: 掩膜为 0 的区域的损失权重
     """
     # 计算余弦相似度
+    print(f'v1:{v1.shape}')
+    print(f'v2:{v2.shape}')
+    print(f'mask:{mask.shape}')
     cos_sim = compute_cosine_similarity(v1, v2)  # (bs, h, w)
 
     # 掩膜为 1 的区域：相似度应低
