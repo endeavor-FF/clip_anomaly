@@ -312,7 +312,7 @@ def train(args):
                 # eat:torch.Size([14, 785, 1024])
                 # text_feats:torch.Size([1, 2, 1024])
 
-                similarity = model.prompt_learner.prompt_temp_l1.exp() * feat @ text_feats  # bs w*h 2
+                similarity = model.prompt_learner.prompt_temp_l1.exp() * feat @ text_feats.t()   # bs w*h 2
 
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
@@ -335,7 +335,7 @@ def train(args):
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
-                similarity = model.prompt_learner.prompt_temp_l2.exp() * feat @ text_feats  # bs w*h 2
+                similarity = model.prompt_learner.prompt_temp_l2.exp() * feat @ text_feats.t()  # bs w*h 2
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 anomaly_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
