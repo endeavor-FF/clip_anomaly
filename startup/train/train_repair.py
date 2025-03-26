@@ -143,8 +143,10 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
     # print(f'v2:{v2.shape}')
     # print(f'mask:{mask.shape}')
     # print(f'v1:{v1.shape}')
-    v1 = v1[:, 1:, :].view(v1.shape[0], int(v1.shape[1] ** 0.5), int(v1.shape[1] ** 0.5), -1)
-    v2 = v2[:, 1:, :].view(v2.shape[0], int(v2.shape[1] ** 0.5), int(v2.shape[1] ** 0.5), -1)
+    v11 = v1[:, 1:, :]
+    v22 = v2[:, 1:, :]
+    v1 = v11.view(v1.shape[0], int(v11.shape[1] ** 0.5), int(v11.shape[1] ** 0.5), -1)
+    v2 = v22.view(v2.shape[0], int(v22.shape[1] ** 0.5), int(v22.shape[1] ** 0.5), -1)
     cos_sim = compute_cosine_similarity(v1, v2)  # (bs, h, w)
     cos_sim = F.interpolate(cos_sim.unsqueeze(1),
                             size=224, mode='bilinear', align_corners=True).squeeze()
@@ -368,21 +370,21 @@ def train(args):
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
 
-            # for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
-            #                      (cls_repair_vision_feat, x)]:
-            #     loss_1 += similarity_loss(feat_r, feat, gt)
-                # feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
-                # feat = feat[:, 1:, :]
-                # map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
-                # print(f'map:{map.shape}')
-                # side = feat_r.shape[1]
-                # side = int(side ** 0.5)
-                # map = map.reshape(feat_r.shape[0], 1, side, side)
-                # sim = F.interpolate(map,
-                #                     size=image_size, mode='bilinear', align_corners=True)
-                # similarity = sim.squeeze()
-                # similarity_pred = torch.sigmoid(similarity)
-                # diff_maps_list.append(similarity_pred)
+            for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
+                                 (cls_repair_vision_feat, x)]:
+                loss_1 += similarity_loss(feat_r, feat, gt)
+            # feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
+            # feat = feat[:, 1:, :]
+            # map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
+            # print(f'map:{map.shape}')
+            # side = feat_r.shape[1]
+            # side = int(side ** 0.5)
+            # map = map.reshape(feat_r.shape[0], 1, side, side)
+            # sim = F.interpolate(map,
+            #                     size=image_size, mode='bilinear', align_corners=True)
+            # similarity = sim.squeeze()
+            # similarity_pred = torch.sigmoid(similarity)
+            # diff_maps_list.append(similarity_pred)
             loss_1 = loss_1 // 2
 
             anomaly_map_lst = []
