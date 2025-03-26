@@ -72,36 +72,18 @@ class HybridRepairLayer(nn.Module):
 class ChannelSelfAttention(nn.Module):
     def __init__(self, in_channels):
         super(ChannelSelfAttention, self).__init__()
-        self.query_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
-        self.key_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
-        self.value_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
-        # self.gamma = nn.Parameter(torch.zeros(1))
+        self.attention = nn.MultiheadAttention(embed_dim=784, num_heads=8, batch_first=True)
         self.norm = nn.LayerNorm([in_channels])  # 对通道维度归一化
 
     def forward(self, x):
-        batch_size, C, H, W = x.size()  # b 1792 h w
-        x_flat = x.view(batch_size, C, -1)
-
-        query = self.query_conv(x_flat)
-        key = self.key_conv(x_flat)
-        value = self.value_conv(x_flat)
-
-        energy = torch.bmm(query, key.transpose(1, 2))  # 28*28
-        # energy = torch.bmm(query.transpose(1, 2), key)  # 28*28
-        scale_factor = torch.sqrt(torch.tensor(query.size(-1), dtype=torch.float32))
-        energy = energy / scale_factor
-        attention = torch.softmax(energy, dim=-1)
-
-        out = torch.bmm(attention, value)
-        # out = torch.bmm(value, attention.transpose(1, 2))
-        out = out.view(batch_size, C, H, W)
-
-        # 残差连接
-        # out = self.gamma * out + x
-        out = out + x
+        batch_size, C, H, W = x.size()
+        x = x.reshape(batch_size, C, -1)
+        output, attn_weights = self.attention(x, x, x)
 
         # 在残差连接后应用归一化
-        out = self.norm(out.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+        # output = x + output  # bs c 784
+        output = output.permute(0, 2, 1)  # bs 784 c
+        out = self.norm(output).view(batch_size, H, W, -1).permute(0, 3, 1, 2)
         return out
 
 
