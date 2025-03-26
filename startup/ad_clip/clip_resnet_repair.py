@@ -80,7 +80,7 @@ class ChannelSelfAttention(nn.Module):
         batch_size, C, H, W = x.size()
         x = x.reshape(batch_size, C, -1)
         output, attn_weights = self.attention(x, x, x)
-        visualize_attention_maps(attn_weights.detach().cpu().numpy())
+        # visualize_attention_maps(attn_weights.detach().cpu().numpy())
 
         # 在残差连接后应用归一化
         # output = x + output  # bs c 784

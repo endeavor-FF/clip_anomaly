@@ -388,6 +388,7 @@ def train(args):
             # similarity_pred = torch.sigmoid(similarity)
             # diff_maps_list.append(similarity_pred)
             loss_1 = loss_1 / 2
+            #  不能 // 因为容易导致计算图不能微分
 
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
