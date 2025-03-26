@@ -298,7 +298,7 @@ class EnhancedDualLoss(DualContrastiveLoss):
 
 
 class HybridLoss(nn.Module):
-    def __init__(self, alpha=0.85, gamma=3.0, smooth=1e-6):
+    def __init__(self, alpha=0.9, gamma=4.0, smooth=1e-6):
         """
         混合损失函数：Focal BCE + Dice Loss
         参数：

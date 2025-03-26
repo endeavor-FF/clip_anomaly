@@ -98,7 +98,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
         from PIL import Image
 
-        test_img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/pcb1/Data/Images/Anomaly/000.JPG')
+        test_img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/pcb3/Data/Images/Anomaly/008.JPG')
         test_img = target_trans(test_img).unsqueeze(0)
         r_multi_feat, multi_feat, r_cls_feat, cls_feat, text_feats = model(test_img)
         continue
@@ -322,7 +322,7 @@ if __name__ == '__main__':
     val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                mode='test', train_data='test', product_list=['cable'])
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    args.ckp_path = '/Users/fengfeng/Desktop/hjx/epoch_5.pth'
+    args.ckp_path = '/Users/fengfeng/Desktop/hjx/epoch_20.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.repair_module.load_state_dict(checkpoint['repair_module'])

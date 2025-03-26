@@ -156,14 +156,14 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
     # 掩膜为 1 的区域：相似度应低
     mask_1 = (mask == 1)  # 布尔张量
     if mask_1.sum() > 0:  # 确保有掩膜为 1 的区域
-        loss_1 = torch.mean(cos_sim[mask_1] ** 2)  # 平方使相似度趋向 0
+        loss_1 = torch.mean((cos_sim[mask_1] - 0) ** 2)  # 平方使相似度趋向 0
     else:
         loss_1 = torch.tensor(0.0, device=v1.device)
 
     # 掩膜为 0 的区域：相似度应高
     mask_0 = (mask == 0)  # 布尔张量
     if mask_0.sum() > 0:  # 确保有掩膜为 0 的区域
-        loss_0 = torch.mean((1 - cos_sim[mask_0]) ** 2)  # 1-相似度趋向 0
+        loss_0 = torch.mean((1 - cos_sim[mask_0]) ** 3)  # 1-相似度趋向 0
     else:
         loss_0 = torch.tensor(0.0, device=v1.device)
 
@@ -387,7 +387,6 @@ def train(args):
             # similarity = sim.squeeze()
             # similarity_pred = torch.sigmoid(similarity)
             # diff_maps_list.append(similarity_pred)
-            loss_1 = loss_1 / 2
             #  不能 // 因为容易导致计算图不能微分
 
             anomaly_map_lst = []

@@ -80,7 +80,7 @@ class ChannelSelfAttention(nn.Module):
         batch_size, C, H, W = x.size()
         x = x.reshape(batch_size, C, -1)
         output, attn_weights = self.attention(x, x, x)
-        # visualize_attention_maps(attn_weights.detach().cpu().numpy())
+        visualize_attention_maps(attn_weights.detach().cpu().numpy())
 
         # 在残差连接后应用归一化
         # output = x + output  # bs c 784
@@ -89,7 +89,7 @@ class ChannelSelfAttention(nn.Module):
         return out
 
 
-def visualize_attention_maps(attention_maps, type_=0, layer_i=0, query_image=None, sigma=1.0):
+def visualize_attention_maps(attention_maps, type_=0, layer_i=0, query_image=None, sigma=5):
     """
     可视化 Transformer 的多层注意力热图，将 1792x1792 分解为 56x56 网格，
     每个网格为 32x32 的 patch 均值，事先进行高斯平滑，
@@ -237,7 +237,7 @@ class FusionNet(nn.Module):
         # bs 1024 28 28
         fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)  # bs 1792 28 28
         bs, c, h, w = fusion_feat.shape
-        fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
+        # fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
 
         output = self.channel_transform(fusion_feat)
         return output  # (bs, 2048, h, w)
