@@ -142,8 +142,8 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
     # print(f'v1:{v1.shape}')
     # print(f'v2:{v2.shape}')
     # print(f'mask:{mask.shape}')
-    v1 = v1.reshape(v1.shape[0], int(v1.shape[1] ** 0.5), int(v1.shape[1] ** 0.5), -1)
-    v2 = v2.reshape(v2.shape[0], int(v2.shape[1] ** 0.5), int(v2.shape[1] ** 0.5), -1)
+    v1 = v1.view(v1.shape[0], int(v1.shape[1] ** 0.5), int(v1.shape[1] ** 0.5), -1)
+    v2 = v2.view(v2.shape[0], int(v2.shape[1] ** 0.5), int(v2.shape[1] ** 0.5), -1)
     cos_sim = compute_cosine_similarity(v1, v2)  # (bs, h, w)
     cos_sim = F.interpolate(cos_sim.unsqueeze(1),
                             size=224, mode='bilinear', align_corners=True).squeeze()
