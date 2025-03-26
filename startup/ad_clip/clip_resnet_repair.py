@@ -72,7 +72,8 @@ class HybridRepairLayer(nn.Module):
 class ChannelSelfAttention(nn.Module):
     def __init__(self, in_channels):
         super(ChannelSelfAttention, self).__init__()
-        self.attention = nn.MultiheadAttention(embed_dim=784, num_heads=8, batch_first=True)
+        # 多头注意力不增加参数，但增加并行计算量 需要更多的显存
+        self.attention = nn.MultiheadAttention(embed_dim=784, num_heads=1, batch_first=True)
         self.norm = nn.LayerNorm([in_channels])  # 对通道维度归一化
 
     def forward(self, x):
