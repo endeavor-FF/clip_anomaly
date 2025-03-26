@@ -368,9 +368,9 @@ def train(args):
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
 
-            for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
-                                 (cls_repair_vision_feat, x)]:
-                loss_1 += similarity_loss(feat_r, feat, gt)
+            # for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
+            #                      (cls_repair_vision_feat, x)]:
+            #     loss_1 += similarity_loss(feat_r, feat, gt)
                 # feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
                 # feat = feat[:, 1:, :]
                 # map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
