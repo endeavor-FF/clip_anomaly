@@ -323,6 +323,7 @@ def train(args):
                 feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
                 feat = feat[:, 1:, :]
                 map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
+                print(f'map:{map}')
                 side = feat_r.shape[1]
                 side = int(side ** 0.5)
                 map = map.reshape(feat_r.shape[0], 1, side, side)

@@ -80,12 +80,87 @@ class ChannelSelfAttention(nn.Module):
         batch_size, C, H, W = x.size()
         x = x.reshape(batch_size, C, -1)
         output, attn_weights = self.attention(x, x, x)
+        visualize_attention_maps(attn_weights.detach().cpu().numpy())
 
         # 在残差连接后应用归一化
         # output = x + output  # bs c 784
         output = output.permute(0, 2, 1)  # bs 784 c
         out = self.norm(output).view(batch_size, H, W, -1).permute(0, 3, 1, 2)
         return out
+
+
+def visualize_attention_maps(attention_maps, type_=0, layer_i=0, query_image=None, sigma=1.0):
+    """
+    可视化 Transformer 的多层注意力热图，将 1792x1792 分解为 56x56 网格，
+    每个网格为 32x32 的 patch 均值，事先进行高斯平滑，
+    并在横纵坐标下标注 8+16+32 三个区间
+
+    参数:
+    - attention_maps: shape (num_layers, H, W) 的张量，每层的注意力矩阵
+    - query_image: 可选，若提供则会在左侧显示原图 (PIL.Image 或 np.array)
+    - type_: 可选，标题前缀
+    - layer_i: 当前层索引
+    - sigma: 高斯平滑的标准差，控制平滑程度，默认值为 1.0
+    """
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from scipy.ndimage import gaussian_filter
+
+    num_layers = attention_maps.shape[0]
+    grid_size = 56  # 1792 ÷ 32 = 56
+    patch_size = 32
+
+    # 若提供查询图片，显示在左侧
+    if query_image is not None:
+        plt.figure(figsize=(3, 3))
+        plt.imshow(query_image)
+        plt.axis("off")
+        plt.title("Query Image", fontsize=12, fontweight="bold")
+        plt.show()
+
+    # 创建单张图
+    fig, ax = plt.subplots(figsize=(12, 10))
+
+    for layer_idx in range(num_layers):
+        attention_map = attention_maps[layer_idx]
+        assert attention_map.shape == (1792, 1792), "Expected attention map size to be 1792x1792"
+
+        # 应用高斯平滑
+        smoothed_attention_map = gaussian_filter(attention_map, sigma=sigma)
+
+        # 将平滑后的 1792x1792 分成 56x56 个 32x32 的 patch
+        attention_grid = smoothed_attention_map.reshape(grid_size, patch_size, grid_size, patch_size)
+        attention_grid = attention_grid.transpose(0, 2, 1, 3)
+        attention_grid_mean = np.mean(attention_grid, axis=(2, 3))  # (56, 56)
+
+        # 绘制热图
+        im = ax.imshow(attention_grid_mean, cmap="viridis")
+        ax.set_title(f"{type_} Layer {layer_i + 1}", fontsize=12)
+
+        # 设置坐标轴可见并添加刻度（8+16+32）
+        ax.set_xticks([0, 7, 23, 55])  # 0-7 (8), 8-23 (16), 24-55 (32)
+        ax.set_yticks([0, 7, 23, 55])  # 同上
+        ax.set_xticklabels(['0', '7', '23', '55'])
+        ax.set_yticklabels(['0', '7', '23', '55'])
+
+        # 添加区间标注
+        ax.text(3.5, 57, '0-7', ha='center', va='top', fontsize=10)  # X轴第一个区间 (8)
+        ax.text(15.5, 57, '8-23', ha='center', va='top', fontsize=10)  # X轴第二个区间 (16)
+        ax.text(39.5, 57, '24-55', ha='center', va='top', fontsize=10)  # X轴第三个区间 (32)
+
+        ax.text(-2, 3.5, '0-7', ha='right', va='center', fontsize=10, rotation=90)  # Y轴第一个区间 (8)
+        ax.text(-2, 15.5, '8-23', ha='right', va='center', fontsize=10, rotation=90)  # Y轴第二个区间 (16)
+        ax.text(-2, 39.5, '24-55', ha='right', va='center', fontsize=10, rotation=90)  # Y轴第三个区间 (32)
+
+        # 添加分界线
+        for boundary in [8, 24]:
+            ax.axhline(boundary - 0.5, color='white', linestyle='--', linewidth=1)
+            ax.axvline(boundary - 0.5, color='white', linestyle='--', linewidth=1)
+
+        plt.colorbar(im, label="Attention Value")
+
+    plt.tight_layout()
+    plt.show()
 
 
 class EnhancedCMARNet(nn.Module):
@@ -157,6 +232,9 @@ class FusionNet(nn.Module):
         layer1 = self.downsample_conv(layer1)
         layer3 = self.upsample_conv(layer3)
         # 拼接特征
+        # bs 256 28 28
+        # bs 512 28 28
+        # bs 1024 28 28
         fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)  # bs 1792 28 28
         bs, c, h, w = fusion_feat.shape
         fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
