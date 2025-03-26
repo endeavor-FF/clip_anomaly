@@ -119,6 +119,47 @@ def _convert_to_rgb(image):
     return image.convert('RGB')
 
 
+def compute_cosine_similarity(v1, v2):
+    # v1, v2: (bs, h, w, dim)
+    # 归一化向量
+    v1_norm = F.normalize(v1, p=2, dim=-1)  # (bs, h, w, dim)
+    v2_norm = F.normalize(v2, p=2, dim=-1)  # (bs, h, w, dim)
+    # 点积计算余弦相似度
+    cos_sim = torch.sum(v1_norm * v2_norm, dim=-1)  # (bs, h, w)
+    return cos_sim
+
+
+def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
+    """
+    计算基于掩膜的余弦相似度损失。
+    参数:
+    - v1, v2: (bs, h, w, dim) 的视觉向量
+    - mask: (bs, h, w) 的二值掩膜 (0 或 1)
+    - alpha: 掩膜为 1 的区域的损失权重
+    - beta: 掩膜为 0 的区域的损失权重
+    """
+    # 计算余弦相似度
+    cos_sim = compute_cosine_similarity(v1, v2)  # (bs, h, w)
+
+    # 掩膜为 1 的区域：相似度应低
+    mask_1 = (mask == 1)  # 布尔张量
+    if mask_1.sum() > 0:  # 确保有掩膜为 1 的区域
+        loss_1 = torch.mean(cos_sim[mask_1] ** 2)  # 平方使相似度趋向 0
+    else:
+        loss_1 = torch.tensor(0.0, device=v1.device)
+
+    # 掩膜为 0 的区域：相似度应高
+    mask_0 = (mask == 0)  # 布尔张量
+    if mask_0.sum() > 0:  # 确保有掩膜为 0 的区域
+        loss_0 = torch.mean((1 - cos_sim[mask_0]) ** 2)  # 1-相似度趋向 0
+    else:
+        loss_0 = torch.tensor(0.0, device=v1.device)
+
+    # 总损失
+    total_loss = alpha * loss_1 + beta * loss_0
+    return total_loss
+
+
 def get_args():
     parser = argparse.ArgumentParser(description='Anomaly detection test')
     # parser.add_argument('--train_dataset', type=str, default='mvtec', choices=['mvtec', 'visa'])
@@ -320,18 +361,20 @@ def train(args):
 
             for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
                                  (cls_repair_vision_feat, x)]:
-                feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
-                feat = feat[:, 1:, :]
-                map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
-                print(f'map:{map.shape}')
-                side = feat_r.shape[1]
-                side = int(side ** 0.5)
-                map = map.reshape(feat_r.shape[0], 1, side, side)
-                sim = F.interpolate(map,
-                                    size=image_size, mode='bilinear', align_corners=True)
-                similarity = sim.squeeze()
-                similarity_pred = torch.sigmoid(similarity)
-                diff_maps_list.append(similarity_pred)
+                loss_1 += similarity_loss(feat_r, feat, gt)
+                # feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
+                # feat = feat[:, 1:, :]
+                # map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
+                # print(f'map:{map.shape}')
+                # side = feat_r.shape[1]
+                # side = int(side ** 0.5)
+                # map = map.reshape(feat_r.shape[0], 1, side, side)
+                # sim = F.interpolate(map,
+                #                     size=image_size, mode='bilinear', align_corners=True)
+                # similarity = sim.squeeze()
+                # similarity_pred = torch.sigmoid(similarity)
+                # diff_maps_list.append(similarity_pred)
+            loss_1 = loss_1 // 2
 
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
@@ -345,13 +388,12 @@ def train(args):
                 loss += hybrid_Loss(anomaly_map_lst[num][:, 1, :, :], gt)
             loss = loss / len(anomaly_map_lst)
 
-            for num in range(len(diff_maps_list)):
-                loss_1 += hybrid_Loss(diff_maps_list[num], gt)
+            # for num in range(len(diff_maps_list)):
+            #     loss_1 += hybrid_Loss(diff_maps_list[num], gt)
 
             for num in range(len(normal_map_lst)):
                 loss_2 += hybrid_Loss(normal_map_lst[num][:, 1, :, :], gt_normal)
             loss_2 = loss_2 / len(anomaly_map_lst)
-            loss_1 = loss_1 / len(anomaly_map_lst)
 
             (loss + loss_1 + loss_2).backward()  # 计算梯度
             # loss_1.backward()
