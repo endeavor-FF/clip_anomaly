@@ -387,7 +387,7 @@ def train(args):
             # similarity = sim.squeeze()
             # similarity_pred = torch.sigmoid(similarity)
             # diff_maps_list.append(similarity_pred)
-            loss_1 = loss_1 // 2
+            loss_1 = loss_1 / 2
 
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
