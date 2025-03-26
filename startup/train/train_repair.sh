@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_repair.py" --train_datasets_name "$train_datasets_name
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_repair.sh > repair_3_26_hybird_loss.log 2>&1 &
+#nohup bash train_repair.sh > attn_repair_3_26_hybird_loss.log 2>&1 &

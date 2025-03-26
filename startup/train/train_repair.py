@@ -312,7 +312,7 @@ def train(args):
                 # eat:torch.Size([14, 785, 1024])
                 # text_feats:torch.Size([1, 2, 1024])
 
-                similarity = model.prompt_learner.prompt_temp_l1.exp() * feat @ text_feats.t()   # bs w*h 2
+                similarity = model.prompt_learner.prompt_temp_l1.exp() * feat @ text_feats.t()  # bs w*h 2
 
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
@@ -358,6 +358,7 @@ def train(args):
                 optimizer.step()
                 optimizer.zero_grad()
                 loss_list.append(loss + loss_1 + loss_2)
+                print(f'epoch:{epoch + cur_epoch}_batch:{idx}_gamma:{model.fusion_module.channelSelfAttention.gamma}')
                 print(
                     f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n')
                 contents += f'epoch:{epoch + cur_epoch}_batch:{idx}  loss_base:{loss.item() + loss_1.item() + loss_2.item()}\n'

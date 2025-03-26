@@ -75,7 +75,7 @@ class ChannelSelfAttention(nn.Module):
         self.query_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
         self.key_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
         self.value_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
-        self.gamma = nn.Parameter(torch.zeros(1))
+        # self.gamma = nn.Parameter(torch.zeros(1))
         self.norm = nn.LayerNorm([in_channels])  # 对通道维度归一化
 
     def forward(self, x):
@@ -86,15 +86,18 @@ class ChannelSelfAttention(nn.Module):
         key = self.key_conv(x_flat)
         value = self.value_conv(x_flat)
 
-        energy = torch.bmm(query, key.transpose(1, 2))
+        energy = torch.bmm(query, key.transpose(1, 2))  # 28*28
+        # energy = torch.bmm(query.transpose(1, 2), key)  # 28*28
         scale_factor = torch.sqrt(torch.tensor(query.size(-1), dtype=torch.float32))
         energy = energy / scale_factor
         attention = torch.softmax(energy, dim=-1)
 
         out = torch.bmm(attention, value)
+        # out = torch.bmm(value, attention.transpose(1, 2))
         out = out.view(batch_size, C, H, W)
 
         # 残差连接
+        # out = self.gamma * out + x
         out = self.gamma * out + x
 
         # 在残差连接后应用归一化
