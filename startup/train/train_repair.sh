@@ -9,13 +9,13 @@ echo $PYTHONPATH
 batch_size=22
 epochs=100
 save_freq=10
-learning_rate=1e-3
+learning_rate=1e-4
 train_datasets_name='mvtec'
 val_datasets_name='visa'
 train_datasets_path='/root/autodl-tmp/Mvtec'
 val_datasets_path='/root/autodl-tmp/Visa'
 save_path="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair"
-experiment_name="hybird_loss"
+experiment_name="326_hybird_loss"
 #resume_ckp="/root/autodl-tmp/clip_anomaly/startup/train_result/clip_distillation/aug_dice/cable_epoch_40.pth"
 #resume_ckp='/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/all_loss_op/epoch_40.pth'
 python "$SCRIPT_DIR/train_repair.py" --train_datasets_name "$train_datasets_name" \

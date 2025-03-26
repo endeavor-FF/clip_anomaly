@@ -6,6 +6,7 @@ import glob
 from torchvision.datasets import MNIST, CIFAR10, FashionMNIST, ImageFolder
 import numpy as np
 
+
 def get_data_transforms(size, isize):
     mean_train = [0.485, 0.456, 0.406]
     std_train = [0.229, 0.224, 0.225]
@@ -13,7 +14,7 @@ def get_data_transforms(size, isize):
         transforms.Resize((size, size)),
         transforms.ToTensor(),
         transforms.CenterCrop(isize),
-        #transforms.CenterCrop(args.input_size),
+        # transforms.CenterCrop(args.input_size),
         transforms.Normalize(mean=mean_train,
                              std=std_train)])
     gt_transforms = transforms.Compose([
@@ -21,7 +22,6 @@ def get_data_transforms(size, isize):
         transforms.CenterCrop(isize),
         transforms.ToTensor()])
     return data_transforms, gt_transforms
-
 
 
 class MVTecDataset(torch.utils.data.Dataset):
@@ -81,14 +81,14 @@ class MVTecDataset(torch.utils.data.Dataset):
 
         assert img.size()[1:] == gt.size()[1:], "image.size != gt.size !!!"
 
-        return img, gt, label, img_type
+        return img, gt, label, img_type, img_path
 
-def load_data(dataset_name='mnist',normal_class=0,batch_size='16'):
 
+def load_data(dataset_name='mnist', normal_class=0, batch_size='16'):
     if dataset_name == 'cifar10':
         img_transform = transforms.Compose([
             transforms.Resize((32, 32)),
-            #transforms.CenterCrop(28),
+            # transforms.CenterCrop(28),
             transforms.ToTensor(),
             transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225))
         ])

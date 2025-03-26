@@ -15,7 +15,7 @@ from de_resnet import de_resnet18, de_resnet34, de_wide_resnet50_2, de_resnet50
 from dataset import MVTecDataset
 import torch.backends.cudnn as cudnn
 import argparse
-from test import evaluation, visualization, test
+from test_ import evaluation, visualization, test
 from torch.nn import functional as F
 
 

@@ -93,7 +93,15 @@ def compute_similarity(image_features, text_features, t=2):
     # 14 785 1 1024    14 1 2 1024
     similarity = feats.sum(-1)  # (B,1370,2)
     # print(f'similarity:{similarity.shape}') # similarity:torch.Size([b, 1370, 2])
-    return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)
+    return similarity, prob_1  # (B,1370,2) (B,1,2)
+
+
+def cosine_similarity(A, B, epsilon=1e-8):
+    dot_product = torch.sum(A * B, dim=2)
+    A_norm = torch.norm(A, dim=2)
+    B_norm = torch.norm(B, dim=2)
+    similarity = dot_product / (A_norm * B_norm + epsilon)
+    return similarity
 
 
 def str2bool(v):
@@ -296,42 +304,42 @@ def train(args):
             cos_sim = F.cosine_similarity(text_feats[:, 0, :], text_feats[:, 1, :], dim=1)
             print(f'epoch:{epoch}cos_sim:{cos_sim}')
             text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
+            text_feats = text_feats.squeeze()
             diff_maps_list = []
             normal_map_lst = []
             for feat in [repair_multimodal_vision_feat, cls_repair_vision_feat]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
                 # eat:torch.Size([14, 785, 1024])
                 # text_feats:torch.Size([1, 2, 1024])
-                similarity, _ = compute_similarity(feat, text_feats)
+
+                similarity = model.prompt_learner.prompt_temp_l1.exp() * feat @ text_feats  # bs w*h 2
+
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 normal_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
-            for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat), (cls_repair_vision_feat, x)]:
-                feat_r = feat_r[:, 1:, :]
+
+            for feat_r, feat in [(repair_multimodal_vision_feat, multimodal_vision_feat),
+                                 (cls_repair_vision_feat, x)]:
+                feat_r = feat_r[:, 1:, :]  # bs 28*28 1024
                 feat = feat[:, 1:, :]
+                map = 1 - cosine_similarity(feat_r, feat)  # bs 28*28
                 side = feat_r.shape[1]
                 side = int(side ** 0.5)
-                sim = feat_r * feat  # 14 28 28 1024
-                sim = sim.reshape(feat_r.shape[0], side, side, -1)
-                similarity = sim.sum(-1, keepdims=True)
-                similarity = torch.sigmoid(-similarity)
-                # print(f'similarity:{similarity.shape}')  # b 28 28 1
-                similarity = similarity.permute(0, 3, 1, 2)  # b 1 28 28
-                sm = torch.nn.functional.interpolate(similarity, image_size, mode='bilinear')
-                sm = sm.permute(0, 2, 3, 1)
-                anomaly_map = torch.sigmoid(sm)  # b h w 1
-                # print(f'anomaly_map:{anomaly_map.shape}')
-                diff_maps_list.append(anomaly_map.squeeze())
+                map = map.reshape(feat_r.shape[0], 1, side, side)
+                sim = F.interpolate(map,
+                                    size=image_size, mode='bilinear', align_corners=True)
+                similarity = sim.squeeze()
+                similarity_pred = torch.sigmoid(similarity)
+                diff_maps_list.append(similarity_pred)
 
             anomaly_map_lst = []
             for feat in [multimodal_vision_feat, x]:
                 feat = feat / feat.norm(dim=-1, keepdim=True)
-                similarity, _ = compute_similarity(feat, text_feats)
+                similarity = model.prompt_learner.prompt_temp_l2.exp() * feat @ text_feats  # bs w*h 2
                 similarity_map = get_similarity_map(similarity[:, 1:, :], image_size)
                 anomaly_map = torch.softmax(similarity_map, dim=-1)  # b h w 2
                 anomaly_map_lst.append(anomaly_map.permute(0, 3, 1, 2))
-            # print(f'gt:{gt.shape}')  # 14 224 224
-            # print(f'gt_normal:{gt_normal.shape}')
+
             for num in range(len(anomaly_map_lst)):
                 loss += hybrid_Loss(anomaly_map_lst[num][:, 1, :, :], gt)
             loss = loss / len(anomaly_map_lst)

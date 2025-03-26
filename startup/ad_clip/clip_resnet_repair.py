@@ -69,6 +69,37 @@ class HybridRepairLayer(nn.Module):
         return x_conv
 
 
+class ChannelSelfAttention(nn.Module):
+    def __init__(self, in_channels):
+        super(ChannelSelfAttention, self).__init__()
+        self.query_conv = nn.Conv1d(in_channels, in_channels // 8, kernel_size=1)
+        self.key_conv = nn.Conv1d(in_channels, in_channels // 8, kernel_size=1)
+        self.value_conv = nn.Conv1d(in_channels, in_channels, kernel_size=1)
+        self.gamma = nn.Parameter(torch.zeros(1))
+        self.norm = nn.LayerNorm([in_channels])  # 对通道维度归一化
+
+    def forward(self, x):
+        batch_size, C, H, W = x.size()  # b 1792 h w
+        x_flat = x.view(batch_size, C, -1)
+
+        query = self.query_conv(x_flat)
+        key = self.key_conv(x_flat)
+        value = self.value_conv(x_flat)
+
+        energy = torch.bmm(query.transpose(1, 2), key)
+        attention = torch.softmax(energy, dim=-1)
+
+        out = torch.bmm(value, attention.transpose(1, 2))
+        out = out.view(batch_size, C, H, W)
+
+        # 残差连接
+        out = self.gamma * out + x
+
+        # 在残差连接后应用归一化
+        out = self.norm(out.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+        return out
+
+
 class EnhancedCMARNet(nn.Module):
     def __init__(self, num_layers):
         super().__init__()
@@ -87,8 +118,7 @@ class EnhancedCMARNet(nn.Module):
         # visual_feat bs 28 28 d  or bs 7 7 d
         # text_feat 1 2 1024
         visual_seq = visual_feat  # [N, B, D]
-        # print(f'visual_seq:{visual_seq.shape}')
-        # print(f'text_feat:{text_feat.shape}')
+
         text_feat = text_feat.expand(visual_seq.shape[0], text_feat.shape[1], text_feat.shape[-1])
         # print(f"text_feat:{text_feat.shape}")
         attn_output, _ = self.cross_attn(
@@ -120,16 +150,14 @@ class FusionNet(nn.Module):
             nn.BatchNorm2d(1024),
             nn.ReLU(inplace=True)
         )
-        # 自注意力机制
-        # self.self_attention = nn.MultiheadAttention(embed_dim=1792, num_heads=8)
-        self.norm = nn.LayerNorm(1792)
         # 通道变换
         self.channel_transform = nn.Sequential(
             nn.Conv2d(1792, 2048, kernel_size=1),
             nn.BatchNorm2d(2048),
             nn.ReLU(inplace=True)
         )
-        self.b = SEBlock(1792)
+        # self.b = SEBlock(1792)
+        self.channelSelfAttention = ChannelSelfAttention(1792)
 
     def forward(self, x):
         '''
@@ -141,73 +169,21 @@ class FusionNet(nn.Module):
         layer1 = self.downsample_conv(layer1)
         layer3 = self.upsample_conv(layer3)
         # 拼接特征
-        fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)
-        # 归一化
-        # fusion_feat = F.layer_norm(fusion_feat, fusion_feat.size()[1:])
-        # 自注意力机制
+        fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)  # bs 1792 28 28
         bs, c, h, w = fusion_feat.shape
-        # fusion_feat = fusion_feat.view(bs, c, -1).permute(2, 0, 1)  # (h*w, bs, c)
-        # attn_output, attn = self.self_attention(fusion_feat, fusion_feat, fusion_feat)
-        attn_output, attn = self.b(fusion_feat)
-        # print(
-        #     f"Min: {attn.min().item()}, Max: {attn.max().item()}, Mean: {attn.mean().item()}, Std: {attn.std().item()}")
-        # plt.figure(figsize=(12, 4))
-        # attn_norm = (attn - attn.min()) / (attn.max() - attn.min() + 1e-5)
-        # plt.bar(np.arange(len(attn_norm.detach().cpu().numpy())), attn_norm.squeeze().detach().cpu().numpy(), color='b')
-        # plt.xlabel("Channel Index")
-        # plt.ylabel("Normalized Attention Weight")
-        # plt.title("Normalized SEBlock Channel Attention")
-        # plt.show()
+        fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
 
-        # plt.figure(figsize=(12, 2))
-        # sns.heatmap(
-        #     attn_norm.detach().squeeze().cpu().numpy()[np.newaxis, :],
-        #     cmap="viridis",
-        #     cbar=True,
-        #     xticklabels=False
-        # )
-        #
-        # # 计算每个区间的中点
-        # midpoints = [256, 256 + 512, 256 + 512 + 1024]
-        # # midpoints = [256 // 2, 256 + 512 // 2, 256 + 512 + 1024 // 2]
-        #
-        # # 设置横坐标刻度和标签
-        # plt.xticks(
-        #     ticks=midpoints,
-        #     labels=['1', '2', '3'],
-        #     fontsize=10
-        # )
-        #
-        # # 设置标题
-        # plt.xlabel("Channel Index")
-        # plt.title("Channel Attention Distribution")
-        #
-        # plt.show()
-        # # 784 784 attn
-        # plt.figure(figsize=(12, 8))
-        # sns.heatmap(attn[0, :, :].detach().cpu().numpy(), fmt='.2f', cmap='viridis')
-        # plt.title(f'Attention Map')
-        # plt.xlabel('Tokens')
-        # plt.ylabel('Tokens')
-        # plt.show()
-
-        attn_output = attn_output.permute(0, 2, 3, 1).view(bs, h * w, c)
-        # print(f'attn_output:{attn_output.shape}')
-        # print(f'fusion_feat:{fusion_feat.shape}')
-        # 残差连接和归一化
-        attn_output = self.norm(attn_output)  # bs 7 19
-
-        # 通道变换
-        attn_output = attn_output.permute(0, 2, 1).view(bs, c, h, w)
-        output = self.channel_transform(attn_output)
+        output = self.channel_transform(fusion_feat)
         return output  # (bs, 2048, h, w)
 
 
 class LearnablePrompt(nn.Module):
-    def __init__(self, learnable_length=7):
+    def __init__(self, learnable_length=11):
         super().__init__()
         self.learnable_length = learnable_length
         self.learnable_embeds = nn.Parameter(torch.randn(2, learnable_length, 512))
+        self.prompt_temp_l1 = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
+        self.prompt_temp_l2 = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
 
 
 class CLIP4Repair(nn.Module):
