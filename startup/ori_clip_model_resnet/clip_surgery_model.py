@@ -296,6 +296,8 @@ class AttentionPool2d(nn.Module):
             x = x + self.positional_embedding[:, None, :].to(x.dtype)  # (HW+1)NC
             # print(f'____x:{x.shape}')  # ____x:torch.Size([50, 1, 2048])
             x, x_ori = self.attn(x.transpose(0, 1))
+            print(f'xxxx{x.shape}')
+            print(f'x_ori{x_ori.shape}')
 
             # cls token from the original path, and img tokens from the new path
             x[:, 0, :] = x_ori[:, 0, :]
