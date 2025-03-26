@@ -165,6 +165,7 @@ def similarity_loss(v1, v2, mask, alpha=1.0, beta=1.0):
 
     # 总损失
     total_loss = alpha * loss_1 + beta * loss_0
+    print(f'total_loss:{total_loss}')
     return total_loss
 
 
