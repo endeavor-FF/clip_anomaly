@@ -42,6 +42,103 @@ def apply_ad_scoremap(image, scoremap, alpha=0.5):
 import os
 
 
+def add_noise_to_visual_vector(visual_vector, binary_mask, noise_scale=1.0, noise_type='gaussian'):
+    """
+    给视觉向量中掩膜为1的位置添加噪声
+
+    参数:
+    visual_vector: numpy数组，形状为(1, H, W, D)的视觉向量
+    binary_mask: numpy数组，形状为(H, W)的0-1二值掩膜
+    noise_scale: float，噪声幅度，默认值为1.0
+    noise_type: str，噪声类型，可选'gaussian'或'uniform'，默认'gaussian'
+
+    返回:
+    modified_vector: numpy数组，加噪后的视觉向量
+    """
+    # 检查输入形状
+    if visual_vector.shape[1:3] != binary_mask.shape:
+        raise ValueError("视觉向量的空间维度与掩膜维度不匹配")
+
+    if visual_vector.shape[0] != 1:
+        raise ValueError("视觉向量的第一维必须为1")
+
+    if not np.all(np.isin(binary_mask, [0, 1])):
+        raise ValueError("掩膜必须只包含0和1")
+
+    # 生成噪声
+    vector_shape = visual_vector.shape
+    if noise_type == 'gaussian':
+        noise = np.random.randn(*vector_shape) * noise_scale
+    elif noise_type == 'uniform':
+        noise = np.random.uniform(low=-noise_scale, high=noise_scale, size=vector_shape)
+    else:
+        raise ValueError("noise_type必须是'gaussian'或'uniform'")
+
+    # 扩展掩膜维度以匹配视觉向量
+    mask_expanded = binary_mask[np.newaxis, :, :, np.newaxis]
+
+    # 添加噪声
+    modified_vector = visual_vector + (mask_expanded * noise)
+
+    return modified_vector
+
+
+def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
+    """
+    根据v2和掩膜调整v1的值
+    v1[0]靠近v2掩膜为0的向量，远离掩膜为1的向量
+    v1[1]靠近v2掩膜为1的向量，远离掩膜为0的向量
+
+    参数:
+    v1: numpy数组，形状为(2, 768)
+    v2: numpy数组，形状为(37, 37, 768)
+    binary_mask: numpy数组，形状为(37, 37)的0-1二值掩膜
+    alpha: float，向靠近目标移动的步长因子，默认0.5
+    beta: float，向远离目标移动的步长因子，默认0.5
+
+    返回:
+    modified_v1: numpy数组，调整后的v1
+    """
+    # 输入验证
+    if v1.shape != (2, 768):
+        raise ValueError("v1的形状必须为(2, 768)")
+    if v2.shape != (37, 37, 768):
+        raise ValueError("v2的形状必须为(37, 37, 768)")
+    if binary_mask.shape != (37, 37):
+        raise ValueError("掩膜的形状必须为(37, 37)")
+    if not np.all(np.isin(binary_mask, [0, 1])):
+        raise ValueError("掩膜必须只包含0和1")
+
+    # 计算v2在掩膜为0和1位置的平均向量
+    mask_0 = (binary_mask == 0)
+    mask_1 = (binary_mask == 1)
+
+    if np.sum(mask_0) == 0 or np.sum(mask_1) == 0:
+        raise ValueError("掩膜中必须同时包含0和1")
+
+    # 提取对应位置的向量并计算均值
+    v2_mask_0 = v2[mask_0].reshape(-1, 768)  # (n0, 768)
+    v2_mask_1 = v2[mask_1].reshape(-1, 768)  # (n1, 768)
+
+    mean_v2_0 = np.mean(v2_mask_0, axis=0)  # (768,)
+    mean_v2_1 = np.mean(v2_mask_1, axis=0)  # (768,)
+
+    # 复制v1以进行修改
+    modified_v1 = v1.copy()
+
+    # 调整v1[0]：靠近mean_v2_0，远离mean_v2_1
+    direction_to_0 = mean_v2_0 - modified_v1[0]
+    direction_from_1 = modified_v1[0] - mean_v2_1
+    modified_v1[0] += alpha * direction_to_0 + beta * direction_from_1
+
+    # 调整v1[1]：靠近mean_v2_1，远离mean_v2_0
+    direction_to_1 = mean_v2_1 - modified_v1[1]
+    direction_from_0 = modified_v1[1] - mean_v2_0
+    modified_v1[1] += alpha * direction_to_1 + beta * direction_from_0
+
+    return modified_v1
+
+
 def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
@@ -60,7 +157,9 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
+    A = add_noise_to_visual_vector(A.unsqueeze(0), color_vector, 3).squeeze()
 
+    B = adjust_v1_based_on_v2_mask(B, A, color_vector)
     # ==================== 哈达玛积计算 ====================
     # 维度扩展
     path_name = str(path_name)
