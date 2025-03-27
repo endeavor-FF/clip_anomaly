@@ -580,8 +580,10 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
 
     # ==================== 哈达玛积计算 ====================
     # 维度扩展
-    A_exp = A.reshape(37, 37, 1, 768)
-    B_exp = B.reshape(1, 1, 2, 768)
+    # A_exp = A.reshape(37, 37, 1, 768)
+    A_exp = A.reshape(28, 28, 1, 1024)
+    # B_exp = B.reshape(1, 1, 2, 768)
+    B_exp = B.reshape(1, 1, 2, 1024)
 
     # 计算哈达玛积并聚合
     hadamard = A_exp * B_exp
@@ -598,13 +600,19 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
         return 1 / (1 + np.linalg.norm(a - b))
 
     sim_func = _cosine_sim if sim_type == 'cosine' else _euclidean_sim
-    similarity_cube = np.zeros((37, 37, 2))
+    # similarity_cube = np.zeros((37, 37, 2))
+    similarity_cube = np.zeros((28, 28, 2))
 
-    for i in range(37):
-        for j in range(37):
+    # for i in range(37):
+    #     for j in range(37):
+    #         similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
+    #         similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
+    # visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path, _id)
+    for i in range(28):
+        for j in range(28):
             similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
             similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
-    visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path, _id)
+    visualize_feature_space(A.reshape(-1, 1024), B, color_vector.flatten(), path, _id)
 
     def save_single_plot(fig_id, plot_func, **kwargs):
         """通用保存函数"""
