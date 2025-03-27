@@ -101,11 +101,9 @@ def add_orthogonal_noise_to_visual_vector(visual_vector, binary_mask, noise_scal
     return modified_vector
 
 
-def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
-    # print(f'v1:{type(v1)}_{v1.shape}')
-    # print(f'v2:{type(v2)}_{v2.shape}')
+def adjust_v1_based_on_v2_mask_cosine(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     """
-    根据v2和掩膜调整v1的值
+    根据v2和掩膜调整v1的值，以余弦相似度衡量远近
     v1[0]靠近v2掩膜为0的向量，远离掩膜为1的向量
     v1[1]靠近v2掩膜为1的向量，远离掩膜为0的向量
 
@@ -113,8 +111,8 @@ def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     v1: numpy数组，形状为(2, 768)
     v2: numpy数组，形状为(37, 37, 768)
     binary_mask: numpy数组，形状为(37, 37)的0-1二值掩膜
-    alpha: float，向靠近目标移动的步长因子，默认0.5
-    beta: float，向远离目标移动的步长因子，默认0.5
+    alpha: float，向靠近目标调整的步长因子，默认0.1
+    beta: float，向远离目标调整的步长因子，默认0.1
 
     返回:
     modified_v1: numpy数组，调整后的v1
@@ -136,7 +134,6 @@ def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     if np.sum(mask_0) == 0 or np.sum(mask_1) == 0:
         raise ValueError("掩膜中必须同时包含0和1")
 
-    # 提取对应位置的向量并计算均值
     v2_mask_0 = v2[mask_0].reshape(-1, 768)  # (n0, 768)
     v2_mask_1 = v2[mask_1].reshape(-1, 768)  # (n1, 768)
 
@@ -146,15 +143,26 @@ def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     # 复制v1以进行修改
     modified_v1 = v1.copy()
 
+    # 计算余弦相似度的梯度方向
+    def cosine_similarity_gradient(v, target):
+        """计算使v向target靠近的余弦相似度梯度"""
+        norm_v = np.linalg.norm(v)
+        norm_target = np.linalg.norm(target)
+        if norm_v == 0 or norm_target == 0:
+            return np.zeros_like(v)
+        cos_sim = np.dot(v, target) / (norm_v * norm_target)
+        grad = (target / norm_target - cos_sim * v / norm_v) / norm_v
+        return grad
+
     # 调整v1[0]：靠近mean_v2_0，远离mean_v2_1
-    direction_to_0 = mean_v2_0 - modified_v1[0]
-    direction_from_1 = modified_v1[0] - mean_v2_1
-    modified_v1[0] += alpha * direction_to_0 + beta * direction_from_1
+    grad_to_0 = cosine_similarity_gradient(modified_v1[0], mean_v2_0)
+    grad_from_1 = -cosine_similarity_gradient(modified_v1[0], mean_v2_1)  # 负号表示远离
+    modified_v1[0] += alpha * grad_to_0 + beta * grad_from_1
 
     # 调整v1[1]：靠近mean_v2_1，远离mean_v2_0
-    direction_to_1 = mean_v2_1 - modified_v1[1]
-    direction_from_0 = modified_v1[1] - mean_v2_0
-    modified_v1[1] += alpha * direction_to_1 + beta * direction_from_0
+    grad_to_1 = cosine_similarity_gradient(modified_v1[1], mean_v2_1)
+    grad_from_0 = -cosine_similarity_gradient(modified_v1[1], mean_v2_0)  # 负号表示远离
+    modified_v1[1] += alpha * grad_to_1 + beta * grad_from_0
 
     return modified_v1
 
@@ -181,7 +189,7 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     C = A_original[mask_vector.numpy() == 1]
     A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
 
-    B = adjust_v1_based_on_v2_mask(B.numpy(), A, mask_vector.numpy())
+    B = adjust_v1_based_on_v2_mask_cosine(B.numpy(), A, mask_vector.numpy())
     path_name = str(path_name)
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
