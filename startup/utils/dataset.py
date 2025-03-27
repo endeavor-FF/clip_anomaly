@@ -38,6 +38,8 @@ dict_normal_reference = {
     'pill': '/root/autodl-tmp/Mvtec/pill/train/good/000.png',
     'toothbrush': '/root/autodl-tmp/Mvtec/toothbrush/train/good/000.png'
 }
+
+
 # dict_normal_reference = {
 #     'bottle': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/bottle/train/good/mvtec_good_000272.png',
 #     'grid': '/Users/fengfeng/Desktop/new_mvtec/new_mvtec/grid/train/good/mvtec_001414.png',
@@ -374,4 +376,4 @@ class VisaDataset(data.Dataset):
         img_mask = [] if img_mask is None else img_mask
 
         return {'img': img, 'img_mask': img_mask, 'cls_name': cls_name, 'anomaly': anomaly,
-                'img_path': os.path.join(self.root, img_path),'mask_path':os.path.join(self.root, mask_path)}
+                'img_path': os.path.join(self.root, img_path), 'mask_path': os.path.join(self.root, mask_path)}

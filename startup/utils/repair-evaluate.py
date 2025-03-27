@@ -114,7 +114,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         cls_feat 1 50 1024
         text_feats 1 2 1024
         '''
-        if len(mask_path[0]) < 2:
+        if items['anomaly'] == 0:
             normal_gt = np.zeros((28, 28))
         else:
             normal_gt = np.array(Image.open(mask_path[0]).resize((28, 28)).convert('L'))
