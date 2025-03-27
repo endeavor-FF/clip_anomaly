@@ -335,7 +335,7 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    args.val_datasets_path = '/root/autodl-tmp/Mvtec'
+    # args.val_datasets_path = '/root/autodl-tmp/Mvtec'
     val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
