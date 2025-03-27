@@ -63,7 +63,7 @@ class MVTecDataset(torch.utils.data.Dataset):
                 tot_types.extend([defect_type] * len(img_paths))
 
         assert len(img_tot_paths) == len(gt_tot_paths), "Something wrong with test and ground truth pair!"
-
+        print(gt_tot_paths)
         return img_tot_paths, gt_tot_paths, tot_labels, tot_types
 
     def __len__(self):

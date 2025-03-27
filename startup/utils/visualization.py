@@ -560,6 +560,8 @@ def get_umap2(A, B, color_vector, path, _id):
 def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
+    if not os.path.exists(path):
+        os.mkdir(path)
     """
     完整的多模态分析可视化流水线
 

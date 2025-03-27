@@ -282,7 +282,8 @@ class MVTecDataset(data.Dataset):
             aug_mask) if self.target_transform is not None and aug_mask is not None else aug_mask
         img_mask = [] if img_mask is None else img_mask
         return {'img': img, 'img_mask': img_mask, 'normal_img': normal_img, 'cls_name': cls_name, 'anomaly': anomaly,
-                'img_path': os.path.join(self.root, img_path), 'augment_img': augment_img, 'aug_mask': aug_mask}
+                'img_path': os.path.join(self.root, img_path), 'mask_path': os.path.join(self.root, mask_path),
+                'augment_img': augment_img, 'aug_mask': aug_mask}
 
 
 class VisaDataset(data.Dataset):

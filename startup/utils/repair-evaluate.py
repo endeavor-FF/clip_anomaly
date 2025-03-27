@@ -22,7 +22,7 @@ from tqdm import tqdm
 import argparse
 import random
 from sklearn.metrics import auc, roc_auc_score, average_precision_score
-from visualization import visual_util, visualize_embeddings, visualize_embeddings_img
+from visualization import visual_util, visualize_embeddings, visualize_embeddings_img, full_visualization_pipeline
 
 
 def get_scores(en_f, text_feature):
@@ -84,11 +84,13 @@ def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
     content = ''
+    path = './vis_vector'
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
     for idx, items in enumerate(val_dataloader_tqdm):
         img = items['img']
         gt = items['img_mask']
+        mask_path = items['mask_path']
         img_name = items['cls_name']
         label = items['anomaly']
         path = items['img_path'][0]
@@ -96,13 +98,30 @@ def evaluate(val_dataloader, model, device, save_path=None):
         img = img.to(device)
         idx += 1
         gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
-        from PIL import Image
-
-        test_img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/pcb3/Data/Images/Anomaly/008.JPG')
-        test_img = target_trans(test_img).unsqueeze(0)
-        r_multi_feat, multi_feat, r_cls_feat, cls_feat, text_feats = model(test_img)
-        continue
+        # from PIL import Image
+        #
+        # test_img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/pcb3/Data/Images/Anomaly/008.JPG')
+        # test_img = target_trans(test_img).unsqueeze(0)
+        r_multi_feat, multi_feat, r_cls_feat, cls_feat, text_feats = model(img)
         text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
+        '''
+        r_multi_feat 1 785 1024  28 * 28
+        multi_feat 1 785 1024
+        r_cls_feat 1 50 1024
+        cls_feat 1 50 1024
+        text_feats 1 2 1024
+        '''
+        normal_gt = np.array(Image.open(mask_path[0]).resize((28, 28)).convert('L'))
+        # normal_gt = Image.fromarray(normal_gt.astype(np.uint8) * 255, mode='L')
+        normal_gt[normal_gt > 0], normal_gt[normal_gt == 0] = 1, 0
+        full_visualization_pipeline(r_multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
+                                    text_feats.squeeze(), normal_gt, normal_gt, path,
+                                    f'{idx}_{class_name}_{label}_r_multi_feat')
+        full_visualization_pipeline(multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
+                                    text_feats.squeeze(), normal_gt, normal_gt, path,
+                                    f'{idx}_{class_name}_{label}_multi_feat')
+        continue
+
         text_feats = text_feats.squeeze()
         diff_maps_list = []
         normal_map_lst = []
@@ -316,11 +335,11 @@ if __name__ == '__main__':
         transforms.CenterCrop(image_size),
         transforms.ToTensor()
     ])
-    args.val_datasets_path = '/Users/fengfeng/Desktop/new_mvtec'
+    args.val_datasets_path = '/root/autodl-tmp/Mvtec'
     val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                               mode='test', train_data='test', product_list=['cable'])
+                               mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    args.ckp_path = '/Users/fengfeng/Desktop/hjx/epoch_30.pth'
+    args.ckp_path = '/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/attn_327_hybird_loss/epoch_20.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.repair_module.load_state_dict(checkpoint['repair_module'])
