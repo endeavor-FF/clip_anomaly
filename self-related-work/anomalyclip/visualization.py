@@ -84,6 +84,8 @@ def add_noise_to_visual_vector(visual_vector, binary_mask, noise_scale=1.0, nois
 
 
 def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
+    print(f'v1:{type(v1)}_{v1.shape}')
+    print(f'v2:{type(v2)}_{v2.shape}')
     """
     根据v2和掩膜调整v1的值
     v1[0]靠近v2掩膜为0的向量，远离掩膜为1的向量
