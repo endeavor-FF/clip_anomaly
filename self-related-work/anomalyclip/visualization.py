@@ -159,7 +159,7 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     """
     A = add_noise_to_visual_vector(A.unsqueeze(0), color_vector, 3).squeeze()
 
-    B = adjust_v1_based_on_v2_mask(B, A, color_vector)
+    B = adjust_v1_based_on_v2_mask(B.numpy(), A.numpy(), color_vector)
     # ==================== 哈达玛积计算 ====================
     # 维度扩展
     path_name = str(path_name)
