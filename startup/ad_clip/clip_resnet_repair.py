@@ -80,7 +80,7 @@ class ChannelSelfAttention(nn.Module):
         batch_size, C, H, W = x.size()
         x = x.reshape(batch_size, C, -1)
         output, attn_weights = self.attention(x, x, x)
-        visualize_attention_maps(attn_weights.detach().cpu().numpy())
+        # visualize_attention_maps(attn_weights.detach().cpu().numpy())
 
         # 在残差连接后应用归一化
         # output = x + output  # bs c 784
@@ -237,7 +237,7 @@ class FusionNet(nn.Module):
         # bs 1024 28 28
         fusion_feat = torch.cat([layer1, layer2, layer3], dim=1)  # bs 1792 28 28
         bs, c, h, w = fusion_feat.shape
-        # fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
+        fusion_feat = self.channelSelfAttention(fusion_feat)  # bs c h w
 
         output = self.channel_transform(fusion_feat)
         return output  # (bs, 2048, h, w)
