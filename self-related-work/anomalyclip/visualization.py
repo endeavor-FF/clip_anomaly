@@ -42,15 +42,14 @@ def apply_ad_scoremap(image, scoremap, alpha=0.5):
 import os
 
 
-def add_noise_to_visual_vector(visual_vector, binary_mask, noise_scale=1.0, noise_type='gaussian'):
+def add_orthogonal_noise_to_visual_vector(visual_vector, binary_mask, noise_scale=1.0):
     """
-    给视觉向量中掩膜为1的位置添加噪声
+    给视觉向量中掩膜为1的位置添加正交噪声，使得掩膜为1和0的向量相似度降低
 
     参数:
     visual_vector: numpy数组，形状为(1, H, W, D)的视觉向量
     binary_mask: numpy数组，形状为(H, W)的0-1二值掩膜
     noise_scale: float，噪声幅度，默认值为1.0
-    noise_type: str，噪声类型，可选'gaussian'或'uniform'，默认'gaussian'
 
     返回:
     modified_vector: numpy数组，加噪后的视觉向量
@@ -58,27 +57,46 @@ def add_noise_to_visual_vector(visual_vector, binary_mask, noise_scale=1.0, nois
     # 检查输入形状
     if visual_vector.shape[1:3] != binary_mask.shape:
         raise ValueError("视觉向量的空间维度与掩膜维度不匹配")
-
     if visual_vector.shape[0] != 1:
         raise ValueError("视觉向量的第一维必须为1")
-
     if not np.all(np.isin(binary_mask, [0, 1])):
         raise ValueError("掩膜必须只包含0和1")
 
-    # 生成噪声
-    vector_shape = visual_vector.shape
-    if noise_type == 'gaussian':
-        noise = np.random.randn(*vector_shape) * noise_scale
-    elif noise_type == 'uniform':
-        noise = np.random.uniform(low=-noise_scale, high=noise_scale, size=vector_shape)
-    else:
-        raise ValueError("noise_type必须是'gaussian'或'uniform'")
+    # 获取维度
+    _, H, W, D = visual_vector.shape
 
-    # 扩展掩膜维度以匹配视觉向量
+    # 分离掩膜为0和1的向量
+    mask_0 = (binary_mask == 0)
+    mask_1 = (binary_mask == 1)
+
+    if np.sum(mask_0) == 0 or np.sum(mask_1) == 0:
+        raise ValueError("掩膜中必须同时包含0和1")
+
+    # 提取掩膜为0的向量 (n0, D)
+    v0_vectors = visual_vector[0][mask_0].reshape(-1, D)
+
+    # 计算掩膜为0的向量的平均方向
+    mean_v0 = np.mean(v0_vectors, axis=0)  # (D,)
+    if np.linalg.norm(mean_v0) > 0:
+        mean_v0 = mean_v0 / np.linalg.norm(mean_v0)  # 归一化
+
+    # 生成随机噪声基向量
+    random_noise = np.random.randn(D)  # (D,)
+    random_noise = random_noise / np.linalg.norm(random_noise)  # 归一化
+
+    # 计算正交噪声：移除mean_v0方向的分量
+    projection = np.dot(random_noise, mean_v0)
+    ortho_noise = random_noise - projection * mean_v0
+    if np.linalg.norm(ortho_noise) > 0:
+        ortho_noise = ortho_noise / np.linalg.norm(ortho_noise)  # 归一化
+
+    # 扩展正交噪声到与visual_vector相同的形状
+    noise = np.zeros((1, H, W, D))
     mask_expanded = binary_mask[np.newaxis, :, :, np.newaxis]
+    noise += mask_expanded * (ortho_noise * noise_scale)  # 只在掩膜为1处添加
 
-    # 添加噪声
-    modified_vector = visual_vector + (mask_expanded * noise)
+    # 添加噪声到原始向量
+    modified_vector = visual_vector + noise
 
     return modified_vector
 
@@ -159,7 +177,7 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    A = add_noise_to_visual_vector(A.unsqueeze(0), color_vector, 3).squeeze()
+    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0), color_vector, 3).squeeze()
 
     B = adjust_v1_based_on_v2_mask(B.numpy(), A.numpy(), color_vector.numpy())
     # ==================== 哈达玛积计算 ====================
