@@ -111,7 +111,10 @@ def evaluate(val_dataloader, model, device, save_path=None):
         cls_feat 1 50 1024
         text_feats 1 2 1024
         '''
-        normal_gt = np.array(Image.open(mask_path[0]).resize((28, 28)).convert('L'))
+        if len(mask_path[0]) < 2:
+            normal_gt = np.zeros((28, 28))
+        else:
+            normal_gt = np.array(Image.open(mask_path[0]).resize((28, 28)).convert('L'))
         # normal_gt = Image.fromarray(normal_gt.astype(np.uint8) * 255, mode='L')
         normal_gt[normal_gt > 0], normal_gt[normal_gt == 0] = 1, 0
         full_visualization_pipeline(r_multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
@@ -337,7 +340,7 @@ if __name__ == '__main__':
     ])
     # args.val_datasets_path = '/root/autodl-tmp/Mvtec'
     val_dataset = VisaDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
-                               mode='test', train_data='test')
+                              mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     args.ckp_path = '/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/attn_327_hybird_loss/epoch_20.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
