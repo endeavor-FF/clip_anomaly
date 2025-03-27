@@ -209,6 +209,7 @@ def reshape_v1_second_vector(v1, v2, binary_mask, scale_factor=1.0):
 
     # 将v1[1]设置为mean_v2_1的单位向量方向，并按scale_factor缩放
     modified_v1[1] = (mean_v2_1 / norm_mean_v2_1) * scale_factor
+    modified_v1[1] = mean_v2_1
 
     return modified_v1
 def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
