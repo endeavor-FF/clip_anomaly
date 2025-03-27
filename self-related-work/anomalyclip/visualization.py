@@ -177,7 +177,7 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0), color_vector.numpy(), 3).squeeze()
+    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), color_vector.numpy(), 3).squeeze()
 
     B = adjust_v1_based_on_v2_mask(B.numpy(), A.numpy(), color_vector.numpy())
     # ==================== 哈达玛积计算 ====================
