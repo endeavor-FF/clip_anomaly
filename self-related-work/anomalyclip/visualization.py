@@ -167,6 +167,50 @@ def adjust_v1_based_on_v2_mask_cosine(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     return modified_v1
 
 
+def reshape_v1_second_vector(v1, v2, binary_mask, scale_factor=1.0):
+    """
+    重塑v1的第二个向量，使其与v2掩膜为1的视觉向量的余弦相似度很大
+
+    参数:
+    v1: numpy数组，形状为(2, 768)
+    v2: numpy数组，形状为(37, 37, 768)
+    binary_mask: numpy数组，形状为(37, 37)的0-1二值掩膜
+    scale_factor: float，调整后向量的幅度因子，默认1.0
+
+    返回:
+    modified_v1: numpy数组，调整后的v1（仅修改v1[1]）
+    """
+    # 输入验证
+    if v1.shape != (2, 768):
+        raise ValueError("v1的形状必须为(2, 768)")
+    if v2.shape != (37, 37, 768):
+        raise ValueError("v2的形状必须为(37, 37, 768)")
+    if binary_mask.shape != (37, 37):
+        raise ValueError("掩膜的形状必须为(37, 37)")
+    if not np.all(np.isin(binary_mask, [0, 1])):
+        raise ValueError("掩膜必须只包含0和1")
+
+    # 计算v2在掩膜为1位置的平均向量
+    mask_1 = (binary_mask == 1)
+
+    if np.sum(mask_1) == 0:
+        raise ValueError("掩膜中必须包含1")
+
+    v2_mask_1 = v2[mask_1].reshape(-1, 768)  # (n1, 768)
+    mean_v2_1 = np.mean(v2_mask_1, axis=0)  # (768,)
+
+    # 复制v1以进行修改
+    modified_v1 = v1.copy()
+
+    # 重塑v1[1]使其与mean_v2_1方向一致
+    norm_mean_v2_1 = np.linalg.norm(mean_v2_1)
+    if norm_mean_v2_1 == 0:
+        raise ValueError("掩膜为1的平均向量范数为0，无法调整")
+
+    # 将v1[1]设置为mean_v2_1的单位向量方向，并按scale_factor缩放
+    modified_v1[1] = (mean_v2_1 / norm_mean_v2_1) * scale_factor
+
+    return modified_v1
 def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
@@ -189,7 +233,7 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     C = A_original[mask_vector.numpy() == 1]
     A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
 
-    B = adjust_v1_based_on_v2_mask_cosine(B.numpy(), A, mask_vector.numpy())
+    B = reshape_v1_second_vector(B.numpy(), A, mask_vector.numpy())
     path_name = str(path_name)
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
