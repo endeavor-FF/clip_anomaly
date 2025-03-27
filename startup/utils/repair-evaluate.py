@@ -87,7 +87,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
     content = ''
-    path = './vis_vector'
+    path2 = './vis_vector'
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
     for idx, items in enumerate(val_dataloader_tqdm):
@@ -121,11 +121,11 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # normal_gt = Image.fromarray(normal_gt.astype(np.uint8) * 255, mode='L')
         normal_gt[normal_gt > 0], normal_gt[normal_gt == 0] = 1, 0
         full_visualization_pipeline(r_multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
-                                    text_feats.squeeze().detach().cpu(), normal_gt, normal_gt, path,
-                                    f'{idx}_{class_name}_{label}_r_multi_feat')
+                                    text_feats.squeeze().detach().cpu(), normal_gt, normal_gt, path2,
+                                    f'{idx}_{class_name}_{label[0]}_r_multi_feat')
         full_visualization_pipeline(multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
-                                    text_feats.squeeze().detach().cpu(), normal_gt, normal_gt, path,
-                                    f'{idx}_{class_name}_{label}_multi_feat')
+                                    text_feats.squeeze().detach().cpu(), normal_gt, normal_gt, path2,
+                                    f'{idx}_{class_name}_{label[0]}_multi_feat')
         continue
 
         text_feats = text_feats.squeeze()
