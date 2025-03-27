@@ -87,7 +87,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
     content = ''
-    path2 = './vis_vector'
+    path2 = '/root/autodl-tmp/clip_anomaly/startup/utils/vis_vector'
     results = defaultdict(lambda: defaultdict(list))
     val_dataloader_tqdm = tqdm(val_dataloader)
     for idx, items in enumerate(val_dataloader_tqdm):
