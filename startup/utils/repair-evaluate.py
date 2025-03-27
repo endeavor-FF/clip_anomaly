@@ -347,7 +347,7 @@ if __name__ == '__main__':
     val_dataset = VisaDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
                               mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
-    args.ckp_path = '/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/attn_327_hybird_loss/epoch_20.pth'
+    args.ckp_path = '/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/attn_327_hybird_loss/epoch_30.pth'
     checkpoint = torch.load(args.ckp_path, map_location=device)
     model.prompt_learner.load_state_dict(checkpoint['prompt_learner'])
     model.repair_module.load_state_dict(checkpoint['repair_module'])
