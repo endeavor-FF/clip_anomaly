@@ -80,6 +80,9 @@ def compute_similarity(image_features, text_features, t=2):
     return (similarity / 0.07).softmax(-1), prob_1  # (B,1370,2) (B,1,2)
 
 
+from PIL import Image
+
+
 def evaluate(val_dataloader, model, device, save_path=None):
     model.eval()
     start_time = time.time()
