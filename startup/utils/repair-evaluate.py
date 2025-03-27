@@ -105,6 +105,8 @@ def evaluate(val_dataloader, model, device, save_path=None):
         #
         # test_img = Image.open('/Users/fengfeng/Desktop/VisA_20220922/pcb3/Data/Images/Anomaly/008.JPG')
         # test_img = target_trans(test_img).unsqueeze(0)
+        if label == 0:
+            continue
         r_multi_feat, multi_feat, r_cls_feat, cls_feat, text_feats = model(img)
         text_feats = text_feats / text_feats.norm(dim=-1, keepdim=True)
         '''
