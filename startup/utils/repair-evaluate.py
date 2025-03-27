@@ -121,7 +121,7 @@ def evaluate(val_dataloader, model, device, save_path=None):
         # normal_gt = Image.fromarray(normal_gt.astype(np.uint8) * 255, mode='L')
         normal_gt[normal_gt > 0], normal_gt[normal_gt == 0] = 1, 0
         full_visualization_pipeline(r_multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
-                                    text_feats.squeeze().detch(), normal_gt, normal_gt, path,
+                                    text_feats.squeeze().detach(), normal_gt, normal_gt, path,
                                     f'{idx}_{class_name}_{label}_r_multi_feat')
         full_visualization_pipeline(multi_feat[:, 1:, :].detach().cpu().squeeze().view(28, 28, -1),
                                     text_feats.squeeze().detach(), normal_gt, normal_gt, path,
