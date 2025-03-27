@@ -159,7 +159,7 @@ def adjust_v1_based_on_v2_mask(v1, v2, binary_mask, alpha=0.5, beta=0.5):
     return modified_v1
 
 
-def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path_name,
+def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
     """
@@ -177,11 +177,11 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), color_vector.numpy(), 3).squeeze()
+    A_original = A.copy()
+    C = A_original[mask_vector.numpy() == 1]
+    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
 
-    B = adjust_v1_based_on_v2_mask(B.numpy(), A, color_vector.numpy())
-    # ==================== 哈达玛积计算 ====================
-    # 维度扩展
+    B = adjust_v1_based_on_v2_mask(B.numpy(), A, mask_vector.numpy())
     path_name = str(path_name)
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
@@ -189,74 +189,75 @@ def full_visualization_pipeline(A, B, color_vector, mask_vector, path, _id, path
     path_str = path
     if not os.path.exists(path_str):
         os.mkdir(path_str)
-    A_exp = A.reshape(37, 37, 1, 768)
-    B_exp = B.reshape(1, 1, 2, 768)
+    visualize_feature_space(A.reshape(-1, 768), B, mask_vector.flatten(), path_str, _id)
+
+    # A_exp = A.reshape(37, 37, 1, 768)
+    # B_exp = B.reshape(1, 1, 2, 768)
 
     # 计算哈达玛积并聚合
-    hadamard = A_exp * B_exp
-    hadamard_sum = hadamard.sum(axis=-1)  # (37,37,2)
+    # hadamard = A_exp * B_exp
+    # hadamard_sum = hadamard.sum(axis=-1)  # (37,37,2)
+    #
+    # # Softmax归一化
+    # hadamard_softmax = np.exp(hadamard_sum) / np.exp(hadamard_sum).sum(axis=2, keepdims=True)
+    #
+    # # ==================== 相似度计算 ====================
+    # def _cosine_sim(a, b):
+    #     return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
 
-    # Softmax归一化
-    hadamard_softmax = np.exp(hadamard_sum) / np.exp(hadamard_sum).sum(axis=2, keepdims=True)
+    # def _euclidean_sim(a, b):
+    #     return 1 / (1 + np.linalg.norm(a - b))
+    #
+    # sim_func = _cosine_sim if sim_type == 'cosine' else _euclidean_sim
+    # similarity_cube = np.zeros((37, 37, 2))
+    #
+    # for i in range(37):
+    #     for j in range(37):
+    #         similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
+    #         similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
 
-    # ==================== 相似度计算 ====================
-    def _cosine_sim(a, b):
-        return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
+    # def save_single_plot(fig_id, plot_func, **kwargs):
+    #     """通用保存函数"""
+    #     fig = plt.figure(figsize=kwargs.get('figsize', (12, 8)))
+    #     plot_func(fig)
+    #     plt.savefig(f"{path_str}/{_id}_{fig_id}.png",
+    #                 dpi=kwargs.get('dpi', 300),
+    #                 bbox_inches='tight',
+    #                 facecolor='white')
+    #     plt.close(fig)
 
-    def _euclidean_sim(a, b):
-        return 1 / (1 + np.linalg.norm(a - b))
-
-    sim_func = _cosine_sim if sim_type == 'cosine' else _euclidean_sim
-    similarity_cube = np.zeros((37, 37, 2))
-
-    for i in range(37):
-        for j in range(37):
-            similarity_cube[i, j, 0] = sim_func(A[i, j], B[0])
-            similarity_cube[i, j, 1] = sim_func(A[i, j], B[1])
-    visualize_feature_space(A.reshape(-1, 768), B, color_vector.flatten(), path_str, _id)
-
-    def save_single_plot(fig_id, plot_func, **kwargs):
-        """通用保存函数"""
-        fig = plt.figure(figsize=kwargs.get('figsize', (12, 8)))
-        plot_func(fig)
-        plt.savefig(f"{path_str}/{_id}_{fig_id}.png",
-                    dpi=kwargs.get('dpi', 300),
-                    bbox_inches='tight',
-                    facecolor='white')
-        plt.close(fig)
-
-    def plot_hadamard(fig):
-        ax1 = fig.add_subplot(121)
-        im0 = ax1.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
-                         interpolation='spline16', origin='lower')
-        plt.colorbar(im0, ax=ax1).set_label('Normal Activation')
-
-        ax2 = fig.add_subplot(122)
-        im1 = ax2.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
-                         interpolation='spline16', origin='lower')
-        plt.colorbar(im1, ax=ax2).set_label('Anomaly Activation')
-        fig.suptitle("Hadamard Product Activation Maps")
-
-    save_single_plot("hadamard", plot_hadamard, figsize=(20, 8))
+    # def plot_hadamard(fig):
+    #     ax1 = fig.add_subplot(121)
+    #     im0 = ax1.imshow(hadamard_softmax[:, :, 0], cmap='Blues',
+    #                      interpolation='spline16', origin='lower')
+    #     plt.colorbar(im0, ax=ax1).set_label('Normal Activation')
+    #
+    #     ax2 = fig.add_subplot(122)
+    #     im1 = ax2.imshow(hadamard_softmax[:, :, 1], cmap='Reds',
+    #                      interpolation='spline16', origin='lower')
+    #     plt.colorbar(im1, ax=ax2).set_label('Anomaly Activation')
+    #     fig.suptitle("Hadamard Product Activation Maps")
+    #
+    # save_single_plot("hadamard", plot_hadamard, figsize=(20, 8))
 
     # ---------- 组件3：相似度分析视图 ----------
-    def plot_similarity(fig):
-        # gs = fig.add_gridspec(1, 2, width_ratios=[1, 1])  # 调整网格布局为1行2列
-
-        # 热力图
-        ax1 = fig.add_subplot(121)
-        im = ax1.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
-                        vmin=0, vmax=1, origin='lower')
-        plt.colorbar(im, ax=ax1).set_label(f'Anomaly Text {sim_type} Similarity')
-
-        # 掩码叠加
-        ax3 = fig.add_subplot(122)
-        ax3.imshow(mask_vector, cmap='coolwarm',  # 使用与热力图相同的颜色映射
-                   vmin=0, vmax=1,  # 限制值范围与热力图一致
-                   origin='lower')
-        ax3.set_title("Anomaly True Mask")
-
-    save_single_plot("similarity", plot_similarity, figsize=(20, 8))
+    # def plot_similarity(fig):
+    #     # gs = fig.add_gridspec(1, 2, width_ratios=[1, 1])  # 调整网格布局为1行2列
+    #
+    #     # 热力图
+    #     ax1 = fig.add_subplot(121)
+    #     im = ax1.imshow(similarity_cube[:, :, 1], cmap='coolwarm',
+    #                     vmin=0, vmax=1, origin='lower')
+    #     plt.colorbar(im, ax=ax1).set_label(f'Anomaly Text {sim_type} Similarity')
+    #
+    #     # 掩码叠加
+    #     ax3 = fig.add_subplot(122)
+    #     ax3.imshow(mask_vector, cmap='coolwarm',  # 使用与热力图相同的颜色映射
+    #                vmin=0, vmax=1,  # 限制值范围与热力图一致
+    #                origin='lower')
+    #     ax3.set_title("Anomaly True Mask")
+    #
+    # save_single_plot("similarity", plot_similarity, figsize=(20, 8))
 
     return 0
 
@@ -267,7 +268,7 @@ import umap
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-def visualize_feature_space(A, B, color_vector, path, _id, title="Multimodal Vector Space"):
+def visualize_feature_space(A, B, C, color_vector, path, _id, title="Multimodal Vector Space"):
     """
     可视化 A 向量和 B 向量在特征空间中的分布。
 
@@ -278,7 +279,7 @@ def visualize_feature_space(A, B, color_vector, path, _id, title="Multimodal Vec
         title (str): 图的标题，默认为 "Feature Space Visualization"。
     """
     # 合并 A 和 B 用于降维
-    combined = np.vstack((A, B))
+    combined = np.vstack((A, B, C))
 
     # 使用 UMAP 降维到 2D
     reducer = umap.UMAP(random_state=42)
@@ -287,15 +288,19 @@ def visualize_feature_space(A, B, color_vector, path, _id, title="Multimodal Vec
     # 分离降维后的 A 和 B
     A_2d = embedding[:A.shape[0], :]
     B_2d = embedding[A.shape[0]:, :]
+    C_2d = embedding[A.shape[0] + B.shape[0]:, :]
 
     # 设置画布大小
     plt.figure(figsize=(12, 8))
 
     # 绘制 A 向量的数据点
     plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
-                c='lightgreen', s=50, alpha=0.8, label='Normal Patch Feature')
+                c='lightgreen', s=50, alpha=0.8, label='Repair Normal Patch Feature')
     plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
-                c='lightcoral', s=50, alpha=0.8, label='Anomaly Patch Feature')
+                c='lightcoral', s=50, alpha=0.8, label='Original Anomaly Patch Feature')
+
+    plt.scatter(C_2d[:, 0], C_2d[:, 1],
+                c='blue', s=50, alpha=0.8, label='Repair Anomaly Patch')
 
     # 绘制 B 向量的数据点
     plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=300,
