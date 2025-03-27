@@ -140,7 +140,7 @@ def test(args):
                 [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in anomaly_map.detach().cpu()], dim=0)
             results[cls_name[0]]['anomaly_maps'].append(anomaly_map)
             if items['anomaly'][0] == 1:
-                full_visualization_pipeline(tokens_feats, text_features.squeeze().detach().cpu(), mask_aug, mask_aug,
+                full_visualization_pipeline(tokens_feats, text_features.squeeze().detach().cpu(), mask_aug,
                                             path, ii, str(items['img_path'][0]))
             visualizer(items['img_path'], anomaly_map.detach().cpu().numpy(), args.image_size, args.save_path, cls_name)
 
