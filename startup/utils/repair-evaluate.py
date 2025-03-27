@@ -336,7 +336,7 @@ if __name__ == '__main__':
         transforms.ToTensor()
     ])
     # args.val_datasets_path = '/root/autodl-tmp/Mvtec'
-    val_dataset = MVTecDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
+    val_dataset = VisaDataset(args.val_datasets_path, transform=train_preprocess, target_transform=target_trans,
                                mode='test', train_data='test')
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size=1, shuffle=False)
     args.ckp_path = '/root/autodl-tmp/clip_anomaly/startup/train_result/clip_repair/attn_327_hybird_loss/epoch_20.pth'
