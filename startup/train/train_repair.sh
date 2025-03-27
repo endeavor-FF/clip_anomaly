@@ -8,7 +8,7 @@ echo $PYTHONPATH
 # 执行 train_clip_vision.py
 batch_size=20
 epochs=100
-save_freq=5
+save_freq=10
 learning_rate=1e-3
 train_datasets_name='mvtec'
 val_datasets_name='visa'
@@ -31,4 +31,4 @@ python "$SCRIPT_DIR/train_repair.py" --train_datasets_name "$train_datasets_name
 --resume_ckp "$resume_ckp" \
 --save_freq "$save_freq" \
 
-#nohup bash train_repair.sh > cos_attn_repair_3_27_hybird_loss.log 2>&1 &
+#nohup bash train_repair.sh > cos_attn_repair_3_28_hybird_loss.log 2>&1 &
