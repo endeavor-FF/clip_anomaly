@@ -177,7 +177,7 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    A_original = A.copy()
+    A_original = A.numpy().copy()
     C = A_original[mask_vector.numpy() == 1]
     A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
 
@@ -189,7 +189,7 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     path_str = path
     if not os.path.exists(path_str):
         os.mkdir(path_str)
-    visualize_feature_space(A.reshape(-1, 768), B, mask_vector.flatten(), path_str, _id)
+    visualize_feature_space(A.reshape(-1, 768), B, C, mask_vector.flatten(), path_str, _id)
 
     # A_exp = A.reshape(37, 37, 1, 768)
     # B_exp = B.reshape(1, 1, 2, 768)
