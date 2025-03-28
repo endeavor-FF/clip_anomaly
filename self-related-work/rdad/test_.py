@@ -850,22 +850,20 @@ def visual_features_online(encoder, bn, decoder, test_dataloader, _class_, epoch
     print(f'保存成功')
 
 
-def load_npy(_path):
+def load_npy(_path, layer):
     input_total, output_total, labels = None, None, None
     for nmp in os.listdir(_path):
         if os.path.isfile(os.path.join(_path, nmp)):
-            if 'input' in nmp:
+            if 'input' in nmp and str(layer) in nmp:
                 input_total = np.load(os.path.join(_path, nmp))
-            elif 'output' in nmp:
+            elif 'output' in nmp and str(layer) in nmp:
                 output_total = np.load(os.path.join(_path, nmp))
             elif 'label' in nmp:
                 labels = np.load(os.path.join(_path, nmp))
-            else:
-                raise '加载失败'
     return input_total, output_total, labels
 
 
-def from_ckp_visual(cls_path):
+def from_ckp_visual(cls_path, layer):
     '''
     cls_path:'/root/autodl-tmp/work/RD4AD/327_features/cls'
     '''
@@ -875,14 +873,30 @@ def from_ckp_visual(cls_path):
     all_batch = []
     for _object in object_list:
         cur_object_path = os.path.join(cls_path, _object)
-        cur_inputs, cur_outputs, cur_labels = load_npy(cur_object_path)
+        cur_inputs, cur_outputs, cur_labels = load_npy(cur_object_path, layer)
         all_batch.append(cur_inputs.shape[0])
         # bs,3,1,37,37 dim
         # bs 3 1 37 37 dim
         # bs
         total.append([_object, cur_inputs, cur_outputs, cur_labels])
 
-    min_batch = min(20, all_batch)
+
+
+def visual_feature_layer(data, min_batch, is_anomaly=False, layer=0):
+    target = 1 if is_anomaly else 0
+    ready_plot_list = []
+    for _ob, ip, op, l in data:
+        idx = np.where(l == target)
+        ip_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
+        op_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
+        ip_cur = ip_cur.reshape(ip_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
+        op_cur = op_cur.reshape(op_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
+        ip_mean = np.mean(ip_cur, axis=1, keepdims=False)  # bs dim
+        op_mean = np.mean(op_cur, axis=1, keepdims=False)  # bs dim
+        ip_mean = ip_mean[:min(10, ip_mean.shape[0]), :]
+        op_mean = op_mean[:min(10, op_mean.shape[0]), :]
+        ready_plot_list.append((_ob, ip_mean, op_mean))
+    visualize_vector_pairs(ready_plot_list)
 
 
 import numpy as np
@@ -989,23 +1003,6 @@ def visualize_vector_pairs(tuple_list, method='pca', path='./figures', filename=
     plt.savefig(f"{path}/{filename}.png", dpi=300, bbox_inches='tight',
                 facecolor='white', edgecolor='none')
     plt.close()
-
-
-def visual_feature_layer(data, min_batch, is_anomaly=False, layer=0):
-    target = 1 if is_anomaly else 0
-    ready_plot_list = []
-    for _ob, ip, op, l in data:
-        idx = np.where(l == target)
-        ip_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
-        op_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
-        ip_cur = ip_cur.reshape(ip_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
-        op_cur = op_cur.reshape(op_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
-        ip_mean = np.mean(ip_cur, axis=1, keepdims=False)  # bs dim
-        op_mean = np.mean(op_cur, axis=1, keepdims=False)  # bs dim
-        ip_mean = ip_mean[:min(20, ip_mean.shape[0]), :]
-        op_mean = op_mean[:min(20, op_mean.shape[0]), :]
-        ready_plot_list.append((_ob, ip_mean, op_mean))
-    visualize_vector_pairs(ready_plot_list)
 
 
 # ip bs 3 1 37 37
