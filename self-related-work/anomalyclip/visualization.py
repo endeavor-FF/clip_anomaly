@@ -410,19 +410,19 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
 
     # Plot image patch features with distinct colors for normal and anomaly
     plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
-                c='#66C2A5', s=30, alpha=0.6, label='Normal Patch Features', edgecolors='none', fontfamily="serif")
+                c='#66C2A5', s=30, alpha=0.6, label='Normal Patch Features', edgecolors='none')
     plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
-                c='#FC8D62', s=30, alpha=0.6, label='Anomaly Patch Features', edgecolors='none', fontfamily="serif")
+                c='#FC8D62', s=30, alpha=0.6, label='Anomaly Patch Features', edgecolors='none')
 
     # Plot repaired anomaly patch features
     plt.scatter(C_2d[:, 0], C_2d[:, 1],
-                c='#8DA0CB', s=30, alpha=0.6, label='Repaired Anomaly Features', edgecolors='none', fontfamily="serif")
+                c='#8DA0CB', s=30, alpha=0.6, label='Repaired Anomaly Features', edgecolors='none')
 
     # Plot text embeddings with distinct markers
     plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=200, c='#1B9E77',
-                edgecolors='k', linewidth=0.5, label='Normal Text Embedding', fontfamily="serif")
+                edgecolors='k', linewidth=0.5, label='Normal Text Embedding')
     plt.scatter(B_2d[1, 0], B_2d[1, 1], marker='*', s=200, c='#D95F02',
-                edgecolors='k', linewidth=0.5, label='Anomaly Text Embedding', fontfamily="serif")
+                edgecolors='k', linewidth=0.5, label='Anomaly Text Embedding')
 
     # Customize plot aesthetics
     plt.title(title, fontsize=14, pad=15, weight='bold', fontfamily="serif")
