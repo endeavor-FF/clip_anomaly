@@ -378,7 +378,7 @@ def visualize_feature_space(A, B, C, color_vector, path, _id, title="Multimodal 
 def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimodal Feature Space Visualization"):
     """
     Visualize the distribution of image patch features (A), text embeddings (B), and repaired anomaly features (C)
-    in a 2D feature space using UMAP dimensionality reduction.
+    in a 2D feature space using UMAP dimensionality reduction, with a gray background and distinct colors.
 
     Parameters:
         A (np.ndarray): Image patch feature matrix of shape (1369, 768).
@@ -406,23 +406,27 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
 
     # Initialize figure with academic styling
     plt.figure(figsize=(10, 8), dpi=300)
-    plt.style.use('seaborn-v0_8-whitegrid')  # Use a clean, grid-based style suitable for papers
+    plt.style.use('seaborn-v0_8-whitegrid')  # Base style
 
-    # Plot image patch features with distinct colors for normal and anomaly
+    # Set gray background
+    plt.gca().set_facecolor('#EAECEE')  # Light gray background
+    plt.gcf().patch.set_facecolor('#EAECEE')  # Extend to entire figure
+
+    # Plot image patch features with more distinct colors
     plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
-                c='#66C2A5', s=30, alpha=0.6, label='Normal Patch Features', edgecolors='none')
+                c='#2ECC71', s=30, alpha=0.7, label='Normal Patch Features', edgecolors='none')
     plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
-                c='#FC8D62', s=30, alpha=0.6, label='Anomaly Patch Features', edgecolors='none')
+                c='#E74C3C', s=30, alpha=0.7, label='Anomaly Patch Features', edgecolors='none')
 
     # Plot repaired anomaly patch features
     plt.scatter(C_2d[:, 0], C_2d[:, 1],
-                c='#8DA0CB', s=30, alpha=0.6, label='Repaired Anomaly Features', edgecolors='none')
+                c='#3498DB', s=30, alpha=0.7, label='Repaired Anomaly Features', edgecolors='none')
 
-    # Plot text embeddings with distinct markers
-    plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=200, c='#1B9E77',
-                edgecolors='k', linewidth=0.5, label='Normal Text Embedding')
-    plt.scatter(B_2d[1, 0], B_2d[1, 1], marker='*', s=200, c='#D95F02',
-                edgecolors='k', linewidth=0.5, label='Anomaly Text Embedding')
+    # Plot text embeddings with distinct markers and bolder colors
+    plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=250, c='#27AE60',
+                edgecolors='k', linewidth=0.8, label='Normal Text Embedding')
+    plt.scatter(B_2d[1, 0], B_2d[1, 1], marker='*', s=250, c='#C0392B',
+                edgecolors='k', linewidth=0.8, label='Anomaly Text Embedding')
 
     # Customize plot aesthetics
     plt.title(title, fontsize=14, pad=15, weight='bold', fontfamily="serif")
@@ -431,14 +435,14 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
     plt.legend(loc='upper right', fontsize=10, frameon=True, edgecolor='black',
                bbox_to_anchor=(1.15, 1.0), borderaxespad=0.)
 
-    # Adjust layout and remove top/right spines for a cleaner look
+    # Adjust layout and remove top/right spines
     plt.gca().spines['top'].set_visible(False)
     plt.gca().spines['right'].set_visible(False)
     plt.gca().spines['left'].set_color('gray')
     plt.gca().spines['bottom'].set_color('gray')
     plt.tick_params(axis='both', which='major', labelsize=10)
 
-    # Save figure with high resolution suitable for publication
+    # Save figure with high resolution
     plt.savefig(f"{path}/{_id}_Feature_Space_Visualization.png",
-                dpi=300, bbox_inches='tight', facecolor='white', edgecolor='none')
+                dpi=300, bbox_inches='tight', facecolor='#EAECEE', edgecolor='none')
     plt.close()
