@@ -212,6 +212,8 @@ def reshape_v1_second_vector(v1, v2, binary_mask, scale_factor=1.0):
     modified_v1[1] = mean_v2_1
 
     return modified_v1
+
+
 def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
                                 sim_type='cosine', include_3d=True,
                                 random_state=42, n_neighbors=15):
@@ -242,7 +244,7 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     path_str = path
     if not os.path.exists(path_str):
         os.mkdir(path_str)
-    visualize_feature_space(A.reshape(-1, 768), B, C, mask_vector.flatten(), path_str, _id)
+    visualize_feature_space_new(A.reshape(-1, 768), B, C, mask_vector.flatten(), path_str, _id)
 
     # A_exp = A.reshape(37, 37, 1, 768)
     # B_exp = B.reshape(1, 1, 2, 768)
@@ -370,4 +372,73 @@ def visualize_feature_space(A, B, C, color_vector, path, _id, title="Multimodal 
                 dpi=300,
                 bbox_inches='tight',
                 facecolor='white')
+    plt.close()
+
+
+def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimodal Feature Space Visualization"):
+    """
+    Visualize the distribution of image patch features (A), text embeddings (B), and repaired anomaly features (C)
+    in a 2D feature space using UMAP dimensionality reduction.
+
+    Parameters:
+        A (np.ndarray): Image patch feature matrix of shape (1369, 768).
+        B (np.ndarray): Text embedding matrix of shape (2, 768).
+        C (np.ndarray): Repaired anomaly patch feature matrix of shape (n, 768).
+        color_vector (np.ndarray): Anomaly label vector of shape (1369,) with values 0 (normal) or 1 (anomaly).
+        path (str): Directory path to save the figure.
+        _id (str): Unique identifier for the saved figure file.
+        title (str, optional): Figure title. Defaults to "Multimodal Feature Space Visualization".
+
+    Returns:
+        None: Saves the visualization as a high-resolution PNG file.
+    """
+    # Combine A, B, and C for dimensionality reduction
+    combined = np.vstack((A, B, C))
+
+    # Perform UMAP dimensionality reduction to 2D
+    reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=15, min_dist=0.1)
+    embedding = reducer.fit_transform(combined)
+
+    # Separate the reduced embeddings
+    A_2d = embedding[:A.shape[0], :]  # Image patch features
+    B_2d = embedding[A.shape[0]:A.shape[0] + B.shape[0], :]  # Text embeddings
+    C_2d = embedding[A.shape[0] + B.shape[0]:, :]  # Repaired anomaly features
+
+    # Initialize figure with academic styling
+    plt.figure(figsize=(10, 8), dpi=300)
+    plt.style.use('seaborn-v0_8-whitegrid')  # Use a clean, grid-based style suitable for papers
+
+    # Plot image patch features with distinct colors for normal and anomaly
+    plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
+                c='#66C2A5', s=30, alpha=0.6, label='Normal Patch Features', edgecolors='none', fontfamily="serif")
+    plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
+                c='#FC8D62', s=30, alpha=0.6, label='Anomaly Patch Features', edgecolors='none', fontfamily="serif")
+
+    # Plot repaired anomaly patch features
+    plt.scatter(C_2d[:, 0], C_2d[:, 1],
+                c='#8DA0CB', s=30, alpha=0.6, label='Repaired Anomaly Features', edgecolors='none', fontfamily="serif")
+
+    # Plot text embeddings with distinct markers
+    plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=200, c='#1B9E77',
+                edgecolors='k', linewidth=0.5, label='Normal Text Embedding', fontfamily="serif")
+    plt.scatter(B_2d[1, 0], B_2d[1, 1], marker='*', s=200, c='#D95F02',
+                edgecolors='k', linewidth=0.5, label='Anomaly Text Embedding', fontfamily="serif")
+
+    # Customize plot aesthetics
+    plt.title(title, fontsize=14, pad=15, weight='bold', fontfamily="serif")
+    plt.xlabel("UMAP Dimension 1", fontsize=12, fontfamily="serif")
+    plt.ylabel("UMAP Dimension 2", fontsize=12, fontfamily="serif")
+    plt.legend(loc='upper right', fontsize=10, frameon=True, edgecolor='black',
+               bbox_to_anchor=(1.15, 1.0), borderaxespad=0.)
+
+    # Adjust layout and remove top/right spines for a cleaner look
+    plt.gca().spines['top'].set_visible(False)
+    plt.gca().spines['right'].set_visible(False)
+    plt.gca().spines['left'].set_color('gray')
+    plt.gca().spines['bottom'].set_color('gray')
+    plt.tick_params(axis='both', which='major', labelsize=10)
+
+    # Save figure with high resolution suitable for publication
+    plt.savefig(f"{path}/{_id}_Feature_Space_Visualization.png",
+                dpi=300, bbox_inches='tight', facecolor='white', edgecolor='none')
     plt.close()

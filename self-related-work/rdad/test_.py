@@ -112,6 +112,54 @@ def visualize_image_list(images, labels, save_path, cols=3, figsize=(15, 5)):
     plt.close()
 
 
+def visualize_image_list_per(images, labels, save_path_prefix, figsize=(6, 6)):
+    """
+    将图像列表中的每个图像绘制为单独的图，并标注对应的标签，保存为独立文件。
+
+    Parameters:
+        images (list): List of images, each as a NumPy array with shape (H, W) or (H, W, C).
+        labels (list): List of labels corresponding to each image.
+        save_path_prefix (str): Prefix for the saved file paths (e.g., './output/image').
+        figsize (tuple, optional): Figure size for each plot. Defaults to (5, 5).
+
+    Returns:
+        None: Saves each image as a separate high-resolution PDF file.
+    """
+    # 检查输入有效性
+    if len(images) != len(labels):
+        raise ValueError("图像数量和标签数量必须一致")
+    num_images = len(images)
+
+    # 遍历每个图像并单独绘制
+    for i in range(num_images):
+        img = images[i]
+        label = labels[i]
+
+        # 创建新的画布
+        plt.figure(figsize=figsize, dpi=300)
+
+        # 检查图像维度并显示
+        if img.ndim == 2:  # 单通道图像
+            plt.imshow(img, cmap='gray')
+        elif img.ndim == 3 and img.shape[-1] in [1, 3, 4]:  # RGB 或 RGBA
+            plt.imshow(img)
+        else:
+            raise ValueError(f"图像 {i} 的形状 {img.shape} 不支持")
+
+        # 添加标题（标签）
+        plt.title(label, fontsize=12, pad=10, weight='bold')
+
+        # 关闭坐标轴
+        plt.axis('off')
+
+        # 保存图像
+        save_path = f"{save_path_prefix}_{i:03d}_{label}.pdf"  # e.g., './output/image_000.pdf'
+        plt.savefig(save_path, bbox_inches='tight', facecolor='white', edgecolor='none')
+
+        # 关闭当前画布，避免内存占用
+        plt.close()
+
+
 def cal_anomaly_map(fs_list, ft_list, out_size=224, amap_mode='mul'):
     if amap_mode == 'mul':
         anomaly_map = np.ones([out_size, out_size])
@@ -135,21 +183,25 @@ def cal_anomaly_map(fs_list, ft_list, out_size=224, amap_mode='mul'):
     return anomaly_map, a_map_list
 
 
-def show_cam_on_image(img, anomaly_map):
+def show_cam_on_image(img, anomaly_map, alpha=0.3):
     # if anomaly_map.shape != img.shape:
     #    anomaly_map = cv2.applyColorMap(np.uint8(anomaly_map), cv2.COLORMAP_JET)
-    cam = np.float32(anomaly_map) / 255 + np.float32(img) / 255
+    # cam = np.float32(anomaly_map) / 255 + np.float32(img) / 255
+    heatmap = np.float32(anomaly_map) / 255
+    img = np.float32(img) / 255
+    cam = alpha * heatmap + (1 - alpha) * img  # 线性加权
     cam = cam / np.max(cam)
     return np.uint8(255 * cam)
 
 
-def min_max_norm(image):
+def min_max_norm(image, eps=1e-6):
     a_min, a_max = image.min(), image.max()
-    return (image - a_min) / (a_max - a_min)
+    return (image - a_min) / (a_max - a_min + eps)
 
 
 def cvt2heatmap(gray):
-    heatmap = cv2.applyColorMap(np.uint8(gray), cv2.COLORMAP_JET)
+    gray = cv2.GaussianBlur(gray, (9, 9), 0)
+    heatmap = cv2.applyColorMap(255 - np.uint8(gray), cv2.COLORMAP_TURBO)
     return heatmap
 
 
@@ -599,10 +651,39 @@ def visual_total(ckp_path, save_path, _class_):
                                  os.path.join(save_path, _class_, category, f'{img_id}'))
 
 
+def is_all_same(tensor):
+    if tensor.numel() == 0:  # 处理空张量
+        return True
+    return torch.all(tensor == tensor[0])
+
+
+def overlay_mask_on_image_pil(image, mask, color=(139, 0, 0)):
+    """
+    使用 PIL 将二值掩膜应用到图片上，将值为 1 的位置涂成指定颜色。
+
+    参数:
+    - image: (224, 224, 3) 的 RGB 图片，值范围 [0, 255]
+    - mask: (224, 224) 的 0-1 二值掩膜
+    - color: (R, G, B) 元组，表示涂上的颜色，默认为大棕黄色 (139, 69, 19)
+    """
+    # 转换为 PIL 图像
+    image_pil = Image.fromarray(image)
+    image_array = np.array(image_pil)
+
+    # 应用掩膜
+    output_array = image_array.copy()
+    output_array[(mask == 1) | (mask == 225)] = color
+
+    # 转换回 PIL 图像
+    output_image = Image.fromarray(output_array)
+    return np.array(output_image)
+
+
 def visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
-    pbse = '/root/autodl-tmp/work/RD4AD/324'
+    pbse = '/root/autodl-tmp/work/RD4AD/327_multi'
     save_path = ''
-    if not os.path.exists(pbse, f'{epoch}_cls'):
+    save_path = os.path.join(pbse, f'{epoch}_cls')
+    if not os.path.exists(os.path.join(pbse, f'{epoch}_cls')):
         save_path = os.path.join(pbse, f'{epoch}_cls')
         os.mkdir(os.path.join(pbse, f'{epoch}_cls'))
 
@@ -614,16 +695,31 @@ def visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
     with torch.no_grad():
         # img, gt, label, img_type, img_path
         idx = 0
-        for img, gt, label, _, img_path in test_dataloader:
-            if (label.item() == 0):
-                continue
+        for img, _, label, _, img_path, gt_path in test_dataloader:
+            # print(label,item())
+            # print(img_path)
+            # print(img_path)
             decoder.eval()
             bn.eval()
             idx += 1
+            if label[0] == 0:
+                continue
             img = img.to(device)
             inputs = encoder(img)
-            gt[gt >= 0.5], gt[gt < 0.5] = 1, 0
+            # gt[gt > 0.5], gt[gt <= 0.5] = 1, 0
+            print(gt_path)
+            new_gt = np.array(Image.open(gt_path[0]).convert('L').resize(target_size))
+            new_gt = new_gt / 255.0
+            binary_img = (new_gt > 0.5).astype(np.uint8)
+            gt = torch.from_numpy(binary_img)
+            if is_all_same(gt):
+                print(gt)
+                print(gt_path)
+                print(f'label:{label}')
+                print('yes')
+                continue
             # inputs = [i.detach().cpu() for i in inputs]
+            print(f'gt:{gt.shape}')
 
             outputs = decoder(bn(inputs))
             inputs = [i.detach().cpu() for i in inputs]
@@ -637,28 +733,282 @@ def visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
                 img_id = f'{idx}'
             # gt = gt.cpu().numpy().astype(int)[0][0] * 255
             anomaly_map, amap_list = cal_anomaly_map(inputs, outputs, img.shape[-1], amap_mode='a')
-            ori_img = np.array(Image.open(img_path[0]).resize(target_size))  # 224 224 3
+            ori_img = np.array(Image.open(img_path[0]).resize(target_size).convert('RGB'))  # 224 224 3
             ano_map = min_max_norm(anomaly_map)
+
             ano_map = cvt2heatmap(ano_map * 255)
+            anomaly_map = cv2.GaussianBlur(anomaly_map, (9, 9), 0)
+            # print(img_path[0])
+            # print(f'ori_img:{ori_img.shape}')
             ad_vis = show_cam_on_image(ori_img, ano_map)
+
             optimal_thresh, auc = find_optimal_threshold_roc(anomaly_map, gt)
             heat_map = []
+            # print(f'ori_img:{ori_img.shape}')
             for map in amap_list:
                 ano_map = min_max_norm(map)
                 ano_map = cvt2heatmap(ano_map * 255)
                 ad_vis = show_cam_on_image(ori_img, ano_map)
                 heat_map.append(ad_vis)
             lays = [f'Layer{i + 1}_HeatMap' for i in range(len(heat_map))]
-
             binary_map = score_to_binary(anomaly_map, optimal_thresh)
-            gt = gt.cpu().numpy().astype(int)[0][0] * 255
+            bms = []
+            bms_name = [f'Layer{i + 1}_predict_new' for i in range(len(heat_map))]
+            for map in amap_list:
+                map = cv2.GaussianBlur(map, (9, 9), 0)
+                optimal_thresh, auc = find_optimal_threshold_roc(map, gt)
+                binary_map_ = score_to_binary(map, optimal_thresh)
+                new_Predict = np.array(overlay_mask_on_image_pil(ori_img, binary_map_))
+                bms.append(new_Predict)
+
+            # gt = gt.cpu().numpy().astype(int)[0][0] * 255
+            gt = gt.cpu().numpy()
             if not os.path.exists(os.path.join(save_path, _class_)):
                 os.mkdir(os.path.join(save_path, _class_))
             if not os.path.exists(os.path.join(save_path, _class_, category)):
                 os.mkdir(os.path.join(save_path, _class_, category))
-            visualize_image_list([ori_img, ad_vis, *heat_map, binary_map, gt],
-                                 ['Original', 'HeatMap', *lays, 'Predict', 'GT'],
+            print(os.path.join(save_path, _class_, category, f'{img_id}'))
+            print(f'gt:{gt.shape}')
+            print(f'ori_img:{ori_img.shape}')
+            print(f'ad_vis:{ad_vis.shape}')
+            new_gt_ = overlay_mask_on_image_pil(ori_img, gt)
+            new_Predict = overlay_mask_on_image_pil(ori_img, binary_map)
+            visualize_image_list([ori_img, ad_vis, *heat_map, binary_map, gt, new_gt_, new_Predict, *bms],
+                                 ['Original', 'HeatMap', *lays, 'Predict', 'GT', 'new_GT', 'new_predict', *bms_name],
                                  os.path.join(save_path, _class_, category, f'{img_id}'))
+
+
+def visual_features_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
+    pbse = '/root/autodl-tmp/work/RD4AD/327_features'
+    save_path = os.path.join(pbse, f'{epoch}_cls')  # 327_features/1_cls
+    if not os.path.exists(os.path.join(pbse, f'{epoch}_cls')):
+        save_path = os.path.join(pbse, f'{epoch}_cls')
+        os.mkdir(os.path.join(pbse, f'{epoch}_cls'))
+    save_path = os.path.join(save_path, _class_)
+    if not os.path.exists(save_path):
+        os.mkdir(save_path)
+
+    print(_class_)
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    print(device)
+    target_size = (256, 256)
+    pattern = r'/(\w+)/(\d+)\.png$'
+    input_total_1 = []
+    input_total_2 = []
+    input_total_3 = []
+    output_total_1 = []
+    output_total_2 = []
+    output_total_3 = []
+    labels = []
+    with torch.no_grad():
+        # img, gt, label, img_type, img_path
+        idx = 0
+        for img, _, label, _, img_path, gt_path in test_dataloader:
+            decoder.eval()
+            bn.eval()
+            idx += 1
+            # if label[0] == 0:
+            #     continue
+            img = img.to(device)
+            inputs = encoder(img)
+            outputs = decoder(bn(inputs))
+            inputs = [i.detach().cpu() for i in inputs]
+
+            outputs = [i.detach().cpu() for i in outputs]  # 3 1 37 37
+
+            labels.append(label.detach().cpu())  # 1
+            input_total_1.append(inputs[0])
+            input_total_2.append(inputs[1])
+            input_total_3.append(inputs[2])
+            output_total_1.append(outputs[0])
+            output_total_2.append(outputs[1])
+            output_total_3.append(outputs[2])
+            continue
+    input_total_1 = torch.stack(input_total_1)
+    input_total_2 = torch.stack(input_total_2)
+    input_total_3 = torch.stack(input_total_3)
+    output_total_1 = torch.stack(output_total_1)
+    output_total_2 = torch.stack(output_total_2)
+    output_total_3 = torch.stack(output_total_3)
+    labels = torch.stack(labels)
+    input_total_1 = input_total_1.numpy()
+    input_total_2 = input_total_2.numpy()
+    input_total_3 = input_total_3.numpy()
+    output_total_1 = output_total_1.numpy()
+
+    output_total_2 = output_total_2.numpy()
+    output_total_3 = output_total_3.numpy()
+
+    labels = labels.numpy()
+    np.save(os.path.join(save_path, f"input_total_{epoch}_{_class_}_1.npy"), input_total_1)
+    np.save(os.path.join(save_path, f"input_total_{epoch}_{_class_}_2.npy"), input_total_2)
+    np.save(os.path.join(save_path, f"input_total_{epoch}_{_class_}_3.npy"), input_total_3)
+    np.save(os.path.join(save_path, f"output_total_{epoch}_{_class_}_1.npy"), output_total_1)
+    np.save(os.path.join(save_path, f"output_total_{epoch}_{_class_}_2.npy"), output_total_2)
+    np.save(os.path.join(save_path, f"output_total_{epoch}_{_class_}_3.npy"), output_total_3)
+    np.save(os.path.join(save_path, f"labels_{epoch}_{_class_}.npy"), labels)
+    print(f'保存成功')
+
+
+def load_npy(_path):
+    input_total, output_total, labels = None, None, None
+    for nmp in os.listdir(_path):
+        if os.path.isfile(os.path.join(_path, nmp)):
+            if 'input' in nmp:
+                input_total = np.load(os.path.join(_path, nmp))
+            elif 'output' in nmp:
+                output_total = np.load(os.path.join(_path, nmp))
+            elif 'label' in nmp:
+                labels = np.load(os.path.join(_path, nmp))
+            else:
+                raise '加载失败'
+    return input_total, output_total, labels
+
+
+def from_ckp_visual(cls_path):
+    '''
+    cls_path:'/root/autodl-tmp/work/RD4AD/327_features/cls'
+    '''
+    object_list = [f for f in os.listdir(cls_path)
+                   if os.path.isdir(os.path.join(cls_path, f)) and not f.startswith('.')]
+    total = []
+    all_batch = []
+    for _object in object_list:
+        cur_object_path = os.path.join(cls_path, _object)
+        cur_inputs, cur_outputs, cur_labels = load_npy(cur_object_path)
+        all_batch.append(cur_inputs.shape[0])
+        # bs,3,1,37,37 dim
+        # bs 3 1 37 37 dim
+        # bs
+        total.append([_object, cur_inputs, cur_outputs, cur_labels])
+
+    min_batch = min(20, all_batch)
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
+import seaborn as sns
+
+
+def visualize_vector_pairs(tuple_list, method='pca', path='./figures', filename='vector_space',
+                           title="Feature Space Visualization"):
+    """
+    Visualize pairs of vectors from a list of tuples in a 2D feature space using PCA or t-SNE.
+
+    Parameters:
+        tuple_list (list): List of tuples, each containing (category: str, vector1: np.ndarray [bs, dim],
+                           vector2: np.ndarray [bs, dim]).
+        method (str): Dimensionality reduction method, either 'pca' or 'tsne'. Defaults to 'pca'.
+        path (str): Directory path to save the figure. Defaults to './figures'.
+        filename (str): Name of the saved figure file. Defaults to 'vector_space'.
+        title (str): Figure title. Defaults to "Feature Space Visualization".
+
+    Returns:
+        None: Saves the visualization as a high-resolution PNG file.
+    """
+    # Validate input
+    if not tuple_list or not all(len(t) == 3 for t in tuple_list):
+        raise ValueError("Input must be a non-empty list of tuples (category, vector1, vector2).")
+
+    # Extract dimensions and batch sizes
+    bs_list = [t[1].shape[0] for t in tuple_list]
+    dim = tuple_list[0][1].shape[1]
+    if not all(t[1].shape == (bs, dim) and t[2].shape == (bs, dim) for t, bs in zip(tuple_list, bs_list)):
+        raise ValueError("All vectors must have consistent shapes [bs, dim].")
+
+    # Combine all vectors for dimensionality reduction
+    all_vectors = []
+    labels = []
+    for category, v1, v2 in tuple_list:
+        all_vectors.append(v1)  # vector1 (teacher)
+        all_vectors.append(v2)  # vector2 (student)
+        labels.extend([f"{category}_teacher"] * v1.shape[0])
+        labels.extend([f"{category}_student"] * v2.shape[0])
+
+    combined_vectors = np.vstack(all_vectors)  # Shape: (total_bs, dim)
+
+    # Apply dimensionality reduction
+    if method.lower() == 'pca':
+        reducer = PCA(n_components=2, random_state=42)
+        embedding = reducer.fit_transform(combined_vectors)
+    elif method.lower() == 'tsne':
+        reducer = TSNE(n_components=2, random_state=42, perplexity=min(30, len(combined_vectors) - 1))
+        embedding = reducer.fit_transform(combined_vectors)
+    else:
+        raise ValueError("Method must be 'pca' or 'tsne'.")
+
+    # Initialize figure with academic styling
+    plt.figure(figsize=(10, 8), dpi=300)
+    sns.set_style("whitegrid")  # Clean, grid-based style for academic papers
+
+    # Define color palette and markers for each category
+    categories = sorted(set(t[0] for t in tuple_list))
+    colors = sns.color_palette("tab10", n_colors=len(categories))  # Professional color scheme
+    markers = ['o', 's', 'D', '^', 'v', 'p']  # Different markers for categories (extend if needed)
+
+    # Plot vectors for each category
+    offset = 0
+    for i, (category, v1, v2) in enumerate(tuple_list):
+        bs = v1.shape[0]
+        color = colors[i % len(colors)]
+        marker = markers[i % len(markers)]
+
+        # Plot vector1 (teacher)
+        v1_2d = embedding[offset:offset + bs]
+        plt.scatter(v1_2d[:, 0], v1_2d[:, 1], c=[color], s=50, alpha=0.6,
+                    marker=marker, label=f"{category}_teacher", edgecolors='none')
+        offset += bs
+
+        # Plot vector2 (student)
+        v2_2d = embedding[offset:offset + bs]
+        plt.scatter(v2_2d[:, 0], v2_2d[:, 1], c=[color], s=50, alpha=0.6,
+                    marker=marker, label=f"{category}_student", facecolors='none', edgecolors=color)
+        offset += bs
+
+    # Customize plot aesthetics
+    plt.title(title, fontsize=14, pad=15, weight='bold')
+    plt.xlabel(f"{method.upper()} Dimension 1", fontsize=12)
+    plt.ylabel(f"{method.upper()} Dimension 2", fontsize=12)
+
+    # Adjust legend
+    handles, labels = plt.gca().get_legend_handles_labels()
+    by_label = dict(zip(labels, handles))  # Remove duplicates
+    plt.legend(by_label.values(), by_label.keys(), loc='upper right', fontsize=10,
+               frameon=True, edgecolor='black', bbox_to_anchor=(1.15, 1.0), borderaxespad=0.)
+
+    # Clean up plot borders
+    plt.gca().spines['top'].set_visible(False)
+    plt.gca().spines['right'].set_visible(False)
+    plt.gca().spines['left'].set_color('gray')
+    plt.gca().spines['bottom'].set_color('gray')
+    plt.tick_params(axis='both', which='major', labelsize=10)
+
+    # Save figure
+    plt.savefig(f"{path}/{filename}.png", dpi=300, bbox_inches='tight',
+                facecolor='white', edgecolor='none')
+    plt.close()
+
+
+def visual_feature_layer(data, min_batch, is_anomaly=False, layer=0):
+    target = 1 if is_anomaly else 0
+    ready_plot_list = []
+    for _ob, ip, op, l in data:
+        idx = np.where(l == target)
+        ip_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
+        op_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
+        ip_cur = ip_cur.reshape(ip_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
+        op_cur = op_cur.reshape(op_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
+        ip_mean = np.mean(ip_cur, axis=1, keepdims=False)  # bs dim
+        op_mean = np.mean(op_cur, axis=1, keepdims=False)  # bs dim
+        ip_mean = ip_mean[:min(20, ip_mean.shape[0]), :]
+        op_mean = op_mean[:min(20, op_mean.shape[0]), :]
+        ready_plot_list.append((_ob, ip_mean, op_mean))
+    visualize_vector_pairs(ready_plot_list)
+
+
+# ip bs 3 1 37 37
 
 
 if __name__ == '__main__':
