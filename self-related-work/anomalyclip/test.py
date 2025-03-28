@@ -79,7 +79,7 @@ def test(args):
     text_features = model.encode_text_learn(prompts, tokenized_prompts, compound_prompts_text).float()
     text_features = torch.stack(torch.chunk(text_features, dim=0, chunks=2), dim=1)
     text_features = text_features / text_features.norm(dim=-1, keepdim=True)
-    path = './vis_328_old/'
+    path = './vis_328/'
     if not os.path.exists(path):
         os.mkdir(path)
     model.to(device)
@@ -140,8 +140,11 @@ def test(args):
                 [torch.from_numpy(gaussian_filter(i, sigma=args.sigma)) for i in anomaly_map.detach().cpu()], dim=0)
             results[cls_name[0]]['anomaly_maps'].append(anomaly_map)
             if items['anomaly'][0] == 1:
-                full_visualization_pipeline(tokens_feats, text_features.squeeze().detach().cpu(), mask_aug,
-                                            path, ii, str(items['img_path'][0]))
+                try:
+                    full_visualization_pipeline(tokens_feats, text_features.squeeze().detach().cpu(), mask_aug,
+                                                path, ii, str(items['img_path'][0]))
+                except:
+                    continue
             visualizer(items['img_path'], anomaly_map.detach().cpu().numpy(), args.image_size, args.save_path, cls_name)
 
     # table_ls = []
