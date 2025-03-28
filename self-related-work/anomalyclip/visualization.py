@@ -406,11 +406,13 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
 
     # Initialize figure with academic styling
     plt.figure(figsize=(10, 8), dpi=300)
-    plt.style.use('seaborn-v0_8-whitegrid')  # Base style
 
     # Set gray background
-    plt.gca().set_facecolor('#EAECEE')  # Light gray background
-    plt.gcf().patch.set_facecolor('#EAECEE')  # Extend to entire figure
+    plt.gca().set_facecolor('#EAECEE')  # Light gray background for axes
+    plt.gcf().patch.set_facecolor('#EAECEE')  # Light gray background for figure
+
+    # Manually add grid for academic style
+    plt.grid(True, linestyle='--', color='gray', alpha=0.5)
 
     # Plot image patch features with more distinct colors
     plt.scatter(A_2d[color_vector == 0, 0], A_2d[color_vector == 0, 1],
@@ -429,7 +431,7 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
                 edgecolors='k', linewidth=0.8, label='Anomaly Text Embedding')
 
     # Customize plot aesthetics
-    plt.title(title, fontsize=14, pad=15, weight='bold', fontfamily="serif")
+    plt.title(title, fontsize=14, pad=15, fontfamily="serif")
     plt.xlabel("UMAP Dimension 1", fontsize=12, fontfamily="serif")
     plt.ylabel("UMAP Dimension 2", fontsize=12, fontfamily="serif")
     plt.legend(loc='upper right', fontsize=10, frameon=True, edgecolor='black',
