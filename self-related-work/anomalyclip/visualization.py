@@ -232,11 +232,12 @@ def full_visualization_pipeline(A, B, mask_vector, path, _id, path_name,
     random_state: UMAP随机种子
     n_neighbors: UMAP近邻参数
     """
-    A_original = A.numpy().copy()
-    C = A_original[mask_vector.numpy() == 1]
-    A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
+    # A_original = A.numpy().copy()
+    # C = A_original[mask_vector.numpy() == 1]
+    # A = add_orthogonal_noise_to_visual_vector(A.unsqueeze(0).numpy(), mask_vector.numpy(), 3).squeeze()
 
-    B = reshape_v1_second_vector(B.numpy(), A, mask_vector.numpy())
+    # B = reshape_v1_second_vector(B.numpy(), A, mask_vector.numpy())
+    C = None
     path_name = str(path_name)
     path_name_lst = path_name.split('/')
     pathh = '-'.join(path_name_lst[-5:])
@@ -393,7 +394,8 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
         None: Saves the visualization as a high-resolution PNG file.
     """
     # Combine A, B, and C for dimensionality reduction
-    combined = np.vstack((A, B, C))
+    # combined = np.vstack((A, B, C))
+    combined = np.vstack((A, B))
 
     # Perform UMAP dimensionality reduction to 2D
     reducer = umap.UMAP(n_components=2, random_state=42, n_neighbors=15, min_dist=0.1)
@@ -402,7 +404,7 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
     # Separate the reduced embeddings
     A_2d = embedding[:A.shape[0], :]  # Image patch features
     B_2d = embedding[A.shape[0]:A.shape[0] + B.shape[0], :]  # Text embeddings
-    C_2d = embedding[A.shape[0] + B.shape[0]:, :]  # Repaired anomaly features
+    # C_2d = embedding[A.shape[0] + B.shape[0]:, :]  # Repaired anomaly features
 
     # Initialize figure with academic styling
     plt.figure(figsize=(10, 8), dpi=300)
@@ -420,9 +422,9 @@ def visualize_feature_space_new(A, B, C, color_vector, path, _id, title="Multimo
     plt.scatter(A_2d[color_vector == 1, 0], A_2d[color_vector == 1, 1],
                 c='#E74C3C', s=30, alpha=0.7, label='Anomaly Patch Features', edgecolors='none')
 
-    # Plot repaired anomaly patch features
-    plt.scatter(C_2d[:, 0], C_2d[:, 1],
-                c='#3498DB', s=30, alpha=0.7, label='Repaired Anomaly Features', edgecolors='none')
+    # # Plot repaired anomaly patch features
+    # plt.scatter(C_2d[:, 0], C_2d[:, 1],
+    #             c='#3498DB', s=30, alpha=0.7, label='Repaired Anomaly Features', edgecolors='none')
 
     # Plot text embeddings with distinct markers and bolder colors
     plt.scatter(B_2d[0, 0], B_2d[0, 1], marker='*', s=250, c='#27AE60',
