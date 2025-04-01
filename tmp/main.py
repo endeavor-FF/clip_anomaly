@@ -18,6 +18,7 @@ import argparse
 from test import evaluation, visualization, test
 from torch.nn import functional as F
 from test_ import visual_total_online, visual_features_online
+from loguru import logger
 
 
 def count_parameters(model):
@@ -64,6 +65,7 @@ def loss_concat(a, b):
 
 
 def train(_class_):
+    logger.info(_class_)
     print(_class_)
     epochs = 200
     learning_rate = 0.005
@@ -72,6 +74,7 @@ def train(_class_):
 
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(device)
+    logger.info(device)
 
     data_transform, gt_transform = get_data_transforms(image_size, image_size)
     train_path = '/root/autodl-tmp/Mvtec/' + _class_ + '/train'
@@ -107,6 +110,7 @@ def train(_class_):
             optimizer.step()
             loss_list.append(loss.item())
         print('epoch [{}/{}], loss:{:.4f}'.format(epoch + 1, epochs, np.mean(loss_list)))
+        logger.info('epoch [{}/{}], loss:{:.4f}'.format(epoch + 1, epochs, np.mean(loss_list)))
         if epoch in [30, 50, 70]:
             visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch)
         if (epoch) == 70:
