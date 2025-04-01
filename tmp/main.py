@@ -107,9 +107,9 @@ def train(_class_):
             optimizer.step()
             loss_list.append(loss.item())
         print('epoch [{}/{}], loss:{:.4f}'.format(epoch + 1, epochs, np.mean(loss_list)))
-        if epoch in [2, 50]:
+        if epoch in [1, 50]:
             visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch)
-        if (epoch) == 2:
+        if (epoch) == 1:
             break
     # return auroc_px, auroc_sp, aupro_px
 
