@@ -67,8 +67,8 @@ def train(_class_):
     print(_class_)
     epochs = 200
     learning_rate = 0.005
-    batch_size = 30
-    image_size = 384
+    batch_size = 50
+    image_size = 224
 
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(device)
