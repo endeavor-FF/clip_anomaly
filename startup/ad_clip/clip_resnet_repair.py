@@ -61,11 +61,11 @@ class HybridRepairLayer(nn.Module):
         # Transformer
         x_trans = self.transformer(x)
         x_trans = self.norm1(x + x_trans)  # 残差连接和归一化
-        x_trans = self.dropout1(x_trans)
+        # x_trans = self.dropout1(x_trans)
         # 卷积
         x_conv = self.conv_block(x_trans.permute(0, 2, 1)).permute(0, 2, 1)
         x_conv = self.norm2(x_trans + x_conv)  # 残差连接和归一化
-        x_conv = self.dropout2(x_conv)
+        # x_conv = self.dropout2(x_conv)
         return x_conv
 
 
@@ -80,7 +80,7 @@ class ChannelSelfAttention(nn.Module):
         batch_size, C, H, W = x.size()
         x = x.reshape(batch_size, C, -1)
         output, attn_weights = self.attention(x, x, x)
-        # visualize_attention_maps(attn_weights.detach().cpu().numpy())
+        visualize_attention_maps(attn_weights.detach().cpu().numpy())
 
         # 在残差连接后应用归一化
         # output = x + output  # bs c 784

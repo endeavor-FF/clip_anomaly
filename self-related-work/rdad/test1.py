@@ -6,6 +6,7 @@
 @Date   : 2025/3/28 13:56
 @Desc   : 
 """
+import pylab as p
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
@@ -14,8 +15,14 @@ from sklearn.manifold import TSNE
 import seaborn as sns
 import os
 
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
+import seaborn as sns
 
-def visualize_vector_pairs(tuple_list, layer=0, method='pca', path='./figures', filename='vector_space',
+
+def visualize_vector_pairs(tuple_list, layer=0, method='tsne', path='./figures', filename='vector_space',
                            title="Feature Space Visualization"):
     """
     Visualize pairs of vectors from a list of tuples in a 2D feature space using PCA or t-SNE.
@@ -23,7 +30,8 @@ def visualize_vector_pairs(tuple_list, layer=0, method='pca', path='./figures', 
     Parameters:
         tuple_list (list): List of tuples, each containing (category: str, vector1: np.ndarray [bs, dim],
                            vector2: np.ndarray [bs, dim]).
-        method (str): Dimensionality reduction method, either 'pca' or 'tsne'. Defaults to 'pca'.
+        layer (int): Layer index to include in the filename. Defaults to 0.
+        method (str): Dimensionality reduction method, either 'pca' or 'tsne'. Defaults to 'tsne'.
         path (str): Directory path to save the figure. Defaults to './figures'.
         filename (str): Name of the saved figure file. Defaults to 'vector_space'.
         title (str): Figure title. Defaults to "Feature Space Visualization".
@@ -64,36 +72,42 @@ def visualize_vector_pairs(tuple_list, layer=0, method='pca', path='./figures', 
 
     # Initialize figure with academic styling
     plt.figure(figsize=(10, 8), dpi=300)
-    sns.set_style("whitegrid")  # Clean, grid-based style for academic papers
 
-    # Define color palette and markers for each category
+    # Set light gray background
+    plt.gca().set_facecolor('#EAECEE')  # Light gray background for axes
+    plt.gcf().patch.set_facecolor('#EAECEE')  # Light gray background for figure
+
+    # Add grid for academic style
+    plt.grid(True, linestyle='--', color='gray', alpha=0.5)
+
+    # Define color palette for categories (bright and academic)
     categories = sorted(set(t[0] for t in tuple_list))
-    colors = sns.color_palette("tab10", n_colors=len(categories))  # Professional color scheme
-    markers = ['o', 's', 'D', '^', 'v', 'p']  # Different markers for categories (extend if needed)
+    colors = ['#E74C3C', '#3498DB', '#2ECC71', '#F1C40F', '#9B59B6', '#E67E22']  # Bright, distinct colors
+    if len(categories) > len(colors):
+        colors = sns.color_palette("tab10", n_colors=len(categories))  # Fallback to tab10 if needed
 
     # Plot vectors for each category
     offset = 0
     for i, (category, v1, v2) in enumerate(tuple_list):
         bs = v1.shape[0]
         color = colors[i % len(colors)]
-        marker = markers[i % len(markers)]
 
-        # Plot vector1 (teacher)
+        # Plot vector1 (teacher) - triangle marker
         v1_2d = embedding[offset:offset + bs]
-        plt.scatter(v1_2d[:, 0], v1_2d[:, 1], c=[color], s=50, alpha=0.6,
-                    marker=marker, label=f"{category}_teacher", edgecolors='none')
+        plt.scatter(v1_2d[:, 0], v1_2d[:, 1], c=[color], s=60, alpha=0.7,
+                    marker='^', label=f"{category}_teacher", edgecolors='none')
         offset += bs
 
-        # Plot vector2 (student)
+        # Plot vector2 (student) - circle marker
         v2_2d = embedding[offset:offset + bs]
-        plt.scatter(v2_2d[:, 0], v2_2d[:, 1], c=[color], s=50, alpha=0.6,
-                    marker=marker, label=f"{category}_student", facecolors='none', edgecolors=color)
+        plt.scatter(v2_2d[:, 0], v2_2d[:, 1], c=[color], s=60, alpha=0.7,
+                    marker='o', label=f"{category}_student", facecolors='none', edgecolors=color, linewidth=1.5)
         offset += bs
 
     # Customize plot aesthetics
-    plt.title(title, fontsize=14, pad=15, weight='bold')
-    plt.xlabel(f"{method.upper()} Dimension 1", fontsize=12)
-    plt.ylabel(f"{method.upper()} Dimension 2", fontsize=12)
+    plt.title(title, fontsize=14, pad=15, weight='bold', fontfamily='serif')
+    plt.xlabel(f"{method.upper()} Dimension 1", fontsize=12, fontfamily='serif')
+    plt.ylabel(f"{method.upper()} Dimension 2", fontsize=12, fontfamily='serif')
 
     # Adjust legend
     handles, labels = plt.gca().get_legend_handles_labels()
@@ -110,7 +124,7 @@ def visualize_vector_pairs(tuple_list, layer=0, method='pca', path='./figures', 
 
     # Save figure
     plt.savefig(f"{path}/{filename}_layer{layer}.png", dpi=300, bbox_inches='tight',
-                facecolor='white', edgecolor='none')
+                facecolor='#EAECEE', edgecolor='none')
     plt.close()
 
 
@@ -118,16 +132,21 @@ def visual_feature_layer(data, is_anomaly=False, layer=0):
     target = 1 if is_anomaly else 0
     ready_plot_list = []
     for _ob, ip, op, l in data:
-        idx = np.where(l == target)
-        print(f'ip:{ip.shape}')
-        ip_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
-        op_cur = ip[idx, layer, :, :, :, :].squeeze()  # bs 37 37
+        # print(f'ip:{ip.shape}')
+        ip_cur = ip[l.flatten() == target].squeeze()  # bs 102 16 16
+        op_cur = op[l.flatten() == target].squeeze()  # bs 37 37
+        print(f'ip_cur:{ip_cur.shape}')
+        if ip_cur.shape[0] < 20:
+            continue
+        ip_cur = np.transpose(ip_cur, (0, 2, 3, 1))
+        op_cur = np.transpose(op_cur, (0, 2, 3, 1))
+
         ip_cur = ip_cur.reshape(ip_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
         op_cur = op_cur.reshape(op_cur.shape[0], -1, ip_cur.shape[-1])  # bs -1 dim
         ip_mean = np.mean(ip_cur, axis=1, keepdims=False)  # bs dim
         op_mean = np.mean(op_cur, axis=1, keepdims=False)  # bs dim
-        ip_mean = ip_mean[:min(10, ip_mean.shape[0]), :]
-        op_mean = op_mean[:min(10, op_mean.shape[0]), :]
+        ip_mean = ip_mean[:min(30, ip_mean.shape[0]), :]
+        op_mean = op_mean[:min(30, op_mean.shape[0]), :]
         ready_plot_list.append((_ob, ip_mean, op_mean))
     visualize_vector_pairs(ready_plot_list)
 
