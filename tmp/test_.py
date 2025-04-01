@@ -730,7 +730,7 @@ def overlay_mask_on_image_pil(image, mask, color=(139, 0, 0)):
 
 
 def visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
-    pbse = '/root/autodl-tmp/clip_anomaly/tmp/41_visa'
+    pbse = '/root/autodl-tmp/clip_anomaly/tmp/41_mvtec'
     save_path = ''
     save_path = os.path.join(pbse, f'{epoch}_cls')
     if not os.path.exists(os.path.join(pbse, f'{epoch}_cls')):

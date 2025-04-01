@@ -77,8 +77,8 @@ def train(_class_):
     logger.info(device)
 
     data_transform, gt_transform = get_data_transforms(image_size, image_size)
-    train_path = '/root/autodl-tmp/visa/' + _class_ + '/train'
-    test_path = '/root/autodl-tmp/visa/' + _class_
+    train_path = '/root/autodl-tmp/Mvtec/' + _class_ + '/train'
+    test_path = '/root/autodl-tmp/Mvtec/' + _class_
     ckp_path = './checkpoints/' + '324_wres50_' + _class_
     train_data = ImageFolder(root=train_path, transform=data_transform)
     test_data = MVTecDataset(root=test_path, transform=data_transform, gt_transform=gt_transform, phase="test")
@@ -122,10 +122,10 @@ if __name__ == '__main__':
 
     setup_seed(111)
     # item_list = ['splicing_connectors']
-    # item_list = ['pcb1','pcb3','pipe_fryum']
-    # item_list = ['screw', 'transistor', 'carpet', 'bottle', 'hazelnut', 'leather', 'cable', 'capsule', 'grid', 'pill',
-    #              'transistor', 'metal_nut', 'screw', 'toothbrush', 'zipper', 'tile', 'wood']
-    item_list = ['candle', 'capsules', 'cashew', 'chewinggum', 'fryum', 'macaroni1', 'macaroni2', 'pcb1', 'pcb2',
-                 'pcb3', 'pcb4', 'pipe_fryum']
+    # item_list = ['pcb1','pcb3','pipe_fryum'] 'screw', 'transistor', 'carpet', 'bottle', 'hazelnut',
+    item_list = ['leather', 'cable', 'capsule', 'grid', 'pill',
+                 'transistor', 'metal_nut', 'screw', 'toothbrush', 'zipper', 'tile', 'wood']
+    # item_list = ['candle', 'capsules', 'cashew', 'chewinggum', 'fryum', 'macaroni1', 'macaroni2', 'pcb1', 'pcb2',
+    #              'pcb3', 'pcb4', 'pipe_fryum']
     for i in item_list:
         train(i)
