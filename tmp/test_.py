@@ -209,7 +209,7 @@ def visualize_image_list_grid(images, labels, save_path, figsize=(8, 8), dpi=300
     plt.close()
 
 
-def cal_anomaly_map(fs_list, ft_list, out_size=224, amap_mode='mul'):
+def cal_anomaly_map(fs_list, ft_list, out_size=384, amap_mode='mul'):
     if amap_mode == 'mul':
         anomaly_map = np.ones([out_size, out_size])
     else:
