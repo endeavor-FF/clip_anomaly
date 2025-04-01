@@ -780,7 +780,8 @@ def visual_total_online(encoder, bn, decoder, test_dataloader, _class_, epoch):
                 category = '_default'
                 img_id = f'{idx}'
             # gt = gt.cpu().numpy().astype(int)[0][0] * 255
-            anomaly_map, amap_list = cal_anomaly_map(inputs, outputs, img.shape[-1], amap_mode='a')
+            anomaly_map, amap_list = cal_anomaly_map(inputs, outputs, 384, amap_mode='a')
+            # anomaly_map, amap_list = cal_anomaly_map(inputs, outputs, img.shape[-1], amap_mode='a')
             ori_img = np.array(Image.open(img_path[0]).resize(target_size).convert('RGB'))  # 224 224 3
             ano_map = min_max_norm(anomaly_map)
 
